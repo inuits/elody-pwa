@@ -5,7 +5,7 @@
       :key="option.option.value"
       v-model="option.isSelected"
       :class="{ 'mb-2': option.isSelected }"
-      :label="option.option.label"
+      :label="checkboxLabel(option.option)"
       :item="{ id: option.option.value }"
       input-style="accentNormal"
       :ignore-bulk-operations="true"
@@ -32,6 +32,11 @@ interface FilterOption {
 }
 
 const filterOptions = ref<FilterOption[]>([]);
+
+const checkboxLabel = (option: DropdownOption): string =>
+  option.secondaryLabel
+    ? `${option.label} · ${option.secondaryLabel}`
+    : option.label;
 
 onMounted(async () => {
   normalizeOptions(props.options);
