@@ -547,6 +547,7 @@ import BasePagination from "@/components/base/BasePagination.vue";
 import PageSizeSelect from "@/components/library/PageSizeSelect.vue";
 import EntityReorder from "@/components/library/entity-reorder/EntityReorder.vue";
 import type { FiltersBaseAPI } from "@/components/filters/FiltersBase.vue";
+import { buildSimpleSearchFilters } from "@/components/library/buildSimpleSearchFilters";
 import FiltersBase from "@/components/filters/FiltersBase.vue";
 import LibraryBar from "@/components/library/LibraryBar.vue";
 import ResultCountChip from "@/components/library/ResultCountChip.vue";
@@ -599,7 +600,6 @@ import {
   ActionsOnResult,
   ActionsOnResultTypes,
   type AdvancedFilterInput,
-  AdvancedFilterTypes,
   type BaseEntity,
   BaseLibraryModes,
   type BaseRelationValuesInput,
@@ -611,7 +611,6 @@ import {
   type EntitySubelement,
   Entitytyping,
   type FetchDeepRelations,
-  Operator,
   type RelationActions,
   SearchInputType,
   TypeModals,
@@ -984,16 +983,13 @@ const handleSetSimpleSearch = async (value: string) => {
   const searchFilters: AdvancedFilterInput[] = value
     ? [
         ...(filtersBaseAPI.value?.getHiddenFiltersForApi() ?? []),
-        {
-          key: simpleSearchKeys.value,
-          value,
-          type: AdvancedFilterTypes.Text,
-          operator: Operator.Or,
-          match_exact: false,
-          ...(simpleSearchRelationKeys.value.length
-            ? { relation_keys: simpleSearchRelationKeys.value }
-            : {}),
-        },
+        ...buildSimpleSearchFilters({
+          searchTerm: value,
+          keys: simpleSearchKeys.value,
+          relationKeys: simpleSearchRelationKeys.value,
+          filterDefinitions: filtersBaseAPI.value?.getFilterDefinitions() ?? [],
+          translate: t,
+        }),
       ]
     : (filtersBaseAPI.value?.getNormalizedFiltersForApi() ?? []);
   await setAdvancedFilters(searchFilters, false, true, route);

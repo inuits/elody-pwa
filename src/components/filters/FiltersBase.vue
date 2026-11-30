@@ -134,6 +134,7 @@ import type { RouteLocationNormalizedLoaded } from "vue-router";
 import {
   type Entitytyping,
   type EntitySubelement,
+  type AdvancedFilter,
   type AdvancedFilterInput,
   type AdvancedFilters,
   type DropdownOption,
@@ -180,6 +181,7 @@ export type FiltersBaseAPI = {
   removeFilterFromList: (key: string) => void;
   getNormalizedFiltersForApi: () => AdvancedFilterInput[];
   getHiddenFiltersForApi: () => AdvancedFilterInput[];
+  getFilterDefinitions: () => AdvancedFilter[];
 };
 
 export type StandardMatcherCategory =
@@ -618,6 +620,8 @@ onMounted(async () => {
       removeFilterFromList: removeFilterFromList,
       getNormalizedFiltersForApi: getNormalizedFiltersForApi,
       getHiddenFiltersForApi: getHiddenFiltersForApi,
+      getFilterDefinitions: () =>
+        filters.value.map((filter) => filter.advancedFilter),
     });
   }
   emit("filterMatcherMappingPromise", filterMatcherMappingPromise);
