@@ -1,5 +1,4 @@
 ---
-
 # --------------------------------------------------------------
 # Image tags
 # --------------------------------------------------------------
@@ -8,17 +7,17 @@
 # can opt into it via their FRONTEND_IMAGE while `latest` stays master-only.
 workflow:
   rules:
-    - if: '$CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH'
+    - if: "$CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH"
       variables:
-        PWA_IMAGE_TAG: '${CI_PIPELINE_ID}-${CI_COMMIT_SHORT_SHA}'
+        PWA_IMAGE_TAG: "${CI_PIPELINE_ID}-${CI_COMMIT_SHORT_SHA}"
     - if: '$CI_COMMIT_BRANCH =~ /^beta\//'
       variables:
-        PWA_IMAGE_TAG: '${CI_COMMIT_REF_SLUG}'
+        PWA_IMAGE_TAG: "${CI_COMMIT_REF_SLUG}"
 
 stages:
   - build
+  - security
   - deliver
-
 
 # --------------------------------------------------------------
 # Includes
@@ -38,7 +37,7 @@ include:
   - component: $CI_SERVER_FQDN/components/Containers/deliver@v0.10.3
     inputs:
       rules:
-        - if: '$CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH'
+        - if: "$CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH"
       image_name: inuits/dams-frontend
       image_tag: ${PWA_IMAGE_TAG}
       source_registry: ${HARBOR_URL}/build/elody-dams
