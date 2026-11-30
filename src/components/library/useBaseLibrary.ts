@@ -324,7 +324,11 @@ export const useBaseLibrary = (
     else if (shouldUseStateForRoute)
       updateStateForRoute(_route, { queryVariables });
     if (!variables) variables = queryVariables;
-    if (limitForEntityPicker) variables.limit = limitForEntityPicker;
+    if (limitForEntityPicker)
+      variables = {
+        ...snapshotVariables(variables),
+        limit: limitForEntityPicker,
+      };
     let sentVariables: GetEntitiesQueryVariables | undefined;
 
     try {

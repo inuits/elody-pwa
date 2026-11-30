@@ -408,6 +408,30 @@ describe("useBaseLibrary – fetching with custom variables", () => {
   });
 });
 
+describe("useBaseLibrary – entity picker limit", () => {
+  const mockRoute = { name: "TestRoute", meta: {} } as any;
+
+  it("queries with the picker limit without keeping it for the next listing fetch", async () => {
+    const apolloClient = {
+      query: vi.fn().mockResolvedValue({
+        data: { Entities: { results: [{ id: "a" }], count: 1, facets: [] } },
+      }),
+    } as any;
+    const { getEntities, getQueryVariables } = useBaseLibrary(apolloClient);
+    await getEntities(mockRoute);
+    const listingLimit = apolloClient.query.mock.calls[0][0].variables.limit;
+
+    await getEntities(mockRoute, undefined, -1);
+    await getEntities(mockRoute);
+
+    expect(apolloClient.query.mock.calls[1][0].variables.limit).toBe(-1);
+    expect(apolloClient.query.mock.calls[2][0].variables.limit).toBe(
+      listingLimit,
+    );
+    expect(getQueryVariables().limit).toBe(listingLimit);
+  });
+});
+
 describe("useBaseLibrary – superseded requests", () => {
   const mockRoute = { name: "TestRoute", meta: {}, params: {} } as any;
   const listingResult = (results: any[]) => ({
