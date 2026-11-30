@@ -254,6 +254,60 @@ describe("ExactSelectionFilter resolveDefaultValueToOptionIds", () => {
   });
 });
 
+describe("ExactSelectionFilter search on predefined options", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mocks.options.value = [];
+  });
+
+  const predefinedOptions = [
+    { icon: "NoIcon", label: "fields.title", value: "title" },
+    { icon: "NoIcon", label: "fields.subtitle", value: "subtitle" },
+    { icon: "NoIcon", label: "fields.poster", value: "poster" },
+  ];
+
+  const search = async (wrapper: any, value: string) => {
+    wrapper
+      .findComponent({ name: "AutocompleteFilter" })
+      .vm.$emit("searchOptions", value);
+    await flushPromises();
+  };
+
+  const getWrapperWithPredefinedOptions = async () => {
+    const wrapper = getWrapper(
+      makeFilter({
+        selectionOption: AutocompleteSelectionOptions.Autocomplete,
+        options: predefinedOptions,
+      }),
+    );
+    await flushPromises();
+    return wrapper;
+  };
+
+  it("narrows the predefined options to the translated labels matching the search", async () => {
+    const wrapper = await getWrapperWithPredefinedOptions();
+
+    await search(wrapper, "TITLE");
+
+    expect(mocks.setPredefinedOptions).toHaveBeenLastCalledWith([
+      predefinedOptions[0],
+      predefinedOptions[1],
+    ]);
+    expect(mocks.setFilters).not.toHaveBeenCalled();
+  });
+
+  it("restores all predefined options when the search is cleared", async () => {
+    const wrapper = await getWrapperWithPredefinedOptions();
+
+    await search(wrapper, "poster");
+    await search(wrapper, "");
+
+    expect(mocks.setPredefinedOptions).toHaveBeenLastCalledWith(
+      predefinedOptions,
+    );
+  });
+});
+
 describe("ExactSelectionFilter search on a seeded text input", () => {
   beforeEach(() => {
     vi.clearAllMocks();
