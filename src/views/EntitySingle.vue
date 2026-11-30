@@ -32,6 +32,7 @@
 
 <script lang="ts" setup>
 import {
+  GetEntitiesDocument,
   GetEntityByIdDocument,
   type ColumnList,
   type GetEntityByIdQueryVariables,
@@ -54,13 +55,14 @@ import {
   computed,
   provide,
   onUnmounted,
+  shallowRef,
 } from "vue";
 import { auth } from "@/main";
 import { useEntityMediafileSelector } from "@/composables/useEntityMediafileSelector";
 import { useEditMode } from "@/composables/useEdit";
 import { useFormHelper } from "@/composables/useFormHelper";
 import { useI18n } from "vue-i18n";
-import { useQuery } from "@vue/apollo-composable";
+import { useApolloClient, useQuery } from "@vue/apollo-composable";
 import { useRoute, useRouter } from "vue-router";
 import useEntitySingle from "@/composables/useEntitySingle";
 import { useBreadcrumbs } from "@/composables/useBreadcrumbs";
@@ -73,9 +75,11 @@ import DeleteModal from "@/components/modals/DeleteModal.vue";
 import { useBaseModal } from "@/composables/useBaseModal";
 import {
   cachedEntityLayout,
+  entityPageDocuments,
   layoutIsCacheable,
-  leanEntityDocument,
+  selectedOptionsByRelation,
   storeEntityLayout,
+  type EntitySelectedOptions,
 } from "@/entityLayoutCache";
 
 const config: any = inject("config");
@@ -138,11 +142,32 @@ const layoutKey = () => ({
   entityType: entityType.value,
 });
 const cachedLayout = ref(cachedEntityLayout(layoutKey()));
-const queryDocument = computed(() =>
-  cachedLayout.value
-    ? leanEntityDocument(GetEntityByIdDocument)
-    : GetEntityByIdDocument,
+const entityDocuments = entityPageDocuments(
+  GetEntityByIdDocument,
+  GetEntitiesDocument,
 );
+const queryDocument = computed(() =>
+  cachedLayout.value ? entityDocuments.lean : entityDocuments.entity,
+);
+
+const { resolveClient } = useApolloClient();
+const entitySelectedOptions = shallowRef<EntitySelectedOptions>();
+const fetchSelectedOptions = () => {
+  const variables = { ...queryVariables };
+  entitySelectedOptions.value = {
+    entityId: variables.id,
+    byRelation: resolveClient()
+      .query({
+        query: entityDocuments.labels,
+        variables: { ...variables, userUuid: "" },
+        fetchPolicy: "no-cache",
+      })
+      .then(({ data }) => selectedOptionsByRelation(data))
+      .catch(() => new Map()),
+  };
+};
+fetchSelectedOptions();
+provide("EntitySelectedOptions", entitySelectedOptions);
 
 const { result, refetch } = useQuery<GetEntityByIdQuery>(
   queryDocument,
@@ -226,6 +251,7 @@ watch(id, (newId) => {
   cachedLayout.value = cachedEntityLayout(layoutKey());
   queryVariables.id = newId;
   queryVariables.type = entityType.value;
+  fetchSelectedOptions();
   columnList.value = "no-values";
   useEditHelper.value.disableEdit();
 });
@@ -235,6 +261,7 @@ watch(
   () => {
     const fetched = result.value?.Entity as BaseEntity | undefined;
     if (
+      !cachedLayout.value &&
       fetched?.entityView &&
       layoutIsCacheable(GetEntityByIdDocument, fetched.__typename ?? "")
     )

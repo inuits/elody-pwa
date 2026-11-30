@@ -4,9 +4,13 @@ import { Kind, print, type DocumentNode } from "graphql";
 import {
   cachedEntityLayout,
   clearEntityLayouts,
+  entityPageDocuments,
   layoutIsCacheable,
   leanEntityDocument,
+  selectedOptionsByRelation,
+  selectedOptionsDocument,
   storeEntityLayout,
+  withoutSelectedOptions,
 } from "@/entityLayoutCache";
 
 const entityQuery = (productionView: string, userView = "label") => gql`
@@ -167,5 +171,143 @@ describe("entity layout cache", () => {
     expect(cachedEntityLayout({ ...key, tenant: "t2" })).toBeUndefined();
     expect(cachedEntityLayout({ ...key, user: "u2" })).toBeUndefined();
     expect(cachedEntityLayout({ ...key, entityType: "tag" })).toBeUndefined();
+  });
+});
+
+describe("relation labels in their own query", () => {
+  const withSelectedOptions = gql`
+    query getEntityById($id: String!, $type: String!) {
+      Entity(id: $id, type: $type) {
+        ... on Production {
+          intialValues {
+            title
+          }
+          entityView {
+            label
+            genres: metaData {
+              label
+              inputField(type: genreTypeField) {
+                ...inputfield
+              }
+            }
+          }
+        }
+      }
+    }
+    fragment inputfield on InputField {
+      type
+      relationType
+      selectedOptions {
+        id
+        uuid
+        type
+      }
+    }
+  `;
+  const optionsQuery = gql`
+    query GetEntities($type: Entitytyping!) {
+      Entities(type: $type) {
+        results {
+          ...minimalEntity
+        }
+        count
+      }
+    }
+    fragment minimalEntity on Entity {
+      id
+      intialValues {
+        title: keyValue(key: "siglum", source: metadata)
+      }
+    }
+  `;
+
+  it("gives the record page and the warm-up the same documents", () => {
+    const page = entityPageDocuments(withSelectedOptions, optionsQuery);
+    const warmUp = entityPageDocuments(withSelectedOptions, optionsQuery);
+    expect(warmUp.entity).toBe(page.entity);
+    expect(warmUp.lean).toBe(page.lean);
+    expect(warmUp.labels).toBe(page.labels);
+    expect(page.entity).toBe(withoutSelectedOptions(withSelectedOptions));
+    expect(page.lean).toBe(leanEntityDocument(page.entity));
+    expect(page.labels).toBe(
+      selectedOptionsDocument(withSelectedOptions, optionsQuery),
+    );
+  });
+
+  it("asks for each label with the same selection as the field's own options query", () => {
+    const labels = print(
+      selectedOptionsDocument(withSelectedOptions, optionsQuery),
+    );
+    expect(labels).toMatch(/selectedOptions \{\s*\.\.\.minimalEntity\s*\}/);
+    expect(labels).toContain('title: keyValue(key: "siglum", source: metadata)');
+    expect(labels.match(/fragment minimalEntity/g)).toHaveLength(1);
+    expect(labels).not.toContain("count");
+  });
+
+  it("declares the variables the options selection uses", () => {
+    const withUser = gql`
+      query GetEntities($type: Entitytyping!, $userUuid: String) {
+        Entities(type: $type) {
+          results {
+            ...ownedEntity
+          }
+        }
+      }
+      fragment ownedEntity on Entity {
+        id
+        isMine: keyValue(key: "owner", userUuid: $userUuid)
+      }
+    `;
+    const labels = print(selectedOptionsDocument(withSelectedOptions, withUser));
+    expect(labels).toMatch(
+      /query getEntityByIdSelectedOptions\(\$id: String!, \$type: String!, \$userUuid: String\)/,
+    );
+    expect(labels).not.toContain("$type: Entitytyping");
+  });
+
+  it("leaves them out of the entity query", () => {
+    const entity = print(withoutSelectedOptions(withSelectedOptions));
+    expect(entity).not.toContain("selectedOptions");
+    expect(entity).toContain("relationType");
+    expect(entity).toContain("intialValues");
+  });
+
+  it("asks the labels query only for the paths to them and their relation type", () => {
+    const labels = print(selectedOptionsDocument(withSelectedOptions));
+    expect(labels).toContain("genres: metaData");
+    expect(labels).toContain("inputField(type: genreTypeField)");
+    expect(labels).toContain("selectedOptions");
+    expect(labels).toContain("relationType");
+    expect(labels).toContain("query getEntityByIdSelectedOptions");
+    expect(labels).not.toContain("intialValues");
+    expect(labels).not.toMatch(/\blabel\b/);
+    expect(labels).not.toMatch(/inputField\(type: genreTypeField\) \{\s*type/);
+  });
+
+  it("finds the labels of each relation type in the labels result", () => {
+    const genres = [{ id: "GN-1" }];
+    expect(
+      selectedOptionsByRelation({
+        entityView: {
+          genres: {
+            inputField: { relationType: "ref_genres", selectedOptions: genres },
+          },
+          title: { inputField: { relationType: null, selectedOptions: null } },
+        },
+      }),
+    ).toEqual(new Map([["ref_genres", genres]]));
+  });
+
+  it("gives no labels for a relation type that two fields show differently", () => {
+    expect(
+      selectedOptionsByRelation({
+        a: {
+          inputField: { relationType: "ref_x", selectedOptions: [{ id: "1" }] },
+        },
+        b: {
+          inputField: { relationType: "ref_x", selectedOptions: [{ id: "2" }] },
+        },
+      }).get("ref_x"),
+    ).toBeNull();
   });
 });
