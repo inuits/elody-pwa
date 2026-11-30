@@ -214,22 +214,42 @@ const resultsSelectionOf = (
   return undefined;
 };
 
-const fragmentNamesUsedBy = (
+const LABEL_FIELDS = new Set(["id", "uuid", "type", "__typename", "intialValues"]);
+
+const inlined = (
   selectionSet: SelectionSetNode,
   fragments: Map<string, FragmentDefinitionNode>,
-  names = new Set<string>(),
-) => {
-  visit(selectionSet, {
-    FragmentSpread: (spread) => {
-      const name = spread.name.value;
-      const fragment = fragments.get(name);
-      if (names.has(name) || !fragment) return;
-      names.add(name);
-      fragmentNamesUsedBy(fragment.selectionSet, fragments, names);
-    },
-  });
-  return names;
-};
+): SelectionSetNode => ({
+  ...selectionSet,
+  selections: selectionSet.selections.flatMap((selection): SelectionNode[] => {
+    if (selection.kind === Kind.FRAGMENT_SPREAD) {
+      const fragment = fragments.get(selection.name.value);
+      if (!fragment) return [];
+      return [
+        {
+          kind: Kind.INLINE_FRAGMENT,
+          typeCondition: fragment.typeCondition,
+          selectionSet: inlined(fragment.selectionSet, fragments),
+        },
+      ];
+    }
+    if (!selection.selectionSet) return [selection];
+    return [
+      { ...selection, selectionSet: inlined(selection.selectionSet, fragments) },
+    ];
+  }),
+});
+
+const trimmedToLabels = (selectionSet: SelectionSetNode): SelectionSetNode => ({
+  ...selectionSet,
+  selections: selectionSet.selections.flatMap((selection): SelectionNode[] => {
+    if (selection.kind === Kind.FIELD)
+      return LABEL_FIELDS.has(selection.name.value) ? [selection] : [];
+    if (selection.kind !== Kind.INLINE_FRAGMENT) return [];
+    const inner = trimmedToLabels(selection.selectionSet);
+    return inner.selections.length ? [{ ...selection, selectionSet: inner }] : [];
+  }),
+});
 
 const withOptionsSelection = (
   labels: DocumentNode,
@@ -237,32 +257,27 @@ const withOptionsSelection = (
 ): DocumentNode => {
   const results = resultsSelectionOf(optionsDocument);
   if (!results) return labels;
+  const optionSelection = trimmedToLabels(
+    inlined(results, fragmentsOf(optionsDocument)),
+  );
   const selected = visit(labels, {
     Field: (field) =>
       ENTITY_VALUE_FIELDS.has(field.name.value)
-        ? { ...field, selectionSet: results }
+        ? { ...field, selectionSet: optionSelection }
         : undefined,
   });
-  const optionFragments = fragmentsOf(optionsDocument);
-  const defined = new Set(fragmentsOf(selected).keys());
-  const added = [...fragmentNamesUsedBy(results, optionFragments)]
-    .filter((name) => !defined.has(name))
-    .map((name) => optionFragments.get(name)!);
   const used = new Set<string>();
-  [results, ...added.map((fragment) => fragment.selectionSet)].forEach(
-    (selectionSet) =>
-      visit(selectionSet, {
-        Variable: (variable) => {
-          used.add(variable.name.value);
-        },
-      }),
-  );
+  visit(optionSelection, {
+    Variable: (variable) => {
+      used.add(variable.name.value);
+    },
+  });
   const optionVariables = optionsDocument.definitions.flatMap((definition) =>
     definition.kind === Kind.OPERATION_DEFINITION
       ? (definition.variableDefinitions ?? [])
       : [],
   );
-  const definitions = [...selected.definitions, ...added].map((definition) => {
+  const definitions = selected.definitions.map((definition) => {
     if (definition.kind !== Kind.OPERATION_DEFINITION) return definition;
     const declared = new Set(
       (definition.variableDefinitions ?? []).map(

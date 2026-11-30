@@ -238,10 +238,49 @@ describe("relation labels in their own query", () => {
     const labels = print(
       selectedOptionsDocument(withSelectedOptions, optionsQuery),
     );
-    expect(labels).toMatch(/selectedOptions \{\s*\.\.\.minimalEntity\s*\}/);
+    expect(labels).toMatch(/selectedOptions \{\s*\.\.\. on Entity \{/);
     expect(labels).toContain('title: keyValue(key: "siglum", source: metadata)');
-    expect(labels.match(/fragment minimalEntity/g)).toHaveLength(1);
+    expect(labels).not.toContain("fragment minimalEntity");
     expect(labels).not.toContain("count");
+  });
+
+  it("asks for an option only what its label is made of, so the options query's view config and nested fields stay out", () => {
+    const withTeaser = gql`
+      query GetEntities($type: Entitytyping!) {
+        Entities(type: $type) {
+          results {
+            ...minimalToken
+          }
+        }
+      }
+      fragment minimalToken on Token {
+        intialValues {
+          ...auditValues
+          name: keyValue(source: metadata)
+        }
+        teaserMetadata {
+          status: metaData {
+            inputField(type: tokenStatusTypeField) {
+              ...inputfield
+            }
+          }
+        }
+        allowedViewModes {
+          viewModes
+        }
+      }
+      fragment auditValues on IntialValues {
+        createdAt: keyValue(key: "date_created", source: root)
+      }
+    `;
+    const labels = print(selectedOptionsDocument(withSelectedOptions, withTeaser));
+    expect(labels).toContain("... on Token");
+    expect(labels).toContain('name: keyValue(source: metadata)');
+    expect(labels).toContain('createdAt: keyValue(key: "date_created", source: root)');
+    expect(labels).not.toContain("teaserMetadata");
+    expect(labels).not.toContain("allowedViewModes");
+    expect(labels).not.toContain("fragment minimalToken");
+    expect(labels.match(/selectedOptions/g)).toHaveLength(1);
   });
 
   it("declares the variables the options selection uses", () => {
@@ -255,7 +294,9 @@ describe("relation labels in their own query", () => {
       }
       fragment ownedEntity on Entity {
         id
-        isMine: keyValue(key: "owner", userUuid: $userUuid)
+        intialValues {
+          isMine: keyValue(key: "owner", userUuid: $userUuid)
+        }
       }
     `;
     const labels = print(selectedOptionsDocument(withSelectedOptions, withUser));
