@@ -43,6 +43,7 @@ import { setContext } from "@apollo/client/link/context";
 import { useServiceVersionManager } from "@/composables/useServiceVersionManager";
 import {
   ElodyServices,
+  GetEntitiesDocument,
   GetEntityByIdDocument,
 } from "@/generated-types/queries";
 import { useInputValidation } from "@/composables/useInputValidation";
@@ -58,7 +59,7 @@ import { getSessionId } from "@/observability/sessionId";
 import { createSessionLink } from "@/observability/sessionLink";
 import { createConfigCacheLink } from "@/configCacheLink";
 import { warmUpLink, warmUpQueries } from "@/warmUpQuery";
-import { leanEntityDocument } from "@/entityLayoutCache";
+import { entityPageDocuments } from "@/entityLayoutCache";
 import {
   createUsageLink,
   identifyUser,
@@ -273,9 +274,10 @@ const start = async (): Promise<void> => {
     identifyInBrowserTracing({ pseudonym, library: libraryOf(user?.email) });
 
   app.mount("#app");
-  warmUpQueries(apolloClient, [
+  const { entity, lean, labels } = entityPageDocuments(
     GetEntityByIdDocument,
-    leanEntityDocument(GetEntityByIdDocument),
-  ]);
+    GetEntitiesDocument,
+  );
+  warmUpQueries(apolloClient, [entity, labels, lean]);
 };
 start();
