@@ -258,6 +258,17 @@ const fetchSelectionOptions = async (filters?: AdvancedFilterInput[]) => {
 };
 
 const handleSearchOptions = async (searchValue: string) => {
+  const predefinedOptions = props.filter.advancedFilter.options;
+  if (predefinedOptions?.length) {
+    const search = searchValue.toLowerCase();
+    setPredefinedOptions(
+      predefinedOptions.filter((option) =>
+        t(option.label).toLowerCase().includes(search),
+      ),
+    );
+    return;
+  }
+
   if (!searchValue && useAutocomplete.value) {
     options.value = [];
     return;
