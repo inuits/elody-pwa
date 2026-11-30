@@ -37,6 +37,7 @@ include:
         - NPM_CONFIG_REGISTRY=${NPM_CONFIG_REGISTRY}
         - NPM_CONFIG__AUTH_TOKEN=${NPM_CONFIG__AUTH_TOKEN}
 
+  - component: $CI_SERVER_FQDN/rnd/inuits/dams/ci-components/gitleaks@v0.0.7
   - component: $CI_SERVER_FQDN/components/Containers/deliver@v0.10.3
     inputs:
       rules:
