@@ -58,7 +58,7 @@ import { getSessionId } from "@/observability/sessionId";
 import { createSessionLink } from "@/observability/sessionLink";
 import { createConfigCacheLink } from "@/configCacheLink";
 import { warmUpLink, warmUpQueries } from "@/warmUpQuery";
-import { entityPageDocuments } from "@/entityLayoutCache";
+import { leanEntityDocument } from "@/entityLayoutCache";
 import {
   createUsageLink,
   identifyUser,
@@ -273,7 +273,9 @@ const start = async (): Promise<void> => {
     identifyInBrowserTracing({ pseudonym, library: libraryOf(user?.email) });
 
   app.mount("#app");
-  const { entity, lean, labels } = entityPageDocuments(GetEntityByIdDocument);
-  warmUpQueries(apolloClient, [entity, labels, lean]);
+  warmUpQueries(apolloClient, [
+    GetEntityByIdDocument,
+    leanEntityDocument(GetEntityByIdDocument),
+  ]);
 };
 start();

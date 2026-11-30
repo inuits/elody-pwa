@@ -43,11 +43,8 @@ export const useGetDropdownOptionsState = (
   relationFilter?: AdvancedFilterInput,
   optionsOrderByKey?: string,
   optionLabelKeys?: string[],
-  selectedOptions?: () => Promise<BaseEntity[] | null | undefined>,
 ) => {
   const { locale } = useI18n();
-  let serverOptions: Promise<BaseEntity[] | null | undefined> | undefined;
-  let serverOptionsUsed = !selectedOptions;
   const apolloClient = inject(DefaultApolloClient);
   const abortController = ref<AbortController | null>(null);
   const currentRequestId = ref(0);
@@ -104,17 +101,6 @@ export const useGetDropdownOptionsState = (
   };
 
   const initialize = async () => {
-    if (!serverOptionsUsed && parent?.value !== "fetchAll") {
-      serverOptions ??= selectedOptions!().catch(() => null);
-      isLoading.value = true;
-      const options = await serverOptions;
-      serverOptionsUsed = true;
-      if (options) {
-        entities.value = options as typeof entities.value;
-        isLoading.value = false;
-        return;
-      }
-    }
     if (abortController.value) {
       return;
     }
