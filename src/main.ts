@@ -105,6 +105,12 @@ const start = async (): Promise<void> => {
   ]);
 
   const { setVersion, getPwaVersion } = useServiceVersionManager();
+  const authCode = new URLSearchParams(window.location.search).get("code");
+  const isNewAuth = auth == null;
+  const earlyAuth = auth ?? new OpenIdConnectClient({});
+  const serverAuthVerified = authCode
+    ? undefined
+    : earlyAuth.verifyServerAuth();
   // the build, on the traces and the usage events as well
   const [applicationDetails, pwaVersion] = await Promise.all([
     getApplicationDetails(),
@@ -128,7 +134,8 @@ const start = async (): Promise<void> => {
   initializeInputValidation(translations);
 
   if (config.customization) applyCustomization(config.customization);
-  auth = auth != null ? auth : (auth = new OpenIdConnectClient(config.oidc));
+  auth = earlyAuth;
+  if (isNewAuth) Object.assign(auth.config, config.oidc);
 
   const head = createHead();
   router = createRouter({
@@ -138,7 +145,6 @@ const start = async (): Promise<void> => {
 
   auth.changeRedirectRoute(window.location.origin + window.location.pathname);
 
-  const authCode = new URLSearchParams(window.location.search).get("code");
   auth.authCode = authCode;
 
   if (authCode) {
@@ -147,7 +153,7 @@ const start = async (): Promise<void> => {
       await auth.redirectToLogin();
     config = (await getApplicationDetails()).config;
   } else {
-    await auth.verifyServerAuth();
+    await serverAuthVerified;
   }
 
   const usageAnalyticsStarted = initUsageAnalytics(
