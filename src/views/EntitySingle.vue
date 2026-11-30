@@ -152,24 +152,32 @@ const queryDocument = computed(() =>
 
 const { resolveClient } = useApolloClient();
 const entitySelectedOptions = shallowRef<EntitySelectedOptions>();
+let recordArrived: (() => void) | undefined;
 const fetchSelectedOptions = () => {
   const variables = { ...queryVariables };
+  const arrived = new Promise<void>((resolve) => (recordArrived = resolve));
   entitySelectedOptions.value = {
     entityId: variables.id,
-    byRelation: resolveClient()
-      .query({
-        query: entityDocuments.labels,
-        variables: { ...variables, userUuid: "" },
-        fetchPolicy: "no-cache",
-      })
+    byRelation: arrived
+      .then(() =>
+        resolveClient().query({
+          query: entityDocuments.labels,
+          variables: { ...variables, userUuid: "" },
+          fetchPolicy: "no-cache",
+        }),
+      )
       .then(({ data }) => selectedOptionsByRelation(data))
       .catch(() => new Map()),
   };
 };
+const startSelectedOptions = () => {
+  recordArrived?.();
+  recordArrived = undefined;
+};
 fetchSelectedOptions();
 provide("EntitySelectedOptions", entitySelectedOptions);
 
-const { result, refetch } = useQuery<GetEntityByIdQuery>(
+const { result, refetch, onError } = useQuery<GetEntityByIdQuery>(
   queryDocument,
   queryVariables,
   () => ({
@@ -256,10 +264,13 @@ watch(id, (newId) => {
   useEditHelper.value.disableEdit();
 });
 
+onError(startSelectedOptions);
+
 watch(
   () => result.value,
   () => {
     const fetched = result.value?.Entity as BaseEntity | undefined;
+    if (fetched) startSelectedOptions();
     if (
       !cachedLayout.value &&
       fetched?.entityView &&
