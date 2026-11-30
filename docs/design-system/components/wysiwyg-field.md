@@ -15,6 +15,8 @@ uses the [field row](./field-row.md) with the [inline editor](./inline-editor.md
   - the virtual keyboard toggle (while editing, when the field has layouts);
   - the transliteration toggle (at rest only);
   - the language picker, or the language being edited as a chip;
+  - the copy button (at rest only, when the element sets `copyToClipboard`):
+    copies the shown text as plain text, paragraphs separated by a blank line;
   - the actions: a pencil at rest, ✓ (save) and × (cancel) while editing,
     as in the inline editor (leaving the field saves it too; a spinner
     replaces them while saving).
