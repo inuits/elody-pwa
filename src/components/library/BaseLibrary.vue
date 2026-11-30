@@ -91,24 +91,8 @@
       </div>
       <div
         data-cy="results-panel"
-        :class="[
-          'row-span-2 flex min-h-0',
-          filtersInPane ? 'flex-row' : 'flex-col',
-          // ui_kits/clients: band, selection row and list in one white panel.
-          {
-            'bg-surface border border-border-panel rounded-card self-start':
-              hasResultsBand,
-          },
-          // below the top bar; a white-surface host spaces it itself
-          hasResultsBand
-            ? onWhiteSurface
-              ? 'max-h-full'
-              : 'mt-(--page-pad-top) max-h-[calc(100%-var(--page-pad-top))]'
-            : '',
-          { 'col-span-1': railOpen },
-          railOpen ? (hasResultsBand ? 'ml-(--gutter-panels)' : 'pl-[1%]') : '',
-          { 'col-span-2': !railOpen },
-        ]"
+        class="row-span-2 flex min-h-0"
+        :class="resultsPanelClasses"
       >
         <FiltersPane
           v-if="filtersInPane"
@@ -307,7 +291,7 @@
               @set-bulk-operations-available="
                 (value: boolean) => (hasBulkOperations = value)
               "
-              @start-reorder="reordering = isMediafileList"
+              @start-reorder="reordering = true"
               @apply-custom-bulk-operations="
                 async () => await applyCustomBulkOperations()
               "
@@ -542,16 +526,15 @@
       </div>
     </div>
     <EntityReorder
-      v-if="reordering && props.parentEntityIdentifiers[0]"
+      v-if="
+        reordering && props.parentEntityIdentifiers[0] && props.relationType
+      "
       :parent-id="props.parentEntityIdentifiers[0]"
+      :return-type="entityType"
+      :relation-type="props.relationType"
       :page-size="paginationStore.limit.value"
       :fetch-entities="fetchAllEntities"
-      @close="
-        async (saved: boolean) => {
-          reordering = false;
-          if (saved) await refetchEntities();
-        }
-      "
+      @close="closeReorder"
     />
   </div>
 </template>
@@ -806,6 +789,10 @@ const filtersBaseAPI = ref<FiltersBaseAPI | undefined>(undefined);
 const hasBulkOperations = ref<boolean>(true);
 const isInitialLoading = ref<boolean>(true);
 const reordering = ref<boolean>(false);
+const refetchParentEntity = inject<(() => Promise<unknown>) | undefined>(
+  "RefetchParentEntity",
+  undefined,
+);
 const simpleSearchTerm = ref<string>("");
 const simpleSearchKeys = computed<string[]>(
   () => (route.meta as any)?.simpleSearch?.keys ?? [],
@@ -966,6 +953,14 @@ const {
 );
 
 const paginationStore = createPaginationStore();
+
+// The list's filter reads the parent's relations, so the parent goes first
+const closeReorder = async (saved: boolean) => {
+  reordering.value = false;
+  if (!saved) return;
+  await refetchParentEntity?.();
+  await refetchEntities();
+};
 
 const fetchAllEntities = async (limit: number) =>
   (await fetchEntitiesWithVariables({ ...getQueryVariables(), skip: 1, limit }))
@@ -1165,6 +1160,28 @@ const filtersBandSpot = computed(() =>
 // (lists with a results band); the separate rail stays behind a switch
 const filtersPaneId = useId();
 const layout = filtersLayout();
+const resultsPanelClasses = computed<string[]>(() => {
+  // ui_kits/clients: band, selection row and list in one white panel
+  const bandStyles = {
+    none: [],
+    onPage: [
+      "bg-surface border border-border-panel rounded-card self-start",
+      "mt-(--page-pad-top) max-h-[calc(100%-var(--page-pad-top))]",
+    ],
+    onWhiteSurface: ["bg-surface border border-border-panel rounded-card h-full"],
+  };
+  const railStyles = {
+    open: ["col-span-1", hasResultsBand.value ? "ml-(--gutter-panels)" : "pl-[1%]"],
+    closed: ["col-span-2"],
+  };
+
+  let band = bandStyles.none;
+  if (hasResultsBand.value)
+    band = onWhiteSurface ? bandStyles.onWhiteSurface : bandStyles.onPage;
+  const rail = railOpen.value ? railStyles.open : railStyles.closed;
+
+  return [filtersInPane.value ? "flex-row" : "flex-col", ...band, ...rail];
+});
 const filtersInPane = computed(
   () => layout === "pane" && !!filtersBandSpot.value && hasResultsBand.value,
 );
@@ -1231,10 +1248,6 @@ const entityType = computed(() =>
     : route.meta.entityType
       ? (route.meta.entityType as Entitytyping)
       : ("BaseEntity" as Entitytyping),
-);
-
-const isMediafileList = computed(
-  () => entityType.value === Entitytyping.Mediafile,
 );
 
 const relations = computed<BaseRelationValuesInput[]>(

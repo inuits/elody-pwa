@@ -11,7 +11,8 @@ name or colours.
    tokens under `customization.theme`.
 2. baseGraphql's app-config endpoint passes `customization` to the PWA.
 3. At boot, before the app mounts, `applyClientTheme()`
-   (`src/utils/clientTheme.ts`) sets each token on `<body>`.
+   (`src/utils/clientTheme.ts`) sets each token in a `body { … }` style rule
+   (not inline, so dark mode can outrank it).
 4. `main.css` re-declares every derived colour alias on `body`, so an override
    also reaches everything built on it. For example, setting `--color-accent`
    also changes the section-header fill. A unit test keeps that alias list complete.
@@ -29,20 +30,19 @@ export const exampleAppConfig: FullyOptionalEnvironmentInput = {
     applicationTitle: "Example",
     theme: {
       "--color-accent": "#7A4FB5",
-      "--color-accent-hover": "#5E3A8E",
-      "--color-accent-light": "#F1EAFA",
-      "--color-accent-light-strong": "#DCCDF0",
-      "--color-accent-ink": "#4A2C73",
-      "--color-accent-wash": "#F6F1FC",
-      "--color-accent-tint": "#F8F4FD",
     },
   },
 };
 ```
 
-Setting only these seven gives a complete accent theme. Panel headers, section
-headers, hover washes, primary buttons, links on hover and panel borders all
-follow.
+Setting `--color-accent` alone gives a complete accent theme. `main.css` mixes
+the shades from it: `-light`, `-light-strong`, `-wash` and `-tint` (with the
+surface), the list row hover `--color-surface-row-hover`, the repeat-row and form-group backgrounds, `-hover`, `-dark`/`-ink` and the label and link colour
+`--color-text-light` (with black). Dark mode does the same against its own
+surface. Panel headers, section headers, hover washes, primary buttons, links,
+labels and panel borders all follow. Any derived token can still be set
+explicitly. Pick a seed that carries white text (at least 3:1), because it
+fills primary buttons and section headers.
 
 ## Which token colours what
 
@@ -63,7 +63,7 @@ follow.
 |---|---|
 | `--color-text-body` | all default text |
 | `--color-text-field-label` | field labels |
-| `--color-text-light` | legacy label blue: labels, ghost buttons, links in older components |
+| `--color-text-light` | labels, ghost buttons, links (mixed from `--color-accent`) |
 | `--color-text-link` | links |
 | `--color-surface` | cards, panels, inputs |
 | `--color-surface-app` | page background |
@@ -83,7 +83,8 @@ client. Override these only when a client's brand requires it, and set
 
 ### Never themed
 Semantic colours (`--color-danger`, `-success`, `-warning`, `-info`), badge
-tones, chips, borders, neutrals.
+tones, neutral chips, borders, neutrals. Relation chips
+(`--color-chip-relation-bg`) are mixed from `--color-accent`.
 
 ### Legacy tokens
 Older components still use the five legacy names (`--color-accent-light`,
@@ -118,6 +119,10 @@ under `elody.colorScheme`. Without a stored choice the OS setting applies.
   aliases follow. `dark:` utilities follow the toggle, not the OS.
 - White and black are not redefined: they are ink on accent and commit fills.
   A surface uses `bg-surface`, never `bg-white`.
+- A client theme is a light theme. The dark block is `html.dark, html.dark
+  body`, which outranks the client's `body` rule: every token dark mode
+  redefines (text, surfaces, borders, highlight) ignores the client in dark
+  mode. The client's accent, commit and link colours still apply.
 - The light accent set (`-light`, `-light-strong`, `-wash`, `-tint`, `-dark`,
-  `-ink`) is re-mixed from the client's `--color-accent` with `!important`,
-  so a client theme keeps its hue in dark mode without dark values of its own.
+  `-ink`) is re-mixed from the client's `--color-accent`, so a client theme
+  keeps its hue in dark mode without dark values of its own.
