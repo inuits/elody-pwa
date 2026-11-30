@@ -13,6 +13,7 @@ const mocks = vi.hoisted(() => ({
   loaded: undefined as any,
   allowLeave: true,
   determineBreadcrumbsForEntity: vi.fn(),
+  labelsQuery: vi.fn(() => Promise.resolve({ data: {} })),
 }));
 
 vi.mock("@vue/apollo-composable", async () => {
@@ -31,11 +32,12 @@ vi.mock("@vue/apollo-composable", async () => {
           },
         })),
         refetch: vi.fn(),
+        onError: vi.fn(),
       };
     },
     useApolloClient: () => ({
       resolveClient: () => ({
-        query: () => Promise.resolve({ data: {} }),
+        query: mocks.labelsQuery,
       }),
     }),
   };
@@ -99,7 +101,7 @@ const FormWithLeavePrompt = defineComponent({
   },
 });
 
-const mountPage = async () => {
+const mountPage = async (loaded = true) => {
   const router = createRouter({
     history: createMemoryHistory(),
     routes: [
@@ -120,7 +122,7 @@ const mountPage = async () => {
       },
     },
   });
-  mocks.loaded.value = true;
+  mocks.loaded.value = loaded;
   await flushPromises();
   return router;
 };
@@ -143,6 +145,16 @@ describe("EntitySingle — moving to another record", () => {
     expect(router.currentRoute.value.params.id).toBe("W-1");
     expect(mocks.variables.id).toBe("W-1");
     expect(mocks.determineBreadcrumbsForEntity).not.toHaveBeenCalled();
+  });
+
+  it("asks for the relation labels only once the record has arrived", async () => {
+    mocks.labelsQuery.mockClear();
+    await mountPage(false);
+    expect(mocks.labelsQuery).not.toHaveBeenCalled();
+    mocks.loaded.value = true;
+    await flushPromises();
+    expect(mocks.labelsQuery).toHaveBeenCalledTimes(1);
+    expect(mocks.labelsQuery.mock.calls[0][0].variables.id).toBe("W-1");
   });
 
   it("loads the other record once the navigation goes through", async () => {
