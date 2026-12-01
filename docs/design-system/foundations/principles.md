@@ -36,6 +36,8 @@ reversible executes immediately and offers undo:
 Picking in a select, date picker or autocomplete only changes the draft.
 An inline field saves when you leave it (click elsewhere, Tab out) or press
 Enter; a form saves with Bewaar. Every editor of a kind behaves the same way.
+One exception: an editable yes/no value on a field row saves on one click,
+since the toggle is the whole edit and clicking again reverts it (E20).
 
 ## Empty is "Geen waarde"
 An empty value reads "Geen waarde" / "No value" at `--opacity-empty`. Never

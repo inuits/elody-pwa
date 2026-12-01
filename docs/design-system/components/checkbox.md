@@ -12,7 +12,8 @@ dropdown's options, so both look the same.
 - Yes/no form values.
 - Not for exclusive choices. Use a toggle group or a dropdown.
 - Not for actions. A checkbox changes selection or a draft value, never saves
-  by itself.
+  by itself. The one exception is an editable yes/no value on a field row,
+  which saves on a single click ([field row](./field-row.md), E20).
 
 ## Anatomy
 A real checkbox inside a hit area, followed by an optional label. A required

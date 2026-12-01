@@ -40,6 +40,7 @@ Kinds:
 | E15 | Deviation | coordinates as text + "Toon op kaart" link | text only | — |
 | E16 | Parked | image value: 48px thumb, opens the viewer | no image formatter | build with the first field that needs it |
 | E17 | Deviation | copy affordance on every value, on hover | only on `copyToClipboard` fields, always visible | — |
+| E20 | Deviation | checkbox opens the inline editor, ✓ saves | one click toggles and saves; a failure flips back with an error | — |
 | E18 | Parked | group form card (one Bewaar/Annuleer, `role="group"`) | not built (no config marks a group) | build with the first real group |
 
 ## DS 3: action discovery

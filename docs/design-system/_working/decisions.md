@@ -190,6 +190,7 @@ Later subtasks:
 | E17 | Copy affordance | on every value | — | **deviation** (user, 2026-10-15): only on fields configured with `copyToClipboard`, as before, and always visible like the pencil instead of on hover |
 | E18 | Group form card (one gesture, one Bewaar/Annuleer, `role="group"`) | required | — | **deferred** (user, 2026-10-15): no config marks a field group yet and no client has one; build it with the first real group (a panel flag in baseGraphql) |
 | E19 | Inline editors for file upload and linked-entity fields | required | — | **not applicable** (user, 2026-10-15): upload fields are not panel metadata (they live in upload forms), and values on a list row's entity or relation already edit in place through `ListItemInlineField` |
+| E20 | Editing a checkbox value | inline editor with a checkbox, then ✓ to save | — | **deviation** (user, 2026-12-01): one click toggles and saves, with no editor and no ✓/×. A failed save flips the value back and shows the error under the row |
 
 ## DS 3: action discovery
 

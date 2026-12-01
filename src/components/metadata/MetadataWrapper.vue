@@ -204,6 +204,15 @@
     <p data-cy="inline-save-status" role="status" class="sr-only">
       {{ savedAnnouncement }}
     </p>
+    <p
+      v-if="isToggle && inlineError"
+      :id="toggleErrorId"
+      data-cy="field-toggle-error"
+      role="alert"
+      class="text-hint text-danger"
+    >
+      {{ inlineError }}
+    </p>
     <div
       v-if="
         !(
@@ -365,6 +374,7 @@
                 <MetadataYesNo
                   v-else-if="fieldType === InputFieldTypes.Checkbox"
                   :value="fieldValueProxy"
+                  :checkbox="isToggle"
                 />
                 <span
                   v-else-if="
@@ -408,7 +418,7 @@
                   <unicon :name="Unicons.Check.name" height="12" />
                 </span>
                 <span
-                  v-else-if="canEditInPlace"
+                  v-else-if="canEditInPlace && !isToggle"
                   data-cy="field-edit-pencil"
                   aria-hidden="true"
                   class="ml-auto flex shrink-0 text-text-subtle"
@@ -800,17 +810,31 @@ const refetchPreviewEntities = inject<(() => Promise<void>) | undefined>(
 const editFieldLabel = computed<string>(() =>
   inPlaceScope.messages.editField(),
 );
+const isToggle = computed<boolean>(
+  () => canEditInPlace.value && fieldType.value === InputFieldTypes.Checkbox,
+);
+const toggleErrorId = `field-toggle-error-${useId()}`;
 const editableValueAttrs = computed(() =>
-  canEditInPlace.value
+  isToggle.value
     ? {
-        role: "button",
+        role: "checkbox",
         tabindex: 0,
-        // no label: let the visible value name the button instead of ", edit"
+        "aria-checked": String(!!fieldValueProxy.value),
         "aria-label": props.metadata.label
-          ? `${t(props.metadata.label)}, ${editFieldLabel.value}`
+          ? t(props.metadata.label)
           : undefined,
+        "aria-describedby": inlineError.value ? toggleErrorId : undefined,
       }
-    : {},
+    : canEditInPlace.value
+      ? {
+          role: "button",
+          tabindex: 0,
+          // no label: let the visible value name the button instead of ", edit"
+          "aria-label": props.metadata.label
+            ? `${t(props.metadata.label)}, ${editFieldLabel.value}`
+            : undefined,
+        }
+      : {},
 );
 const isEditingInPlace = ref<boolean>(false);
 const inlineDirty = ref<boolean>(false);
@@ -1039,6 +1063,7 @@ const startEditing = async (event?: Event) => {
   )
     return;
   if (isRelationChipClick(event)) return;
+  if (isToggle.value) return toggleValue();
   const opened = await inPlaceScope.open({
     isDirty: () =>
       savesAsRelations.value ? relationDirty.value : inlineDirty.value,
@@ -1056,6 +1081,19 @@ const startEditing = async (event?: Event) => {
   savedAnnouncement.value = "";
   isEditingInPlace.value = true;
 };
+const toggleValue = singleFlight(async () => {
+  const before = fieldValueProxy.value;
+  const opened = await inPlaceScope.open({
+    isDirty: () => false,
+    close: inPlaceScope.release,
+  });
+  if (!opened) return;
+  savedAnnouncement.value = "";
+  await saveInline(!before);
+  if (!inlineError.value) return;
+  fieldValueProxy.value = before;
+  inPlaceScope.release();
+});
 const cancelInline = () => {
   if (savesAsRelations.value) restoreRelations(relationsBeforeEditing.value);
   else fieldValueProxy.value = valueBeforeEditing.value;
@@ -1126,6 +1164,7 @@ const isEmptyValue = (value: unknown): boolean =>
 const underlineValue = computed<boolean>(
   () =>
     canEditInPlace.value &&
+    !isToggle.value &&
     !isEmptyValue(fieldValueProxy.value) &&
     !autoCompleteType.value &&
     !isRelationTable.value &&

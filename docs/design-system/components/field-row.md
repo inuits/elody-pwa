@@ -44,7 +44,17 @@ repeatable row group.
 | `--field-label-gap` | space under the label, so the hover wash and focus ring clear it |
 | `--color-text-subtle` | pencil |
 | `--opacity-empty` | empty value ("Geen waarde") |
-| `--color-success` | the check of a checkbox value ("Ja"); "Nee" shows a cross in the value colour, both at the value size (`MetadataYesNo.vue`) |
+| `--color-success` | the check of a read-only checkbox value ("Ja"); "Nee" shows a cross in the value colour, both at the value size (`MetadataYesNo.vue`) |
+
+## Checkbox values toggle in one click
+An editable checkbox value shows its box with "Ja"/"Nee" and no pencil. The
+row is a `role="checkbox"` with `aria-checked`, named after the field. A click,
+Space or Enter flips the value and saves it at once, with no editor and no
+✓/× (E20). It still takes the edit scope, so a changed field that is open
+saves first. While the save runs, more clicks are ignored. On success it shows
+the saved check and announces the save. On failure the value flips back
+and the error shows under the row (`role="alert"`, linked through
+`aria-describedby`). A read-only checkbox keeps the ✓ Ja / × Nee text.
 
 ## When a value is editable in place
 All of these must hold (`fieldEditability.ts`):
