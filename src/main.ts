@@ -226,13 +226,14 @@ const start = async (): Promise<void> => {
       createUsageLink(),
       createConfigCacheLink({
         storage: sessionStorageIfAllowed(),
-        scope: [
-          pwaVersion,
-          version["apollo-graphql-version"],
-          auth.isAuthenticated.value
-            ? String(auth.user?.sub ?? auth.user?.email ?? "user")
-            : "anonymous",
-        ].join("|"),
+        scope: () =>
+          [
+            pwaVersion,
+            version["apollo-graphql-version"],
+            auth.isAuthenticated.value
+              ? String(auth.user?.sub ?? auth.user?.email ?? "user")
+              : "anonymous",
+          ].join("|"),
       }),
       apqLink,
       warmUpLink,

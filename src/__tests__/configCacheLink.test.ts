@@ -7,7 +7,10 @@ import {
   type DocumentNode,
   type FetchResult,
 } from "@apollo/client/core";
-import { createConfigCacheLink } from "@/configCacheLink";
+import {
+  CONFIG_CACHE_MAX_AGE_MS,
+  createConfigCacheLink,
+} from "@/configCacheLink";
 
 const sortOptions = gql`
   query GetSortOptions($entityType: String!) {
@@ -231,6 +234,19 @@ describe("createConfigCacheLink", () => {
     expect(handle).toHaveBeenCalledTimes(1);
   });
 
+  it("never answers from memory for another user after a logout in the same page", async () => {
+    const server = createServer();
+    let user = "anna";
+    const link = ApolloLink.from([
+      createConfigCacheLink({ scope: () => `v1|${user}` }),
+      server.terminal,
+    ]);
+    await run(link, sortOptions);
+    user = "anonymous";
+    await run(link, sortOptions);
+    expect(server.handle).toHaveBeenCalledTimes(2);
+  });
+
   it("gives every caller its own copy of the data", async () => {
     const { link } = setup(() => ({ data: { list: ["a"] } }));
     const first = await run(link, sortOptions);
@@ -394,6 +410,20 @@ describe("createConfigCacheLink", () => {
       await run(linkFor(storage, "v1|anna", terminal), sortOptions);
       await run(linkFor(storage, "v1|ben", terminal), sortOptions);
       expect(handle).toHaveBeenCalledTimes(2);
+    });
+
+    it("asks again on a page load once the stored config is older than the maximum age", async () => {
+      const storage = memoryStorage();
+      const { handle, terminal } = createServer();
+      const now = vi.spyOn(Date, "now").mockReturnValue(0);
+      await run(linkFor(storage, "v1|anna", terminal), sortOptions);
+      now.mockReturnValue(CONFIG_CACHE_MAX_AGE_MS - 1);
+      await run(linkFor(storage, "v1|anna", terminal), sortOptions);
+      expect(handle).toHaveBeenCalledTimes(1);
+      now.mockReturnValue(CONFIG_CACHE_MAX_AGE_MS + 1);
+      await run(linkFor(storage, "v1|anna", terminal), sortOptions);
+      expect(handle).toHaveBeenCalledTimes(2);
+      now.mockRestore();
     });
 
     it("keeps working when the browser refuses storage", async () => {

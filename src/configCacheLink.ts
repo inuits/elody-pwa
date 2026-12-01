@@ -108,6 +108,9 @@ type ConfigStorage = Pick<
 >;
 
 const STORAGE_PREFIX = "config-cache|";
+export const CONFIG_CACHE_MAX_AGE_MS = 10 * 60 * 1000;
+
+type StoredConfig = { savedAt: number; results: Record<string, FetchResult> };
 
 const hashOf = (text: string) => {
   let a = 0xdeadbeef;
@@ -126,37 +129,46 @@ const hashOf = (text: string) => {
   return (4294967296 * (2097151 & b) + (a >>> 0)).toString(36);
 };
 
-const loadStored = (storage: ConfigStorage | undefined, name: string) => {
+const loadStored = (
+  storage: ConfigStorage | undefined,
+  name: string,
+): StoredConfig => {
+  const fresh = { savedAt: Date.now(), results: {} };
   try {
-    if (!storage) return {};
+    if (!storage) return fresh;
     for (let i = storage.length - 1; i >= 0; i--) {
       const key = storage.key(i);
       if (key?.startsWith(STORAGE_PREFIX) && key !== name)
         storage.removeItem(key);
     }
-    return JSON.parse(storage.getItem(name) ?? "{}") as Record<
-      string,
-      FetchResult
-    >;
+    const stored = JSON.parse(storage.getItem(name) ?? "null") as StoredConfig;
+    return stored?.results &&
+      Date.now() - stored.savedAt <= CONFIG_CACHE_MAX_AGE_MS
+      ? stored
+      : fresh;
   } catch {
-    return {};
+    return fresh;
   }
 };
 
 export const createConfigCacheLink = ({
   storage,
   scope = "",
-}: { storage?: ConfigStorage; scope?: string } = {}): ApolloLink => {
-  const storageName = `${STORAGE_PREFIX}${scope}`;
+}: {
+  storage?: ConfigStorage;
+  scope?: string | (() => string);
+} = {}): ApolloLink => {
+  const scopeOf = typeof scope === "function" ? scope : () => scope;
+  const storageName = `${STORAGE_PREFIX}${scopeOf()}`;
   const stored = loadStored(storage, storageName);
   const responses = new Map<string, Promise<FetchResult>>(
-    Object.entries(stored).map(([key, result]) => [
+    Object.entries(stored.results).map(([key, result]) => [
       key,
       Promise.resolve(result),
     ]),
   );
   const remember = (key: string, result: FetchResult) => {
-    stored[key] = result;
+    stored.results[key] = result;
     try {
       storage?.setItem(storageName, JSON.stringify(stored));
     } catch {}
@@ -165,7 +177,7 @@ export const createConfigCacheLink = ({
   return new ApolloLink((operation, forward) => {
     const fullKey = cacheKey(operation);
     if (!fullKey) return forward(operation);
-    const key = hashOf(fullKey);
+    const key = hashOf(JSON.stringify([scopeOf(), fullKey]));
 
     const known = responses.get(key);
     if (known) return answer(known);
