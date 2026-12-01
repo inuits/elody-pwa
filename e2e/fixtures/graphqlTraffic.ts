@@ -1,12 +1,6 @@
 import type { Page, Request } from "@playwright/test";
 
-export type GraphqlCall = {
-  name: string;
-  start: number;
-  end?: number;
-  bytes: number;
-  persistedQueryMiss: boolean;
-};
+type GraphqlCall = { name: string; persistedQueryMiss: boolean };
 
 const isGraphql = (request: Request) =>
   request.method() === "POST" &&
@@ -21,41 +15,34 @@ const operationName = (request: Request): string => {
 };
 
 export const trackGraphql = (page: Page) => {
-  let calls: GraphqlCall[] = [];
+  const calls: GraphqlCall[] = [];
   const open = new Map<Request, GraphqlCall>();
   const reading: Promise<void>[] = [];
   let lastActivity = Date.now();
 
   page.on("request", (request) => {
     if (!isGraphql(request)) return;
-    const call: GraphqlCall = {
-      name: operationName(request),
-      start: Date.now(),
-      bytes: 0,
-      persistedQueryMiss: false,
-    };
+    const call = { name: operationName(request), persistedQueryMiss: false };
     calls.push(call);
     open.set(request, call);
-    lastActivity = call.start;
+    lastActivity = Date.now();
   });
 
   const finish = (request: Request) => {
     const call = open.get(request);
     if (!call) return;
     open.delete(request);
-    call.end = Date.now();
-    lastActivity = call.end;
+    lastActivity = Date.now();
     reading.push(
-      Promise.all([
-        request.sizes().catch(() => undefined),
-        request
-          .response()
-          .then((response) => response?.text())
-          .catch(() => ""),
-      ]).then(([sizes, body]) => {
-        call.bytes = sizes?.responseBodySize ?? 0;
-        call.persistedQueryMiss = !!body?.includes("PERSISTED_QUERY_NOT_FOUND");
-      }),
+      request
+        .response()
+        .then((response) => response?.text())
+        .catch(() => "")
+        .then((body) => {
+          call.persistedQueryMiss = !!body?.includes(
+            "PERSISTED_QUERY_NOT_FOUND",
+          );
+        }),
     );
   };
   page.on("requestfinished", finish);
@@ -75,13 +62,6 @@ export const trackGraphql = (page: Page) => {
   return {
     get calls() {
       return calls.filter((call) => !call.persistedQueryMiss);
-    },
-    get persistedQueryMisses() {
-      return calls.filter((call) => call.persistedQueryMiss).length;
-    },
-    reset: () => {
-      calls = [];
-      lastActivity = Date.now();
     },
     settled,
   };
