@@ -12,6 +12,7 @@ const mocks = vi.hoisted(() => ({
   variables: undefined as any,
   loaded: undefined as any,
   allowLeave: true,
+  loadedEntityId: undefined as string | undefined,
   determineBreadcrumbsForEntity: vi.fn(),
   labelsQuery: vi.fn(() => Promise.resolve({ data: {} })),
 }));
@@ -25,7 +26,7 @@ vi.mock("@vue/apollo-composable", async () => {
       return {
         result: computed(() => mocks.loaded.value && ({
           Entity: {
-            id: variables.id,
+            id: mocks.loadedEntityId ?? variables.id,
             type: "work",
             intialValues: { canUpdate: true },
             entityView: {},
@@ -90,6 +91,7 @@ vi.mock("@/composables/useBaseModal", () => ({
 }));
 
 import EntitySingle from "@/views/EntitySingle.vue";
+import { useJobStatusPolling } from "@/composables/useJobStatusPolling";
 
 // Stands in for the entity form, whose update guard asks about unsaved
 // changes and can cancel the navigation.
@@ -101,14 +103,14 @@ const FormWithLeavePrompt = defineComponent({
   },
 });
 
-const mountPage = async (loaded = true) => {
+const mountPage = async (loaded = true, path = "/works/W-1") => {
   const router = createRouter({
     history: createMemoryHistory(),
     routes: [
       { path: "/:type/:id", name: "SingleEntity", component: EntitySingle },
     ],
   });
-  router.push("/works/W-1");
+  router.push(path);
   await router.isReady();
   mount(defineComponent({ render: () => h(RouterView) }), {
     global: {
@@ -131,6 +133,7 @@ describe("EntitySingle — moving to another record", () => {
   beforeEach(() => {
     mocks.allowLeave = true;
     mocks.loaded.value = false;
+    mocks.loadedEntityId = undefined;
     mocks.determineBreadcrumbsForEntity.mockClear();
   });
 
@@ -162,5 +165,17 @@ describe("EntitySingle — moving to another record", () => {
     await router.push("/works/W-2");
     await flushPromises();
     expect(mocks.variables.id).toBe("W-2");
+  });
+});
+
+describe("EntitySingle — job status polling", () => {
+  // Jobs are linked to the entity's id, not its uuid. A page opened by uuid
+  // (e.g. right after creating a download) must still poll with the id.
+  it("polls with the loaded entity's id when the route holds its uuid", async () => {
+    mocks.loaded.value = false;
+    mocks.loadedEntityId = "DL-1";
+    await mountPage(true, "/works/0f2c-uuid");
+    const { entityId } = vi.mocked(useJobStatusPolling).mock.lastCall![0];
+    expect(entityId.value).toBe("DL-1");
   });
 });
