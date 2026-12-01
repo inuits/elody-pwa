@@ -3,6 +3,9 @@ import { shallowMount, flushPromises } from "@vue/test-utils";
 import { ref } from "vue";
 
 const confirm = vi.fn().mockResolvedValue("cancel");
+const deleteEntities = vi.fn();
+const displaySuccessNotification = vi.fn();
+const push = vi.fn();
 
 vi.mock("vue-i18n", () => ({
   useI18n: () => ({
@@ -12,7 +15,7 @@ vi.mock("vue-i18n", () => ({
 }));
 vi.mock("vue-router", () => ({
   useRoute: () => ({ params: { type: "manifestation_music", id: "m1" }, meta: {} }),
-  useRouter: () => ({ push: vi.fn() }),
+  useRouter: () => ({ push }),
 }));
 vi.mock("@/main", () => ({ apolloClient: {} }));
 vi.mock("@/helpers", () => ({
@@ -32,12 +35,12 @@ vi.mock("@/composables/useModalActions", () => ({
   useModalActions: () => ({ initializeGeneralProperties: vi.fn(), initializePropertiesForDeletion: vi.fn() }),
 }));
 vi.mock("@/composables/useConfirmModal", () => ({ useConfirmModal: () => ({ confirm }) }));
-vi.mock("@/composables/useDeleteEntities", () => ({ useDeleteEntities: () => ({ deleteEntities: vi.fn() }) }));
+vi.mock("@/composables/useDeleteEntities", () => ({ useDeleteEntities: () => ({ deleteEntities }) }));
 vi.mock("@/composables/useFormHelper", () => ({ useFormHelper: () => ({ getForm: () => ({ values: { uuid: "m1" } }) }) }));
-vi.mock("@/composables/useBaseNotification", () => ({ useBaseNotification: () => ({ displaySuccessNotification: vi.fn() }) }));
+vi.mock("@/composables/useBaseNotification", () => ({ useBaseNotification: () => ({ displaySuccessNotification }) }));
 vi.mock("@/composables/useEntitySingle", () => ({ default: () => ({ getEntityUuid: () => "m1" }) }));
 vi.mock("@/composables/useBreadcrumbs", () => ({ useBreadcrumbs: () => ({ previousRoute: ref({}) }) }));
-vi.mock("@/composables/useAsyncAction", () => ({ useAsyncAction: () => ({ isBusy: ref(false), run: vi.fn() }) }));
+vi.mock("@/composables/useAsyncAction", () => ({ useAsyncAction: () => ({ isBusy: ref(false), run: (action: () => Promise<void>) => action() }) }));
 
 import DeleteButton from "@/components/DeleteButton.vue";
 
@@ -56,5 +59,22 @@ describe("DeleteButton confirm", () => {
       confirmLabel: "confirm.delete-entity.confirm",
       cancelLabel: "confirm.delete-entity.cancel",
     });
+  });
+});
+
+describe("DeleteButton delete", () => {
+  it("stays on the page without a success message when the delete was blocked", async () => {
+    confirm.mockResolvedValueOnce("confirm");
+    deleteEntities.mockResolvedValueOnce(false);
+    const wrapper = shallowMount(DeleteButton, {
+      global: { provide: { config: {}, entityFormData: { id: "m1" } } },
+    });
+
+    await wrapper.findComponent({ name: "BaseButtonNew" }).vm.$emit("click");
+    await flushPromises();
+
+    expect(deleteEntities).toHaveBeenCalled();
+    expect(displaySuccessNotification).not.toHaveBeenCalled();
+    expect(push).not.toHaveBeenCalled();
   });
 });

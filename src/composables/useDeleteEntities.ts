@@ -9,12 +9,22 @@ import { type InBulkProcessableItem } from "@/composables/useBulkOperations";
 import { apolloClient } from "@/main";
 import { ref } from "vue";
 import { useImport } from "./useImport";
+import { useBaseNotification } from "@/composables/useBaseNotification";
+
+const BLOCKED = 409;
+
+const blockedReason = (error: any): string | undefined => {
+  const graphQLError = error?.graphQLErrors?.[0];
+  if (Number(graphQLError?.extensions?.statusCode) !== BLOCKED) return undefined;
+  return graphQLError.message;
+};
 
 export const useDeleteEntities = () => {
   const { mutate } = useMutation<BulkDeleteEntitiesMutation>(
     BulkDeleteEntitiesDocument,
   );
   const { loadDocument } = useImport();
+  const { displayErrorNotification } = useBaseNotification();
 
   const form = ref<any | undefined>(undefined);
 
@@ -51,12 +61,26 @@ export const useDeleteEntities = () => {
       path = Collection.Entities;
     }
 
-    const result = await mutate({
-      ids: items.map((item: { id: string }) => item.id),
-      path,
-      ...linkedEntitiesToRemove,
-      skipItemsWithRelationDuringBulkDelete,
-    });
+    let result;
+    try {
+      result = await mutate(
+        {
+          ids: items.map((item: { id: string }) => item.id),
+          path,
+          ...linkedEntitiesToRemove,
+          skipItemsWithRelationDuringBulkDelete,
+        },
+        { context: { locallyHandledStatusCodes: [BLOCKED] } },
+      );
+    } catch (error) {
+      const reason = blockedReason(error);
+      if (reason === undefined) throw error;
+      displayErrorNotification(
+        "notifications.errors.entityDeleted.title",
+        reason,
+      );
+      return false;
+    }
 
     if (result?.data) return result.data.bulkDeleteEntities || true;
     return false;

@@ -272,12 +272,14 @@ const isHighlighted = ({
 };
 
 const displayValue = (value: string): string => {
+  const optionLabel = resolveOptionLabel(value, props.valueOptions);
   const key = props.translationKey
     ? props.translationKey.replace("$value", value)
-    : resolveOptionLabel(value, props.valueOptions);
+    : optionLabel;
   if (!key) return value;
 
   const translated = t(key);
-  return translated !== key ? translated : value;
+  if (translated !== key) return translated;
+  return optionLabel ?? value;
 };
 </script>

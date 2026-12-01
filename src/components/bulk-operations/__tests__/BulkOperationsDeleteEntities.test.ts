@@ -1,0 +1,84 @@
+import { mount, flushPromises } from "@vue/test-utils";
+import { describe, it, expect, vi, beforeEach } from "vitest";
+import { ref } from "vue";
+import BulkOperationsDeleteEntities from "../BulkOperationsDeleteEntities.vue";
+
+const deleteEntities = vi.fn();
+const displaySuccessNotification = vi.fn();
+const closeModal = vi.fn();
+const dequeueAllItemsForBulkProcessing = vi.fn();
+
+vi.mock("vue-i18n", () => ({ useI18n: () => ({ t: (key: string) => key }) }));
+vi.mock("@/main", () => ({ router: {} }));
+vi.mock("@/helpers", () => ({ goToEntityPageById: vi.fn() }));
+vi.mock("@/composables/useBreadcrumbs", () => ({
+  rootRoute: ref({ rootTitle: "functions" }),
+}));
+vi.mock("@/composables/useBaseNotification", () => ({
+  useBaseNotification: () => ({
+    displaySuccessNotification,
+    displayErrorNotification: vi.fn(),
+  }),
+}));
+vi.mock("@/composables/useBaseModal", () => ({
+  useBaseModal: () => ({
+    closeModal,
+    getModalInfo: () => ({ open: true, context: "functions" }),
+  }),
+}));
+vi.mock("@/composables/useBulkOperations", () => ({
+  useBulkOperations: () => ({
+    dequeueAllItemsForBulkProcessing,
+    getEnqueuedItems: () => [{ id: "FN-1", type: "function" }],
+  }),
+}));
+vi.mock("@/composables/useModalActions", () => ({
+  useModalActions: () => ({
+    getCallbackFunctions: () => [],
+    getInformationForBulkDeleteEntities: () => undefined,
+  }),
+}));
+vi.mock("@/composables/useDeleteEntities", () => ({
+  useDeleteEntities: () => ({
+    deleteEntities,
+    getDeletionForm: vi.fn(),
+    form: ref(undefined),
+  }),
+}));
+vi.mock("@/composables/useAsyncAction", () => ({
+  useAsyncAction: () => ({
+    isBusy: ref(false),
+    run: (action: () => Promise<void>) => action(),
+  }),
+}));
+
+const confirmDelete = async () => {
+  const wrapper = mount(BulkOperationsDeleteEntities, {
+    global: { stubs: { SpinnerLoader: true, BaseInputCheckbox: true } },
+  });
+  await wrapper.findAllComponents({ name: "BaseButtonNew" })[0].vm.$emit("click");
+  await flushPromises();
+};
+
+describe("BulkOperationsDeleteEntities", () => {
+  beforeEach(() => vi.clearAllMocks());
+
+  it("claims no success when the delete was blocked", async () => {
+    deleteEntities.mockResolvedValue(false);
+
+    await confirmDelete();
+
+    expect(displaySuccessNotification).not.toHaveBeenCalled();
+    expect(dequeueAllItemsForBulkProcessing).not.toHaveBeenCalled();
+    expect(closeModal).toHaveBeenCalled();
+  });
+
+  it("reports success when a delete job was started", async () => {
+    deleteEntities.mockResolvedValue("job-1");
+
+    await confirmDelete();
+
+    expect(displaySuccessNotification).toHaveBeenCalled();
+    expect(dequeueAllItemsForBulkProcessing).toHaveBeenCalled();
+  });
+});
