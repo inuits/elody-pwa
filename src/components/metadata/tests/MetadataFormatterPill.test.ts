@@ -112,6 +112,59 @@ describe("MetadataFormatterPill — multi-value fields", () => {
     expect(wrapper.text()).not.toContain("partner_read");
   });
 
+  // Options built from entities carry plain names, not i18n keys.
+  const entityOptions = [
+    { label: "Techniek", value: "FN-1" },
+    { label: "Planning", value: "FN-2" },
+  ];
+
+  it("shows a plain option label instead of the raw value", async () => {
+    mocks.t.mockImplementation((key: string) => key);
+    const wrapper = mount(MetadataFormatterPill, {
+      props: {
+        formatter: "pill",
+        label: ["FN-1", "FN-2"],
+        valueOptions: entityOptions,
+      },
+    });
+    await nextTick();
+
+    expect(wrapper.text()).toContain("Techniek");
+    expect(wrapper.text()).toContain("Planning");
+    expect(wrapper.text()).not.toContain("FN-");
+  });
+
+  it("shows the plain option label when it was passed as the translationKey", async () => {
+    mocks.t.mockImplementation((key: string) => key);
+    const wrapper = mount(MetadataFormatterPill, {
+      props: {
+        formatter: "pill",
+        label: "FN-1",
+        translationKey: "Techniek",
+        valueOptions: entityOptions,
+      },
+    });
+    await nextTick();
+
+    expect(wrapper.text()).toBe("Techniek");
+  });
+
+  it("shows plain option labels for nested values", async () => {
+    mocks.t.mockImplementation((key: string) => key);
+    const wrapper = mount(MetadataFormatterPill, {
+      props: {
+        formatter: "pill|organization",
+        label: [{ label: "Org A", values: [{ key: "function", value: "FN-2" }] }],
+        valueOptions: entityOptions,
+      },
+    });
+    await nextTick();
+
+    expect(wrapper.text()).toContain("Org A");
+    expect(wrapper.text()).toContain("Planning");
+    expect(wrapper.text()).not.toContain("FN-2");
+  });
+
   it("keeps an entry raw when no option matches", async () => {
     mocks.t.mockImplementation((key: string) => TRANSLATIONS[key] ?? key);
     const wrapper = mount(MetadataFormatterPill, {
