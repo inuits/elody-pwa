@@ -113,7 +113,6 @@ const start = async (): Promise<void> => {
   const serverAuthVerified = authCode
     ? undefined
     : earlyAuth.verifyServerAuth();
-  // the build, on the traces and the usage events as well
   const [applicationDetails, pwaVersion] = await Promise.all([
     getApplicationDetails(),
     getPwaVersion(),
@@ -226,13 +225,14 @@ const start = async (): Promise<void> => {
       createUsageLink(),
       createConfigCacheLink({
         storage: sessionStorageIfAllowed(),
-        scope: [
-          pwaVersion,
-          version["apollo-graphql-version"],
-          auth.isAuthenticated.value
-            ? String(auth.user?.sub ?? auth.user?.email ?? "user")
-            : "anonymous",
-        ].join("|"),
+        scope: () =>
+          [
+            pwaVersion,
+            version["apollo-graphql-version"],
+            auth.isAuthenticated.value
+              ? String(auth.user?.sub ?? auth.user?.email ?? "user")
+              : "anonymous",
+          ].join("|"),
       }),
       apqLink,
       warmUpLink,
@@ -274,10 +274,13 @@ const start = async (): Promise<void> => {
     identifyInBrowserTracing({ pseudonym, library: libraryOf(user?.email) });
 
   app.mount("#app");
-  const { entity, lean, labels } = entityPageDocuments(
+  const { entity, labels } = entityPageDocuments(
     GetEntityByIdDocument,
     GetEntitiesDocument,
   );
-  warmUpQueries(apolloClient, [entity, labels, lean]);
+  warmUpQueries(
+    apolloClient,
+    [entity, labels].filter((document) => !!document),
+  );
 };
 start();

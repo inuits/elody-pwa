@@ -157,7 +157,12 @@ describe("layoutIsCacheable", () => {
 });
 
 describe("entity layout cache", () => {
-  const key = { tenant: "t1", user: "u1", entityType: "production" };
+  const key = {
+    tenant: "t1",
+    user: "u1",
+    entityType: "production",
+    locale: "en",
+  };
 
   beforeEach(() => clearEntityLayouts());
 
@@ -171,6 +176,7 @@ describe("entity layout cache", () => {
     expect(cachedEntityLayout({ ...key, tenant: "t2" })).toBeUndefined();
     expect(cachedEntityLayout({ ...key, user: "u2" })).toBeUndefined();
     expect(cachedEntityLayout({ ...key, entityType: "tag" })).toBeUndefined();
+    expect(cachedEntityLayout({ ...key, locale: "nl" })).toBeUndefined();
   });
 });
 
@@ -234,12 +240,19 @@ describe("relation labels in their own query", () => {
     );
   });
 
+  it("has no labels query for a schema without selected options", () => {
+    const page = entityPageDocuments(entityQuery("label"), optionsQuery);
+    expect(page.labels).toBeUndefined();
+  });
+
   it("asks for each label with the same selection as the field's own options query", () => {
     const labels = print(
       selectedOptionsDocument(withSelectedOptions, optionsQuery),
     );
     expect(labels).toMatch(/selectedOptions \{\s*\.\.\. on Entity \{/);
-    expect(labels).toContain('title: keyValue(key: "siglum", source: metadata)');
+    expect(labels).toContain(
+      'title: keyValue(key: "siglum", source: metadata)',
+    );
     expect(labels).not.toContain("fragment minimalEntity");
     expect(labels).not.toContain("count");
   });
@@ -273,10 +286,14 @@ describe("relation labels in their own query", () => {
         createdAt: keyValue(key: "date_created", source: root)
       }
     `;
-    const labels = print(selectedOptionsDocument(withSelectedOptions, withTeaser));
+    const labels = print(
+      selectedOptionsDocument(withSelectedOptions, withTeaser),
+    );
     expect(labels).toContain("... on Token");
-    expect(labels).toContain('name: keyValue(source: metadata)');
-    expect(labels).toContain('createdAt: keyValue(key: "date_created", source: root)');
+    expect(labels).toContain("name: keyValue(source: metadata)");
+    expect(labels).toContain(
+      'createdAt: keyValue(key: "date_created", source: root)',
+    );
     expect(labels).not.toContain("teaserMetadata");
     expect(labels).not.toContain("allowedViewModes");
     expect(labels).not.toContain("fragment minimalToken");
@@ -299,7 +316,9 @@ describe("relation labels in their own query", () => {
         }
       }
     `;
-    const labels = print(selectedOptionsDocument(withSelectedOptions, withUser));
+    const labels = print(
+      selectedOptionsDocument(withSelectedOptions, withUser),
+    );
     expect(labels).toMatch(
       /query getEntityByIdSelectedOptions\(\$id: String!, \$type: String!, \$userUuid: String\)/,
     );

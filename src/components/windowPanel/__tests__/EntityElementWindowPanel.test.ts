@@ -55,11 +55,14 @@ vi.mock("@/helpers", () => ({ getMetadataFields: () => state.fields }));
 const deferredCount = vi.hoisted(() => ({
   fetch: vi.fn(),
   release: vi.fn(),
+  counted: true,
 }));
 vi.mock("@/components/windowPanel/fetchDeferredLibraryCount", () => ({
   fetchDeferredLibraryCount: (...args: unknown[]) => {
     deferredCount.fetch(...args);
-    return Promise.resolve(deferredCount.release);
+    return Promise.resolve(
+      deferredCount.counted ? deferredCount.release : undefined,
+    );
   },
 }));
 vi.mock("@/types", () => ({
@@ -530,6 +533,14 @@ describe("EntityElementWindowPanel lists in a closed panel", () => {
   beforeEach(() => {
     deferredCount.fetch.mockClear();
     deferredCount.release.mockClear();
+    deferredCount.counted = true;
+  });
+
+  it("loads the lists of a closed panel whose count cannot be fetched on its own", async () => {
+    deferredCount.counted = false;
+    const wrapper = mountWithList(true);
+    await flushPromises();
+    expect(listsDeferred(wrapper)).toBe(false);
   });
 
   it("holds back the lists of a closed panel", () => {

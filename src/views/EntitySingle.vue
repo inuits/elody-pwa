@@ -74,11 +74,8 @@ import EditModal from "@/components/modals/EditModal.vue";
 import DeleteModal from "@/components/modals/DeleteModal.vue";
 import { useBaseModal } from "@/composables/useBaseModal";
 import {
-  cachedEntityLayout,
   entityPageDocuments,
-  layoutIsCacheable,
   selectedOptionsByRelation,
-  storeEntityLayout,
   type EntitySelectedOptions,
 } from "@/entityLayoutCache";
 
@@ -134,51 +131,43 @@ watch(entityType, (value) => {
   queryVariables.type = value;
 });
 
-const layoutKey = () => ({
-  tenant: sessionStorage.getItem("active_tenant_id") ?? "",
-  user: auth.isAuthenticated.value
-    ? String(auth.user?.sub ?? auth.user?.email ?? "user")
-    : "anonymous",
-  entityType: entityType.value,
-});
-const cachedLayout = ref(cachedEntityLayout(layoutKey()));
 const entityDocuments = entityPageDocuments(
   GetEntityByIdDocument,
   GetEntitiesDocument,
 );
-const queryDocument = computed(() =>
-  cachedLayout.value ? entityDocuments.lean : entityDocuments.entity,
-);
 
 const { resolveClient } = useApolloClient();
 const entitySelectedOptions = shallowRef<EntitySelectedOptions>();
-let recordArrived: (() => void) | undefined;
+let recordArrived: ((arrived: boolean) => void) | undefined;
 const fetchSelectedOptions = () => {
+  const labels = entityDocuments.labels;
+  if (!labels) return;
   const variables = { ...queryVariables };
-  const arrived = new Promise<void>((resolve) => (recordArrived = resolve));
+  const arrived = new Promise<boolean>((resolve) => (recordArrived = resolve));
   entitySelectedOptions.value = {
     entityId: variables.id,
     byRelation: arrived
-      .then(() =>
-        resolveClient().query({
-          query: entityDocuments.labels,
+      .then(async (recordLoaded) => {
+        if (!recordLoaded) return new Map();
+        const { data } = await resolveClient().query({
+          query: labels,
           variables: { ...variables, userUuid: "" },
           fetchPolicy: "no-cache",
-        }),
-      )
-      .then(({ data }) => selectedOptionsByRelation(data))
+        });
+        return selectedOptionsByRelation(data);
+      })
       .catch(() => new Map()),
   };
 };
-const startSelectedOptions = () => {
-  recordArrived?.();
+const startSelectedOptions = (recordLoaded: boolean) => {
+  recordArrived?.(recordLoaded);
   recordArrived = undefined;
 };
 fetchSelectedOptions();
 provide("EntitySelectedOptions", entitySelectedOptions);
 
 const { result, refetch, onError } = useQuery<GetEntityByIdQuery>(
-  queryDocument,
+  entityDocuments.entity,
   queryVariables,
   () => ({
     notifyOnNetworkStatusChange: true,
@@ -192,12 +181,21 @@ useJobStatusPolling({
   enabled: jobStatusPolling,
   entityId: computed(() => entity.value?.id ?? id.value),
   entityType,
-  onJobCompleted: () => refetch(queryVariables),
+  onJobCompleted: () => refetchEntity(queryVariables),
 });
 
 provide("ParentEntityProvider", entity);
-provide("RefetchParentEntity", refetch);
-useEntitySingle().setRefetch(refetch);
+const refetchEntity: typeof refetch = (variables) => {
+  fetchSelectedOptions();
+  const refetched = refetch(variables);
+  refetched?.then(
+    (answer) => startSelectedOptions(!!answer?.data?.Entity),
+    () => startSelectedOptions(false),
+  );
+  return refetched;
+};
+provide("RefetchParentEntity", refetchEntity);
+useEntitySingle().setRefetch(refetchEntity);
 
 const setMutatedEntity = (mutatedEntity: Entity) => {
   entity.value = mutatedEntity;
@@ -256,7 +254,6 @@ router.beforeEach(() => {
 // Another record loads only once the navigation is confirmed: a leave prompt
 // further down (unsaved changes) can still cancel it.
 watch(id, (newId) => {
-  cachedLayout.value = cachedEntityLayout(layoutKey());
   queryVariables.id = newId;
   queryVariables.type = entityType.value;
   fetchSelectedOptions();
@@ -264,23 +261,14 @@ watch(id, (newId) => {
   useEditHelper.value.disableEdit();
 });
 
-onError(startSelectedOptions);
+onError(() => startSelectedOptions(false));
 
 watch(
   () => result.value,
   () => {
     const fetched = result.value?.Entity as BaseEntity | undefined;
-    if (fetched) startSelectedOptions();
-    if (
-      !cachedLayout.value &&
-      fetched?.entityView &&
-      layoutIsCacheable(GetEntityByIdDocument, fetched.__typename ?? "")
-    )
-      storeEntityLayout(layoutKey(), fetched.entityView);
-    entity.value = fetched && {
-      ...fetched,
-      entityView: fetched.entityView ?? (cachedLayout.value as ColumnList),
-    };
+    if (fetched) startSelectedOptions(true);
+    entity.value = fetched;
     if (!entity.value || !entity.value.intialValues) return;
     if (
       trackSeen.value &&
@@ -330,7 +318,7 @@ watch(
   () => locale.value,
   (newLocale: string) => {
     queryVariables.preferredLanguage = newLocale;
-    refetch(queryVariables);
+    refetchEntity(queryVariables);
   },
 );
 

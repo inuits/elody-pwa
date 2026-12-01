@@ -15,25 +15,35 @@ const mocks = vi.hoisted(() => ({
   loadedEntityId: undefined as string | undefined,
   determineBreadcrumbsForEntity: vi.fn(),
   labelsQuery: vi.fn(() => Promise.resolve({ data: {} })),
+  fetchCount: undefined as any,
+  onError: undefined as any,
 }));
 
 vi.mock("@vue/apollo-composable", async () => {
   const { computed, ref } = await import("vue");
   mocks.loaded = ref(false);
+  mocks.fetchCount = ref(0);
   return {
     useQuery: (_doc: unknown, variables: any) => {
       mocks.variables = variables;
       return {
-        result: computed(() => mocks.loaded.value && ({
-          Entity: {
-            id: mocks.loadedEntityId ?? variables.id,
-            type: "work",
-            intialValues: { canUpdate: true },
-            entityView: {},
-          },
-        })),
-        refetch: vi.fn(),
-        onError: vi.fn(),
+        result: computed(
+          () =>
+            mocks.loaded.value && {
+              Entity: {
+                id: mocks.loadedEntityId ?? variables.id,
+                type: "work",
+                intialValues: { canUpdate: true },
+                entityView: {},
+                fetchCount: mocks.fetchCount.value,
+              },
+            },
+        ),
+        refetch: vi.fn(() => {
+          mocks.fetchCount.value++;
+          return Promise.resolve({ data: { Entity: { id: variables.id } } });
+        }),
+        onError: (callback: () => void) => (mocks.onError = callback),
       };
     },
     useApolloClient: () => ({
@@ -43,6 +53,14 @@ vi.mock("@vue/apollo-composable", async () => {
     }),
   };
 });
+vi.mock("@/entityLayoutCache", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/entityLayoutCache")>()),
+  entityPageDocuments: () => ({
+    entity: { name: "entity" },
+    lean: { name: "lean" },
+    labels: { name: "labels" },
+  }),
+}));
 vi.mock("@/main", async () => {
   const { ref } = await import("vue");
   return {
@@ -92,6 +110,7 @@ vi.mock("@/composables/useBaseModal", () => ({
 
 import EntitySingle from "@/views/EntitySingle.vue";
 import { useJobStatusPolling } from "@/composables/useJobStatusPolling";
+import useEntitySingle from "@/composables/useEntitySingle";
 
 // Stands in for the entity form, whose update guard asks about unsaved
 // changes and can cancel the navigation.
@@ -135,6 +154,8 @@ describe("EntitySingle — moving to another record", () => {
     mocks.loaded.value = false;
     mocks.loadedEntityId = undefined;
     mocks.determineBreadcrumbsForEntity.mockClear();
+    mocks.labelsQuery.mockClear();
+    mocks.fetchCount.value = 0;
   });
 
   // The page loads the other record only once the navigation is confirmed:
@@ -158,6 +179,21 @@ describe("EntitySingle — moving to another record", () => {
     await flushPromises();
     expect(mocks.labelsQuery).toHaveBeenCalledTimes(1);
     expect(mocks.labelsQuery.mock.calls[0][0].variables.id).toBe("W-1");
+  });
+
+  it("asks for the relation labels again when the record is fetched again, so a save shows the new relations", async () => {
+    await mountPage();
+    expect(mocks.labelsQuery).toHaveBeenCalledTimes(1);
+    useEntitySingle().getRefetch()!();
+    await flushPromises();
+    expect(mocks.labelsQuery).toHaveBeenCalledTimes(2);
+  });
+
+  it("does not ask for the relation labels when the record fails to load", async () => {
+    await mountPage(false);
+    mocks.onError();
+    await flushPromises();
+    expect(mocks.labelsQuery).not.toHaveBeenCalled();
   });
 
   it("loads the other record once the navigation goes through", async () => {

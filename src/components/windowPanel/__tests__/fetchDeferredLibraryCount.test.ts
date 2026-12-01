@@ -72,7 +72,7 @@ const run = async () => {
     identifiers: ["PR-000001"],
     parentEntity: { id: "PR-000001", uuid: "PR-000001" },
   });
-  releases.push(release);
+  if (release) releases.push(release);
   return release;
 };
 
@@ -137,10 +137,20 @@ describe("fetchDeferredLibraryCount", () => {
     expect(getLibraryDataValue(libraryData)).toBeUndefined();
   });
 
-  it("shows no count when fetching it fails", async () => {
+  it("tells the panel when fetching the count fails, so it loads the list instead", async () => {
     mocks.query.mockRejectedValue(new Error("offline"));
-    const release = await run();
+    expect(await run()).toBeUndefined();
     expect(getLibraryDataValue(libraryData)).toBeUndefined();
-    expect(release).not.toThrow();
+  });
+
+  it("tells the panel when a list has no filters of its own to count with", async () => {
+    expect(
+      await fetchDeferredLibraryCount({
+        list: { entityTypes: ["mediafile"] },
+        libraryDataKey: libraryData.queryName,
+        identifiers: ["PR-000001"],
+      }),
+    ).toBeUndefined();
+    expect(mocks.query).not.toHaveBeenCalled();
   });
 });

@@ -305,7 +305,8 @@ if (!listsLoaded.value && deferredList && libraryData?.dataKey === "count")
     identifiers: props.identifiers,
     parentEntity: unref(inject("ParentEntityProvider", undefined)),
   }).then((release) => {
-    if (unmounted) release();
+    if (!release) listsLoaded.value = true;
+    else if (unmounted) release();
     else releaseDeferredCount = release;
   });
 onUnmounted(() => {
