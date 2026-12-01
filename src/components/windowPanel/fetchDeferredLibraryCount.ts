@@ -20,9 +20,9 @@ export const fetchDeferredLibraryCount = async ({
   libraryDataKey: string;
   identifiers: string[];
   parentEntity?: unknown;
-}): Promise<() => void> => {
+}): Promise<(() => void) | undefined> => {
   const entityType = list.entityTypes?.[0];
-  if (!list.customQueryFilters || !entityType) return () => {};
+  if (!list.customQueryFilters || !entityType) return undefined;
   const { loadDocument } = useImport();
   const { setVariables, initializeFilters, getNormalizedFiltersForApi } =
     useFiltersBaseNew();
@@ -60,6 +60,6 @@ export const fetchDeferredLibraryCount = async ({
       result.data?.Entities?.count ?? 0,
     );
   } catch {
-    return () => {};
+    return undefined;
   }
 };
