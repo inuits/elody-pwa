@@ -214,7 +214,13 @@ const resultsSelectionOf = (
   return undefined;
 };
 
-const LABEL_FIELDS = new Set(["id", "uuid", "type", "__typename", "intialValues"]);
+const LABEL_FIELDS = new Set([
+  "id",
+  "uuid",
+  "type",
+  "__typename",
+  "intialValues",
+]);
 
 const inlined = (
   selectionSet: SelectionSetNode,
@@ -235,7 +241,10 @@ const inlined = (
     }
     if (!selection.selectionSet) return [selection];
     return [
-      { ...selection, selectionSet: inlined(selection.selectionSet, fragments) },
+      {
+        ...selection,
+        selectionSet: inlined(selection.selectionSet, fragments),
+      },
     ];
   }),
 });
@@ -247,7 +256,9 @@ const trimmedToLabels = (selectionSet: SelectionSetNode): SelectionSetNode => ({
       return LABEL_FIELDS.has(selection.name.value) ? [selection] : [];
     if (selection.kind !== Kind.INLINE_FRAGMENT) return [];
     const inner = trimmedToLabels(selection.selectionSet);
-    return inner.selections.length ? [{ ...selection, selectionSet: inner }] : [];
+    return inner.selections.length
+      ? [{ ...selection, selectionSet: inner }]
+      : [];
   }),
 });
 
@@ -441,7 +452,10 @@ export const entityPageDocuments = (
   return {
     entity,
     lean: leanEntityDocument(entity),
-    labels: selectedOptionsDocument(document, optionsDocument),
+    labels:
+      entity === document
+        ? undefined
+        : selectedOptionsDocument(document, optionsDocument),
   };
 };
 
@@ -501,11 +515,12 @@ export type EntityLayoutKey = {
   tenant: string;
   user: string;
   entityType: string;
+  locale: string;
 };
 
 const layouts = new Map<string, unknown>();
-const keyOf = ({ tenant, user, entityType }: EntityLayoutKey) =>
-  JSON.stringify([tenant, user, entityType]);
+const keyOf = ({ tenant, user, entityType, locale }: EntityLayoutKey) =>
+  JSON.stringify([tenant, user, entityType, locale]);
 
 export const cachedEntityLayout = (key: EntityLayoutKey): unknown =>
   layouts.get(keyOf(key));

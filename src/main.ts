@@ -113,7 +113,6 @@ const start = async (): Promise<void> => {
   const serverAuthVerified = authCode
     ? undefined
     : earlyAuth.verifyServerAuth();
-  // the build, on the traces and the usage events as well
   const [applicationDetails, pwaVersion] = await Promise.all([
     getApplicationDetails(),
     getPwaVersion(),
@@ -275,10 +274,13 @@ const start = async (): Promise<void> => {
     identifyInBrowserTracing({ pseudonym, library: libraryOf(user?.email) });
 
   app.mount("#app");
-  const { entity, lean, labels } = entityPageDocuments(
+  const { entity, labels } = entityPageDocuments(
     GetEntityByIdDocument,
     GetEntitiesDocument,
   );
-  warmUpQueries(apolloClient, [entity, labels, lean]);
+  warmUpQueries(
+    apolloClient,
+    [entity, labels].filter((document) => !!document),
+  );
 };
 start();
