@@ -7,7 +7,7 @@
       type="button"
       data-cy="copy-value"
       :aria-label="label('copy', 'Copy')"
-      class="inline-flex rounded-button p-(--button-sm-padding-icon) text-text-subtle hover:bg-accent-wash"
+      class="inline-flex cursor-pointer rounded-button p-(--button-sm-padding-icon) text-text-subtle hover:bg-accent-wash"
       @click.stop.prevent="copyToClipboard"
     >
       <unicon
@@ -49,7 +49,9 @@ const normalizeValue = (value: any) => {
 
 const copyToClipboard = () => {
   try {
-    Clipboard.copy(String(normalizeValue(props.value) ?? ""));
+    const value =
+      typeof props.value === "function" ? props.value() : props.value;
+    Clipboard.copy(String(normalizeValue(value) ?? ""));
     copied.flash();
   } catch {
     displayErrorNotification(

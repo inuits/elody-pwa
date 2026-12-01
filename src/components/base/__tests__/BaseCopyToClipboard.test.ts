@@ -68,6 +68,14 @@ describe("BaseCopyToClipboard", () => {
     expect(mocks.copy).toHaveBeenCalledWith("later");
   });
 
+  it("resolves a function value at click time", async () => {
+    let current = "before";
+    const wrapper = mountCopy(() => current);
+    current = "after";
+    await wrapper.find("button").trigger("click");
+    expect(mocks.copy).toHaveBeenCalledWith("after");
+  });
+
   it("shows an error toast when copying fails", async () => {
     mocks.copy.mockImplementation(() => {
       throw new Error("denied");

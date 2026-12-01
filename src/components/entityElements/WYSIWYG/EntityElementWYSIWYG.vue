@@ -20,8 +20,12 @@
       <h1 data-cy="entity-element-window-title" class="subtitle text-text-body">
         {{ t(element.label) }}
       </h1>
-      <WYSIWYGInPlaceActions
+      <BaseCopyToClipboard
         class="ml-auto"
+        v-if="element.copyToClipboard && !isEditable"
+        :value="copyValue"
+      />
+      <WYSIWYGInPlaceActions
         :label="t(element.label)"
         :can-edit="canEditInPlace"
         :editing="isEditingInPlace"
@@ -67,6 +71,10 @@
         class="rounded-chip bg-chip-neutral-bg text-chip-neutral-text text-chip font-bold p-(--chip-padding)"
         >{{ editingLocaleLabel }}</span
       >
+      <BaseCopyToClipboard
+        v-if="element.copyToClipboard && !isEditable"
+        :value="copyValue"
+      />
       <WYSIWYGInPlaceActions
         :label="t(element.label)"
         :can-edit="canEditInPlace"
@@ -204,6 +212,7 @@ import {
   type MultilingualFieldProvide,
 } from "@/composables/useMultilingualField";
 import { isTransliterationEnabledValue } from "@/composables/useTransliteration";
+import BaseCopyToClipboard from "@/components/base/BaseCopyToClipboard.vue";
 import WYSIWYGInPlaceActions from "@/components/entityElements/WYSIWYG/WYSIWYGInPlaceActions.vue";
 import { canEditWysiwygInPlace } from "@/components/metadata/fieldEditability";
 import { useWysiwygInPlaceEditing } from "@/composables/useWysiwygInPlaceEditing";
@@ -328,6 +337,7 @@ const {
 const isEditable = computed<boolean>(
   () => !!useEditHelper.isEdit || isEditingInPlace.value,
 );
+const copyValue = () => editor.value?.getText({ blockSeparator: "\n\n" });
 const inPlaceHint = computed<string>(() =>
   te("inline-edit.hint-textarea")
     ? t("inline-edit.hint-textarea")

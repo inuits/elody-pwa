@@ -175,15 +175,15 @@ const { result, refetch, onError } = useQuery<GetEntityByIdQuery>(
   }),
 );
 
+const columnList = ref<ColumnList | "no-values">("no-values");
+const entity = ref<BaseEntity>();
 useJobStatusPolling({
   enabled: jobStatusPolling,
-  entityId: id,
+  entityId: computed(() => entity.value?.id ?? id.value),
   entityType,
   onJobCompleted: () => refetchEntity(queryVariables),
 });
 
-const columnList = ref<ColumnList | "no-values">("no-values");
-const entity = ref<BaseEntity>();
 provide("ParentEntityProvider", entity);
 const refetchEntity: typeof refetch = (variables) => {
   fetchSelectedOptions();

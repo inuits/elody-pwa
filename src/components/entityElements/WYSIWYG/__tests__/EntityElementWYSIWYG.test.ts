@@ -1,4 +1,4 @@
-import { describe, it, expect, vi } from "vitest";
+import { describe, it, expect, vi, afterEach } from "vitest";
 import { flushPromises, shallowMount } from "@vue/test-utils";
 import { ref } from "vue";
 import {
@@ -17,6 +17,9 @@ vi.mock("@tiptap/vue-3", () => ({
     destroy() {}
     getHTML() {
       return "";
+    }
+    getText(options?: { blockSeparator?: string }) {
+      return ["a", "b"].join(options?.blockSeparator ?? "\n");
     }
   },
   EditorContent: { name: "EditorContent", template: "<div />" },
@@ -39,8 +42,9 @@ vi.mock("@/composables/useFormHelper", () => ({
     addEditableMetadataKeys: vi.fn(),
   }),
 }));
+const editState = vi.hoisted(() => ({ isEdit: true }));
 vi.mock("@/composables/useEdit", () => ({
-  useEditMode: () => ({ isEdit: true }),
+  useEditMode: () => editState,
 }));
 vi.mock("@/composables/useFieldLock", () => ({
   useFieldLock: () => ({ isLocked: ref(false) }),
@@ -56,6 +60,7 @@ vi.mock(
 
 const element = (
   wysiwygElementConfiguration?: WysiwygElement["wysiwygElementConfiguration"],
+  copyToClipboard?: boolean,
 ): WysiwygElement =>
   ({
     __typename: "WysiwygElement",
@@ -63,6 +68,7 @@ const element = (
     metadataKey: "description",
     extensions: [WysiwygExtensions.Bold, WysiwygExtensions.Italic],
     wysiwygElementConfiguration,
+    copyToClipboard,
   }) as WysiwygElement;
 
 const mountEditor = async (config: WysiwygElement) => {
@@ -100,5 +106,36 @@ describe("EntityElementWYSIWYG", () => {
     expect(errors).toEqual([]);
     expect(wrapper.text()).toContain("1.");
     expect(wrapper.text()).toContain("2.");
+  });
+
+  describe("copy to clipboard", () => {
+    afterEach(() => {
+      editState.isEdit = true;
+    });
+
+    const findCopy = (wrapper: any) =>
+      wrapper.findComponent({ name: "BaseCopyToClipboard" });
+
+    it("offers the plain text with paragraphs kept apart", async () => {
+      editState.isEdit = false;
+      const { wrapper } = await mountEditor(element(undefined, true));
+
+      const copy = findCopy(wrapper);
+      expect(copy.exists()).toBe(true);
+      expect(copy.props("value")()).toBe("a\n\nb");
+    });
+
+    it("is absent unless the element asks for it", async () => {
+      editState.isEdit = false;
+      const { wrapper } = await mountEditor(element(undefined));
+
+      expect(findCopy(wrapper).exists()).toBe(false);
+    });
+
+    it("is hidden while the field is being edited", async () => {
+      const { wrapper } = await mountEditor(element(undefined, true));
+
+      expect(findCopy(wrapper).exists()).toBe(false);
+    });
   });
 });
