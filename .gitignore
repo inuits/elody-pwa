@@ -40,3 +40,4 @@ pnpm-lock.yaml
 
 storybook-static
 e2e/.dist
+*.tsbuildinfo
