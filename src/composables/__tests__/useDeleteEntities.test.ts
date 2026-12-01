@@ -27,11 +27,28 @@ vi.mock("@vue/apollo-composable", () => ({
   })),
 }));
 
+const mockDisplayErrorNotification = vi.fn();
+
+vi.mock("@/composables/useBaseNotification", () => ({
+  useBaseNotification: () => ({
+    displayErrorNotification: mockDisplayErrorNotification,
+  }),
+}));
+
 vi.mock("@/composables/useImport", () => ({
   useImport: () => ({
     loadDocument: vi.fn().mockResolvedValue("mockedQueryDocument"),
   }),
 }));
+
+const BLOCKED_DELETE_HANDLED_LOCALLY = {
+  context: { locallyHandledStatusCodes: [409] },
+};
+
+const blockedDeleteError = (message: string) =>
+  Object.assign(new Error(message), {
+    graphQLErrors: [{ message, extensions: { statusCode: 409 } }],
+  });
 
 describe("useDeleteEntities", () => {
   let deleteEntitiesComposable: any;
@@ -54,11 +71,14 @@ describe("useDeleteEntities", () => {
     );
 
     expect(mockMutate).toHaveBeenCalledTimes(1);
-    expect(mockMutate).toHaveBeenCalledWith({
-      ids: ["item1", "item2"],
-      path: Collection.Entities,
-      customFlag: true,
-    });
+    expect(mockMutate).toHaveBeenCalledWith(
+      {
+        ids: ["item1", "item2"],
+        path: Collection.Entities,
+        customFlag: true,
+      },
+      BLOCKED_DELETE_HANDLED_LOCALLY,
+    );
   });
 
   it("should handle items of type Mediafile correctly", async () => {
@@ -70,10 +90,13 @@ describe("useDeleteEntities", () => {
     await deleteEntitiesComposable.deleteEntities(mediaItems, {});
 
     expect(mockMutate).toHaveBeenCalledTimes(1);
-    expect(mockMutate).toHaveBeenCalledWith({
-      ids: ["media1", "media2"],
-      path: Collection.Mediafiles,
-    });
+    expect(mockMutate).toHaveBeenCalledWith(
+      {
+        ids: ["media1", "media2"],
+        path: Collection.Mediafiles,
+      },
+      BLOCKED_DELETE_HANDLED_LOCALLY,
+    );
   });
 
   it("should log an error if items have multiple types", async () => {
@@ -114,5 +137,31 @@ describe("useDeleteEntities", () => {
       { id: "field1" },
       { id: "field2" },
     ]);
+  });
+
+  it("reports why a blocked delete failed and returns false", async () => {
+    mockMutate.mockRejectedValueOnce(
+      blockedDeleteError("Function 'Techniek' is still assigned"),
+    );
+
+    const result = await deleteEntitiesComposable.deleteEntities(
+      [mockedItems[0]],
+      {},
+    );
+
+    expect(result).toBe(false);
+    expect(mockDisplayErrorNotification).toHaveBeenCalledWith(
+      "notifications.errors.entityDeleted.title",
+      "Function 'Techniek' is still assigned",
+    );
+  });
+
+  it("rethrows other errors", async () => {
+    mockMutate.mockRejectedValueOnce(new Error("network down"));
+
+    await expect(
+      deleteEntitiesComposable.deleteEntities([mockedItems[0]], {}),
+    ).rejects.toThrow("network down");
+    expect(mockDisplayErrorNotification).not.toHaveBeenCalled();
   });
 });

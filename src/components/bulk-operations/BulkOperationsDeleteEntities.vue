@@ -159,6 +159,11 @@ const deleteSelectedItems = () =>
         getInformationForBulkDeleteEntities(),
       );
 
+      if (jobIdentifier === false) {
+        closeModal(TypeModals.BulkOperationsDeleteEntities);
+        return;
+      }
+
       displaySuccessNotification(
         t("notifications.success.entityDeleted.title"),
         t("notifications.success.entityDeleted.description"),
