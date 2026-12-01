@@ -43,7 +43,9 @@ describe("useFieldValidation", () => {
 
   it("passes rule parameters, keeping commas and pipes inside a regex", () => {
     expect(
-      rulesFor(validationOf("required", "between:-180,180", "regex:/^a|b,c$/i")),
+      rulesFor(
+        validationOf("required", "between:-180,180", "regex:/^a|b,c$/i"),
+      ),
     ).toEqual({
       no_xss: true,
       required: true,
