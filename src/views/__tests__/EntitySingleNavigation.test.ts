@@ -57,7 +57,6 @@ vi.mock("@/entityLayoutCache", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/entityLayoutCache")>()),
   entityPageDocuments: () => ({
     entity: { name: "entity" },
-    lean: { name: "lean" },
     labels: { name: "labels" },
   }),
 }));
