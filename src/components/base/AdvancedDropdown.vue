@@ -123,6 +123,7 @@
 
 <script lang="ts">
 const measuredWidths = new Map<string, number>();
+const MAX_MEASURED_WIDTHS = 200;
 </script>
 
 <script lang="ts" setup>
@@ -323,6 +324,7 @@ const calculateWidth = () => {
   });
 
   document.body.removeChild(span);
+  if (measuredWidths.size >= MAX_MEASURED_WIDTHS) measuredWidths.clear();
   measuredWidths.set(key, maxWidth);
   calculatedWidth.value = maxWidth;
 };
