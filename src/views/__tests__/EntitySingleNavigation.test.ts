@@ -14,32 +14,58 @@ const mocks = vi.hoisted(() => ({
   allowLeave: true,
   loadedEntityId: undefined as string | undefined,
   determineBreadcrumbsForEntity: vi.fn(),
+  labelsQuery: vi.fn(() => Promise.resolve({ data: {} })),
+  fetchCount: undefined as any,
+  onError: undefined as any,
 }));
 
 vi.mock("@vue/apollo-composable", async () => {
   const { computed, ref } = await import("vue");
   mocks.loaded = ref(false);
+  mocks.fetchCount = ref(0);
   return {
     useQuery: (_doc: unknown, variables: any) => {
       mocks.variables = variables;
       return {
-        result: computed(() => mocks.loaded.value && ({
-          Entity: {
-            id: mocks.loadedEntityId ?? variables.id,
-            type: "work",
-            intialValues: { canUpdate: true },
-            entityView: {},
-          },
-        })),
-        refetch: vi.fn(),
+        result: computed(
+          () =>
+            mocks.loaded.value && {
+              Entity: {
+                id: mocks.loadedEntityId ?? variables.id,
+                type: "work",
+                intialValues: { canUpdate: true },
+                entityView: {},
+                fetchCount: mocks.fetchCount.value,
+              },
+            },
+        ),
+        refetch: vi.fn(() => {
+          mocks.fetchCount.value++;
+          return Promise.resolve({ data: { Entity: { id: variables.id } } });
+        }),
+        onError: (callback: () => void) => (mocks.onError = callback),
       };
     },
+    useApolloClient: () => ({
+      resolveClient: () => ({
+        query: mocks.labelsQuery,
+      }),
+    }),
   };
 });
+vi.mock("@/entityLayoutCache", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/entityLayoutCache")>()),
+  entityPageDocuments: () => ({
+    entity: { name: "entity" },
+    lean: { name: "lean" },
+    labels: { name: "labels" },
+  }),
+}));
 vi.mock("@/main", async () => {
   const { ref } = await import("vue");
   return {
     auth: { isAuthenticated: ref(true) },
+    apolloClient: undefined,
     typeUrlMapping: { mapping: {}, reverseMapping: {} },
   };
 });
@@ -84,6 +110,7 @@ vi.mock("@/composables/useBaseModal", () => ({
 
 import EntitySingle from "@/views/EntitySingle.vue";
 import { useJobStatusPolling } from "@/composables/useJobStatusPolling";
+import useEntitySingle from "@/composables/useEntitySingle";
 
 // Stands in for the entity form, whose update guard asks about unsaved
 // changes and can cancel the navigation.
@@ -95,7 +122,7 @@ const FormWithLeavePrompt = defineComponent({
   },
 });
 
-const mountPage = async (path = "/works/W-1") => {
+const mountPage = async (loaded = true, path = "/works/W-1") => {
   const router = createRouter({
     history: createMemoryHistory(),
     routes: [
@@ -116,7 +143,7 @@ const mountPage = async (path = "/works/W-1") => {
       },
     },
   });
-  mocks.loaded.value = true;
+  mocks.loaded.value = loaded;
   await flushPromises();
   return router;
 };
@@ -127,6 +154,8 @@ describe("EntitySingle — moving to another record", () => {
     mocks.loaded.value = false;
     mocks.loadedEntityId = undefined;
     mocks.determineBreadcrumbsForEntity.mockClear();
+    mocks.labelsQuery.mockClear();
+    mocks.fetchCount.value = 0;
   });
 
   // The page loads the other record only once the navigation is confirmed:
@@ -140,6 +169,31 @@ describe("EntitySingle — moving to another record", () => {
     expect(router.currentRoute.value.params.id).toBe("W-1");
     expect(mocks.variables.id).toBe("W-1");
     expect(mocks.determineBreadcrumbsForEntity).not.toHaveBeenCalled();
+  });
+
+  it("asks for the relation labels only once the record has arrived", async () => {
+    mocks.labelsQuery.mockClear();
+    await mountPage(false);
+    expect(mocks.labelsQuery).not.toHaveBeenCalled();
+    mocks.loaded.value = true;
+    await flushPromises();
+    expect(mocks.labelsQuery).toHaveBeenCalledTimes(1);
+    expect(mocks.labelsQuery.mock.calls[0][0].variables.id).toBe("W-1");
+  });
+
+  it("asks for the relation labels again when the record is fetched again, so a save shows the new relations", async () => {
+    await mountPage();
+    expect(mocks.labelsQuery).toHaveBeenCalledTimes(1);
+    useEntitySingle().getRefetch()!();
+    await flushPromises();
+    expect(mocks.labelsQuery).toHaveBeenCalledTimes(2);
+  });
+
+  it("does not ask for the relation labels when the record fails to load", async () => {
+    await mountPage(false);
+    mocks.onError();
+    await flushPromises();
+    expect(mocks.labelsQuery).not.toHaveBeenCalled();
   });
 
   it("loads the other record once the navigation goes through", async () => {
@@ -156,7 +210,7 @@ describe("EntitySingle — job status polling", () => {
   it("polls with the loaded entity's id when the route holds its uuid", async () => {
     mocks.loaded.value = false;
     mocks.loadedEntityId = "DL-1";
-    await mountPage("/works/0f2c-uuid");
+    await mountPage(true, "/works/0f2c-uuid");
     const { entityId } = vi.mocked(useJobStatusPolling).mock.lastCall![0];
     expect(entityId.value).toBe("DL-1");
   });

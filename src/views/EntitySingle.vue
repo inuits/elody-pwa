@@ -32,6 +32,7 @@
 
 <script lang="ts" setup>
 import {
+  GetEntitiesDocument,
   GetEntityByIdDocument,
   type ColumnList,
   type GetEntityByIdQueryVariables,
@@ -45,10 +46,7 @@ import {
   TypeModals,
 } from "@/generated-types/queries";
 import EntityColumn from "@/components/EntityColumn.vue";
-import {
-  asString,
-  mapUrlToEntityType,
-} from "@/helpers";
+import { asString, mapUrlToEntityType } from "@/helpers";
 import {
   reactive,
   ref,
@@ -57,13 +55,14 @@ import {
   computed,
   provide,
   onUnmounted,
+  shallowRef,
 } from "vue";
 import { auth } from "@/main";
 import { useEntityMediafileSelector } from "@/composables/useEntityMediafileSelector";
 import { useEditMode } from "@/composables/useEdit";
 import { useFormHelper } from "@/composables/useFormHelper";
 import { useI18n } from "vue-i18n";
-import { useQuery } from "@vue/apollo-composable";
+import { useApolloClient, useQuery } from "@vue/apollo-composable";
 import { useRoute, useRouter } from "vue-router";
 import useEntitySingle from "@/composables/useEntitySingle";
 import { useBreadcrumbs } from "@/composables/useBreadcrumbs";
@@ -74,12 +73,16 @@ import SpinnerLoader from "@/components/SpinnerLoader.vue";
 import EditModal from "@/components/modals/EditModal.vue";
 import DeleteModal from "@/components/modals/DeleteModal.vue";
 import { useBaseModal } from "@/composables/useBaseModal";
+import {
+  entityPageDocuments,
+  selectedOptionsByRelation,
+  type EntitySelectedOptions,
+} from "@/entityLayoutCache";
 
 const config: any = inject("config");
 const router = useRouter();
 const route = useRoute();
-const { trackSeen, jobStatusPolling } =
-  useEntityPageConfig();
+const { trackSeen, jobStatusPolling } = useEntityPageConfig();
 const { markAsSeen } = useSeenItems();
 const { getModalInfo } = useBaseModal();
 const { locale } = useI18n();
@@ -128,8 +131,43 @@ watch(entityType, (value) => {
   queryVariables.type = value;
 });
 
-const { result, refetch } = useQuery<GetEntityByIdQuery>(
+const entityDocuments = entityPageDocuments(
   GetEntityByIdDocument,
+  GetEntitiesDocument,
+);
+
+const { resolveClient } = useApolloClient();
+const entitySelectedOptions = shallowRef<EntitySelectedOptions>();
+let recordArrived: ((arrived: boolean) => void) | undefined;
+const fetchSelectedOptions = () => {
+  const labels = entityDocuments.labels;
+  if (!labels) return;
+  const variables = { ...queryVariables };
+  const arrived = new Promise<boolean>((resolve) => (recordArrived = resolve));
+  entitySelectedOptions.value = {
+    entityId: variables.id,
+    byRelation: arrived
+      .then(async (recordLoaded) => {
+        if (!recordLoaded) return new Map();
+        const { data } = await resolveClient().query({
+          query: labels,
+          variables: { ...variables, userUuid: "" },
+          fetchPolicy: "no-cache",
+        });
+        return selectedOptionsByRelation(data);
+      })
+      .catch(() => new Map()),
+  };
+};
+const startSelectedOptions = (recordLoaded: boolean) => {
+  recordArrived?.(recordLoaded);
+  recordArrived = undefined;
+};
+fetchSelectedOptions();
+provide("EntitySelectedOptions", entitySelectedOptions);
+
+const { result, refetch, onError } = useQuery<GetEntityByIdQuery>(
+  entityDocuments.entity,
   queryVariables,
   () => ({
     notifyOnNetworkStatusChange: true,
@@ -143,12 +181,21 @@ useJobStatusPolling({
   enabled: jobStatusPolling,
   entityId: computed(() => entity.value?.id ?? id.value),
   entityType,
-  onJobCompleted: () => refetch(queryVariables),
+  onJobCompleted: () => refetchEntity(queryVariables),
 });
 
 provide("ParentEntityProvider", entity);
-provide("RefetchParentEntity", refetch);
-useEntitySingle().setRefetch(refetch);
+const refetchEntity: typeof refetch = (variables) => {
+  fetchSelectedOptions();
+  const refetched = refetch(variables);
+  refetched?.then(
+    (answer) => startSelectedOptions(!!answer?.data?.Entity),
+    () => startSelectedOptions(false),
+  );
+  return refetched;
+};
+provide("RefetchParentEntity", refetchEntity);
+useEntitySingle().setRefetch(refetchEntity);
 
 const setMutatedEntity = (mutatedEntity: Entity) => {
   entity.value = mutatedEntity;
@@ -209,14 +256,19 @@ router.beforeEach(() => {
 watch(id, (newId) => {
   queryVariables.id = newId;
   queryVariables.type = entityType.value;
+  fetchSelectedOptions();
   columnList.value = "no-values";
   useEditHelper.value.disableEdit();
 });
 
+onError(() => startSelectedOptions(false));
+
 watch(
   () => result.value,
   () => {
-    entity.value = result.value?.Entity as BaseEntity;
+    const fetched = result.value?.Entity as BaseEntity | undefined;
+    if (fetched) startSelectedOptions(true);
+    entity.value = fetched;
     if (!entity.value || !entity.value.intialValues) return;
     if (
       trackSeen.value &&
@@ -266,7 +318,7 @@ watch(
   () => locale.value,
   (newLocale: string) => {
     queryVariables.preferredLanguage = newLocale;
-    refetch(queryVariables);
+    refetchEntity(queryVariables);
   },
 );
 

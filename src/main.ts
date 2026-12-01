@@ -41,7 +41,11 @@ import { type I18n } from "vue-i18n";
 
 import { setContext } from "@apollo/client/link/context";
 import { useServiceVersionManager } from "@/composables/useServiceVersionManager";
-import { ElodyServices } from "@/generated-types/queries";
+import {
+  ElodyServices,
+  GetEntitiesDocument,
+  GetEntityByIdDocument,
+} from "@/generated-types/queries";
 import { useInputValidation } from "@/composables/useInputValidation";
 import { applyClientTheme } from "@/utils/clientTheme";
 import { initUiScale } from "@/composables/useUiScale";
@@ -53,6 +57,9 @@ import {
 } from "@/tracing/browserTracing";
 import { getSessionId } from "@/observability/sessionId";
 import { createSessionLink } from "@/observability/sessionLink";
+import { createConfigCacheLink } from "@/configCacheLink";
+import { warmUpLink, warmUpQueries } from "@/warmUpQuery";
+import { entityPageDocuments } from "@/entityLayoutCache";
 import {
   createUsageLink,
   identifyUser,
@@ -80,6 +87,14 @@ const applyCustomization = (rulesObject: any) => {
   applyClientTheme(rulesObject.theme);
 };
 
+const sessionStorageIfAllowed = () => {
+  try {
+    return window.sessionStorage;
+  } catch {
+    return undefined;
+  }
+};
+
 const start = async (): Promise<void> => {
   Unicon.add([
     ...Object.values(Unicons),
@@ -91,14 +106,21 @@ const start = async (): Promise<void> => {
     uniSun,
   ]);
 
-  const applicationDetails = await getApplicationDetails();
+  const { setVersion, getPwaVersion } = useServiceVersionManager();
+  const authCode = new URLSearchParams(window.location.search).get("code");
+  const isNewAuth = auth == null;
+  const earlyAuth = auth ?? new OpenIdConnectClient({});
+  const serverAuthVerified = authCode
+    ? undefined
+    : earlyAuth.verifyServerAuth();
+  const [applicationDetails, pwaVersion] = await Promise.all([
+    getApplicationDetails(),
+    getPwaVersion(),
+  ]);
   const { translations, version, urlMapping } = applicationDetails;
   let { config } = applicationDetails;
   // one id per tab, shared by the traces, the usage events and the error reports
   const sessionId = getSessionId();
-  const { setVersion, getPwaVersion } = useServiceVersionManager();
-  // the build, on the traces and the usage events as well
-  const pwaVersion = await getPwaVersion();
   const knownPwaVersion =
     pwaVersion && pwaVersion !== "no-version-found" ? pwaVersion : undefined;
   await initBrowserTracing(config, undefined, sessionId, knownPwaVersion);
@@ -124,7 +146,8 @@ const start = async (): Promise<void> => {
     return;
   }
 
-  auth = auth != null ? auth : (auth = new OpenIdConnectClient(config.oidc));
+  auth = earlyAuth;
+  if (isNewAuth) Object.assign(auth.config, config.oidc);
 
   const head = createHead();
   router = createRouter({
@@ -134,7 +157,6 @@ const start = async (): Promise<void> => {
 
   auth.changeRedirectRoute(window.location.origin + window.location.pathname);
 
-  const authCode = new URLSearchParams(window.location.search).get("code");
   auth.authCode = authCode;
 
   if (authCode) {
@@ -143,10 +165,15 @@ const start = async (): Promise<void> => {
       await auth.redirectToLogin();
     config = (await getApplicationDetails()).config;
   } else {
-    await auth.verifyServerAuth();
+    await serverAuthVerified;
   }
 
-  await initUsageAnalytics(config, sessionId, undefined, knownPwaVersion);
+  const usageAnalyticsStarted = initUsageAnalytics(
+    config,
+    sessionId,
+    undefined,
+    knownPwaVersion,
+  );
 
   bulkSelectAllSizeLimit = config.bulkSelectAllSizeLimit;
 
@@ -196,17 +223,29 @@ const start = async (): Promise<void> => {
       // with tracing on, the backend's spans name the tab's session too
       ...(config.browserTracing ? [createSessionLink(sessionId)] : []),
       createUsageLink(),
+      createConfigCacheLink({
+        storage: sessionStorageIfAllowed(),
+        scope: () =>
+          [
+            pwaVersion,
+            version["apollo-graphql-version"],
+            auth.isAuthenticated.value
+              ? String(auth.user?.sub ?? auth.user?.email ?? "user")
+              : "anonymous",
+          ].join("|"),
+      }),
       apqLink,
+      warmUpLink,
       httpLink,
     ]),
     cache: new InMemoryCache(),
     documentTransform: aliasAsKeyTransform,
   });
 
-  const [formattersSettingsResult] = await Promise.all([
-    getFormattersSettings(),
-  ]);
-  formattersSettings = formattersSettingsResult;
+  const formattersLoaded = getFormattersSettings().then((settings) => {
+    formattersSettings = settings;
+  });
+  router.beforeEach(() => formattersLoaded);
 
   await useApp().initApp(auth, config, apolloClient);
 
@@ -229,10 +268,19 @@ const start = async (): Promise<void> => {
   // the user by pseudonym only: in the usage events and in the traces, errors
   // and replays (with their library), never by name or e-mail address
   const user = auth.isAuthenticated.value ? auth.user : undefined;
+  await usageAnalyticsStarted;
   const pseudonym = await identifyUser(user);
   if (pseudonym)
     identifyInBrowserTracing({ pseudonym, library: libraryOf(user?.email) });
 
   app.mount("#app");
+  const { entity, labels } = entityPageDocuments(
+    GetEntityByIdDocument,
+    GetEntitiesDocument,
+  );
+  warmUpQueries(
+    apolloClient,
+    [entity, labels].filter((document) => !!document),
+  );
 };
 start();
