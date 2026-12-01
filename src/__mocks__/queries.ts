@@ -3856,16 +3856,8 @@ export type User = Entity & {
 
 export type Validation = {
   __typename?: 'Validation';
-  available_if?: Maybe<Conditional>;
-  customValue?: Maybe<Scalars['String']>;
   fastValidationMessage?: Maybe<Scalars['String']>;
-  has_min_max_amount_of_relations?: Maybe<MinMaxAmountOfRelationsValidation>;
-  has_one_of_required_metadata?: Maybe<RequiredOneOfMetadataValidation>;
-  has_one_of_required_relations?: Maybe<RequiredOneOfRelationValidation>;
-  has_required_relation?: Maybe<RequiredRelationValidation>;
-  regex?: Maybe<Scalars['String']>;
-  required_if?: Maybe<Conditional>;
-  value?: Maybe<Array<Maybe<ValidationRules>>>;
+  value: Array<Scalars['String']>;
 };
 
 export enum ValidationFields {

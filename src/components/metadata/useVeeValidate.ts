@@ -1,4 +1,5 @@
 import type { FieldMetadata } from "@/components/metadata/useMetadataWrapper";
+import { hasValidationRule } from "@/components/metadata/useFieldValidation";
 import {
   type PanelMetaData,
   ValidationFields,
@@ -45,17 +46,7 @@ export const useVeeValidate = (): {
     metadata,
     rule,
   }: IsValidationRulePresentOnFieldParams): boolean => {
-    try {
-      if (Array.isArray(rule)) {
-        const test = rule.map((item) =>
-          String(metadata.inputField.validation?.value).includes(item),
-        );
-        return test.some((item) => item);
-      }
-      return String(metadata.inputField.validation?.value).includes(rule);
-    } catch {
-      return false;
-    }
+    return hasValidationRule(metadata.inputField?.validation, rule);
   };
 
   const getVeeValidateKey = ({

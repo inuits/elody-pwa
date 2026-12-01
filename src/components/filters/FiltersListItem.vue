@@ -101,9 +101,15 @@ const filterMatchers = computed(() => {
 const matcherDefaultLabel = computed(() =>
   t("filters.matcher-labels.select-filter-type"),
 );
-const defaultMatcher = computed(
-  () => props.filter.selectedMatcher || getDefaultMatcher(),
-);
+// A saved filter can hold a matcher the filter no longer allows, e.g. "has no
+// value" on a field that became required.
+const defaultMatcher = computed(() => {
+  const savedMatcher = props.filter.selectedMatcher;
+  const allowedMatchers = props.filter.advancedFilter.allowedMatchers;
+  const isStillAllowed =
+    !allowedMatchers || allowedMatchers.includes(savedMatcher);
+  return savedMatcher && isStillAllowed ? savedMatcher : getDefaultMatcher();
+});
 
 const loadMatcher = async () => {
   if (!selectedMatcher.value) return;

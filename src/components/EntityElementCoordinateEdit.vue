@@ -115,7 +115,6 @@
 import type { FormContext } from "vee-validate";
 import {
   Collection,
-  type Conditional,
   type InputField as InputFieldType,
 } from "@/generated-types/queries";
 import BaseInputTextNumberDatetime from "@/components/base/BaseInputTextNumberDatetime.vue";
@@ -132,7 +131,6 @@ import { useFormHelper } from "@/composables/useFormHelper";
 import { useField } from "vee-validate";
 import { useEditMode } from "@/composables/useEdit";
 import { useI18n } from "vue-i18n";
-import { useConditionalValidation } from "@/composables/useConditionalValidation";
 import { useFieldLock } from "@/composables/useFieldLock";
 import {
   canUpdateEntity,
@@ -165,24 +163,14 @@ const emit = defineEmits<{
   (event: "update:value", value: Location | { latitude: number; longitude: number } | ""): void;
 }>();
 
-const mediafileViewerContext: any = inject("mediafileViewerContext", "");
 
 const useEditHelper = ref(useEditMode(props.entityUuid));
 const decimalPointStep = 0.000001;
 const { getForm } = useFormHelper();
 const form: FormContext | undefined = getForm(props.entityUuid);
 const { errorMessage } = useField("intialValues." + props.fieldKey);
-const { conditionalFieldIsAvailable } = useConditionalValidation();
-const isAvailable = computed<boolean>(() => {
-  if (!props.inputField?.validation?.available_if) return true;
-  return conditionalFieldIsAvailable(
-    props.inputField.validation.available_if as Conditional,
-    props.entityUuid,
-    mediafileViewerContext,
-  );
-});
 const coordinateEditIsDisabled = computed(
-  () => !useEditHelper.value.isEdit || !isAvailable.value,
+  () => !useEditHelper.value.isEdit,
 );
 const { t, te } = useI18n();
 const translated = (key: string, fallback: string): string =>
@@ -249,7 +237,6 @@ const { isLocked } = useFieldLock(
 );
 const canEditInPlace = computed<boolean>(
   () =>
-    isAvailable.value &&
     canEditFieldInPlace({
       inputFieldType: props.inputField?.type,
       nonEditableField: props.nonEditableField,

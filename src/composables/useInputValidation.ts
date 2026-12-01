@@ -202,10 +202,7 @@ export const useInputValidation = () => {
     }
 
     let regex = _getSingleParam(params, "regex");
-    if (typeof regex === "string") {
-      regex = regex.replace(/\?\.c/g, ",").replace(/\?\./g, "|");
-      regex = new RegExp(regex);
-    }
+    if (typeof regex === "string") regex = new RegExp(regex);
 
     if (Array.isArray(value)) {
       return value.every((val) => _regexValidator(val, { regex }));

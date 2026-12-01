@@ -97,25 +97,25 @@ describe("useInputValidation - _regexValidator", () => {
       );
     });
 
-    it("restores escaped pipes (?.)", () => {
+    it("supports alternation with pipes", () => {
       // original regex: ^(foo|bar)$
-      const escaped = "^(foo?.bar)$";
+      const escaped = "^(foo|bar)$";
       expect(__test__._regexValidator("foo", { regex: escaped })).toBe(true);
       expect(__test__._regexValidator("bar", { regex: escaped })).toBe(true);
       expect(__test__._regexValidator("baz", { regex: escaped })).toBe(false);
     });
 
-    it("restores escaped commas (?.c)", () => {
+    it("supports quantifiers with commas", () => {
       // original regex: ^[0-9]{2,3}$
-      const escaped = "^[0-9]{2?.c3}$";
+      const escaped = "^[0-9]{2,3}$";
       expect(__test__._regexValidator("22", { regex: escaped })).toBe(true);
       expect(__test__._regexValidator("222", { regex: escaped })).toBe(true);
       expect(__test__._regexValidator("2", { regex: escaped })).toBe(false);
       expect(__test__._regexValidator("2222", { regex: escaped })).toBe(false);
     });
 
-    it("restores both pipes and commas together", () => {
-      const escaped = "^(foo?.bar){2?.c3}$";
+    it("supports pipes and commas together", () => {
+      const escaped = "^(foo|bar){2,3}$";
       expect(__test__._regexValidator("foofoo", { regex: escaped })).toBe(true);
       expect(__test__._regexValidator("foobar", { regex: escaped })).toBe(true);
       expect(__test__._regexValidator("barfoo", { regex: escaped })).toBe(true);
@@ -126,7 +126,7 @@ describe("useInputValidation - _regexValidator", () => {
     });
 
     it("validates arrays of values", () => {
-      const escaped = "^(a?.b)$";
+      const escaped = "^(a|b)$";
       expect(__test__._regexValidator(["a", "b"], { regex: escaped })).toBe(
         true,
       );
@@ -140,10 +140,10 @@ describe("useInputValidation - _regexValidator", () => {
       expect(__test__._regexValidator("def", { regex: escaped })).toBe(false);
     });
 
-    it("handles complex mixed escaping scenarios", () => {
+    it("handles complex patterns with pipes and commas", () => {
       // original regex: ^(cat|dog|bird){1,2}_(red|blue|green){2,3}$
       const complexEscaped =
-        "^(cat?.dog?.bird){1?.c2}_(red?.blue?.green){2?.c3}$";
+        "^(cat|dog|bird){1,2}_(red|blue|green){2,3}$";
 
       expect(
         __test__._regexValidator("cat_redred", { regex: complexEscaped }),
@@ -163,18 +163,8 @@ describe("useInputValidation - _regexValidator", () => {
       ).toBe(false);
     });
 
-    it("handles escaped sequences that look like escapes but aren't", () => {
-      const literalPattern = "^test\\?\\..*\\.c$";
-      expect(
-        __test__._regexValidator("test?.anything.c", { regex: literalPattern }),
-      ).toBe(true);
-      expect(
-        __test__._regexValidator("test|anything,", { regex: literalPattern }),
-      ).toBe(false);
-    });
-
     it("works with array parameter format", () => {
-      const escaped = ["^(foo?.bar)$"];
+      const escaped = ["^(foo|bar)$"];
       expect(__test__._regexValidator("foo", escaped)).toBe(true);
       expect(__test__._regexValidator("baz", escaped)).toBe(false);
     });
@@ -184,9 +174,9 @@ describe("useInputValidation - _regexValidator", () => {
       expect(__test__._regexValidator("", { regex: "" })).toBe(true);
     });
 
-    it("handles multiple comma escapes in quantifiers", () => {
+    it("handles multiple comma quantifiers", () => {
       // original regex: ^[a-z]{1,3}[0-9]{2,5}[A-Z]{3,7}$
-      const multiComma = "^[a-z]{1?.c3}[0-9]{2?.c5}[A-Z]{3?.c7}$";
+      const multiComma = "^[a-z]{1,3}[0-9]{2,5}[A-Z]{3,7}$";
 
       expect(__test__._regexValidator("a12ABC", { regex: multiComma })).toBe(
         true,
@@ -201,7 +191,7 @@ describe("useInputValidation - _regexValidator", () => {
 
     it("handles pipe escapes in character classes", () => {
       // original regex: ^[a-z|0-9]+$
-      const pipeInClass = "^[a-z?.0-9]+$";
+      const pipeInClass = "^[a-z|0-9]+$";
       expect(__test__._regexValidator("a|1|b", { regex: pipeInClass })).toBe(
         true,
       );

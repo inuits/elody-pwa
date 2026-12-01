@@ -283,4 +283,22 @@ describe("FiltersListItem - defaultMatcher Logic", () => {
 
     expect((wrapper.vm as any).selectedMatcher).toBe(Matchers.AnyMatcher);
   });
+
+  it("falls back to the default when allowedMatchers no longer offers the saved matcher", () => {
+    const filter = {
+      isActive: true,
+      selectedMatcher: Matchers.NoneMatcher,
+      advancedFilter: {
+        key: "test",
+        type: AdvancedFilterTypes.Text,
+        allowedMatchers: [Matchers.ContainsMatcher, Matchers.ExactInputMatcher],
+      },
+    };
+
+    const wrapper = shallowMount(FiltersListItem, {
+      props: { ...defaultProps, filter },
+    });
+
+    expect((wrapper.vm as any).selectedMatcher).toBe(Matchers.ContainsMatcher);
+  });
 });
