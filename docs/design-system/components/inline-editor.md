@@ -14,8 +14,7 @@ The input for the field type, then two square icon buttons (`BaseButtonNew`, `md
 icon-only, about the input's height) inline on the right, vertically centred on the input, as in the
 handoff's InlineEditor: **✓** (`commit`, named "Bewaar <veld>") saves, or
 closes when nothing changed; **×** (`secondary`, named "Annuleer <veld>")
-discards. Leaving the field also saves it. Inputs take the row's width; a
-checkbox is only as wide as its box, so the buttons sit right after it. The
+discards. Leaving the field also saves it. Inputs take the row's width. The
 buttons never wrap below a dropdown (its open menu would cover them): the
 dropdown shrinks below its options' width instead, and long options wrap in
 the menu. While saving, a spinner replaces them.
@@ -30,7 +29,7 @@ Under the editor:
 |---|---|
 | text, number, date | [input](./input.md) (bordered) |
 | textarea, resizable textarea | input in textarea mode |
-| checkbox | [checkbox](./checkbox.md) |
+| checkbox | none: the value toggles and saves on one click ([field row](./field-row.md)) |
 | color | `BaseInputColor`: the native picker and a hex text field in one bordered input box; saves the hex value |
 | dropdown, metadata single / multi select | [dropdown](./dropdown.md), clearable ("— Geen waarde") unless required, multiple for multi-selects |
 | coordinates | two number inputs, Latitude and Longitude; both or neither, latitude within -90…90, longitude within -180…180; emptying both clears the value |

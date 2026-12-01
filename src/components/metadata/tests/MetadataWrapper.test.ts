@@ -924,6 +924,114 @@ describe("MetadataWrapper — leaving with an open editor", () => {
   });
 });
 
+describe("MetadataWrapper — checkbox toggle", () => {
+  const props = (value: unknown = false) => {
+    const p = buildProps("year", false);
+    p.metadata.inputField.type = InputFieldTypes.Checkbox;
+    (p.metadata as any).value = value;
+    return p;
+  };
+  const fieldValue = (wrapper: any) => wrapper.find('[data-cy="field-value"]');
+  const toggle = async (wrapper: any) => {
+    await fieldValue(wrapper).trigger("click");
+    await flushPromises();
+  };
+
+  beforeEach(() => {
+    scopedSave.saveScope.mockReset();
+    useEditMode("MW-TEST").setPermittedEditMode({
+      canUpdate: true,
+      canDelete: false,
+    });
+    useEditScope().release("MW-TEST:year");
+  });
+
+  it("is a checkbox named after its field, showing its value", async () => {
+    const value = fieldValue(await mountWrapper(props(true)));
+    expect(value.attributes("role")).toBe("checkbox");
+    expect(value.attributes("aria-checked")).toBe("true");
+    expect(value.attributes("aria-label")).toBe("metadata.labels.test");
+  });
+
+  it("saves the flipped value on one click, without opening an editor", async () => {
+    scopedSave.saveScope.mockResolvedValue({ id: "MW-TEST" });
+    const wrapper = await mountWrapper(props(false));
+    await toggle(wrapper);
+    expect(
+      wrapper.findComponent({ name: "InlineFieldEditor" }).exists(),
+    ).toBe(false);
+    expect(scopedSave.saveScope.mock.calls[0][0].formInput.metadata).toEqual([
+      { key: "year", value: true },
+    ]);
+  });
+
+  it("shows the new value, the saved check and the announcement", async () => {
+    scopedSave.saveScope.mockResolvedValue({ id: "MW-TEST" });
+    const wrapper = await mountWrapper(props(false));
+    await toggle(wrapper);
+    expect(fieldValue(wrapper).attributes("aria-checked")).toBe("true");
+    expect(wrapper.find('[data-cy="field-saved-check"]').exists()).toBe(true);
+    expect(wrapper.find('[role="status"]').text()).toBe("Saved");
+    expect(useEditScope().isActive("MW-TEST:year")).toBe(false);
+  });
+
+  it("shows no pencil: the box is the affordance", async () => {
+    const wrapper = await mountWrapper(props());
+    expect(wrapper.find('[data-cy="field-edit-pencil"]').exists()).toBe(false);
+  });
+
+  it("toggles with Space", async () => {
+    scopedSave.saveScope.mockResolvedValue({ id: "MW-TEST" });
+    const wrapper = await mountWrapper(props(false));
+    await fieldValue(wrapper).trigger("keydown", { key: " " });
+    await flushPromises();
+    expect(scopedSave.saveScope).toHaveBeenCalledTimes(1);
+  });
+
+  describe("when the save fails", () => {
+    const failedToggle = async () => {
+      scopedSave.saveScope.mockRejectedValue(new Error("no"));
+      const wrapper = await mountWrapper(props(false));
+      await toggle(wrapper);
+      return wrapper;
+    };
+
+    it("flips the value back", async () => {
+      const wrapper = await failedToggle();
+      expect(fieldValue(wrapper).attributes("aria-checked")).toBe("false");
+    });
+
+    it("says why, linked to the checkbox", async () => {
+      const wrapper = await failedToggle();
+      const error = wrapper.find('[data-cy="field-toggle-error"]');
+      expect(error.attributes("role")).toBe("alert");
+      expect(error.text()).toBe("Saving failed, try again");
+      expect(fieldValue(wrapper).attributes("aria-describedby")).toBe(
+        error.attributes("id"),
+      );
+    });
+
+    it("frees the field, so it can be toggled again", async () => {
+      await failedToggle();
+      expect(useEditScope().isActive("MW-TEST:year")).toBe(false);
+    });
+
+    it("keeps the stored value after a fast double click", async () => {
+      let fail!: (error: Error) => void;
+      scopedSave.saveScope.mockReturnValue(
+        new Promise((_, reject) => (fail = reject)),
+      );
+      const wrapper = await mountWrapper(props(false));
+      await fieldValue(wrapper).trigger("click");
+      await fieldValue(wrapper).trigger("click");
+      fail(new Error("no"));
+      await flushPromises();
+      expect(scopedSave.saveScope).toHaveBeenCalledTimes(1);
+      expect(fieldValue(wrapper).attributes("aria-checked")).toBe("false");
+    });
+  });
+});
+
 describe("MetadataWrapper — inline relation editing", () => {
   const relation = (key: string, extra: Record<string, unknown> = {}) => ({
     key,
