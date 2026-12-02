@@ -51,6 +51,7 @@ import { applyClientTheme } from "@/utils/clientTheme";
 import { initUiScale } from "@/composables/useUiScale";
 import { useApp } from "@/composables/useApp";
 import { aliasAsKeyTransform } from "@/aliasAsKeyTransform";
+import { allowedMatchersTransform } from "@/allowedMatchersTransform";
 import {
   identifyInBrowserTracing,
   initBrowserTracing,
@@ -239,7 +240,7 @@ const start = async (): Promise<void> => {
       httpLink,
     ]),
     cache: new InMemoryCache(),
-    documentTransform: aliasAsKeyTransform,
+    documentTransform: aliasAsKeyTransform.concat(allowedMatchersTransform),
   });
 
   const formattersLoaded = getFormattersSettings().then((settings) => {
