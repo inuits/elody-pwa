@@ -115,7 +115,6 @@
 <script lang="ts" setup>
 import {
   type AdvancedFilterInput,
-  type Conditional,
   type DropdownOption,
   type HiddenField,
   type BaseRelationValuesInput,
@@ -127,14 +126,13 @@ import BaseInputTextNumberDatetime from "@/components/base/BaseInputTextNumberDa
 import BaseInputColor from "@/components/base/BaseInputColor.vue";
 import ViewModesAutocompleteRelations from "@/components/library/view-modes/ViewModesAutocompleteRelations.vue";
 import { addCurrentTimeZoneToDateTimeString, isDateTime } from "@/helpers";
-import { computed, inject, onMounted, useId } from "vue";
+import { computed, onMounted, useId } from "vue";
 import { useI18n } from "vue-i18n";
 import ViewModesAutocompleteMetadata from "@/components/library/view-modes/ViewModesAutocompleteMetadata.vue";
 import AdvancedDropdown from "@/components/base/AdvancedDropdown.vue";
 import TableInputField from "@/components/tableInputFields/TableInputField.vue";
 import type { PanelRepetitionProps } from "@/composables/useRepeatableFields";
 import { useHiddenField } from "@/components/metadata/useHiddenField";
-import { useConditionalValidation } from "@/composables/useConditionalValidation";
 import { useFormHelper } from "@/composables/useFormHelper";
 
 const emit = defineEmits(["update:value"]);
@@ -164,7 +162,6 @@ const props = defineProps<{
 
 const errorId = `field-error-${useId()}`;
 
-const mediafileViewerContext: any = inject("mediafileViewerContext", "");
 const computedError = computed<string>(() => {
   const fastValidationMessage = props.field?.validation
     ?.fastValidationMessage as string;
@@ -204,7 +201,6 @@ const metadataValue = computed<string | string[] | number | number[] | object>({
     emit("update:value", valueFromMetadata);
   },
 });
-const { conditionalFieldIsAvailable } = useConditionalValidation();
 
 const onUpdate = (newValue?: BaseRelationValuesInput[] | string) =>
   emit("update:value", newValue);
@@ -227,16 +223,7 @@ const fieldEditIsDisabled = computed(() => {
   )
     return true;
 
-  if (props.disabled) return true;
-
-  if (!props.field.validation || !props.field.validation.available_if)
-    return false;
-
-  return !conditionalFieldIsAvailable(
-    props.field?.validation?.available_if as Conditional,
-    props.formId,
-    mediafileViewerContext,
-  );
+  return !!props.disabled;
 });
 
 onMounted(() => {

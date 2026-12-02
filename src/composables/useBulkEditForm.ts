@@ -1,3 +1,4 @@
+import { hasValidationRule } from "@/components/metadata/useFieldValidation";
 import {
   ActionType,
   BulkEditModes,
@@ -33,16 +34,12 @@ const formCache = new Map<string, ExtractedForm>();
 const sameType = (a: unknown, b: unknown): boolean =>
   String(a).toLowerCase() === String(b).toLowerCase();
 
-// required_if is deliberately left out: it depends on values this form does not
-// know, so treat such a field as clearable and let the backend judge.
-const isRequiredField = (field: any): boolean => {
-  const rules: string[] = field?.inputField?.validation?.value ?? [];
-  return [
+const isRequiredField = (field: any): boolean =>
+  hasValidationRule(field?.inputField?.validation, [
     ValidationRules.Required,
     ValidationRules.HasRequiredRelation,
     ValidationRules.HasOneOfRequiredRelations,
-  ].some((rule) => rules.includes(rule));
-};
+  ]);
 
 const stripRelationForStorage = (relation: any): any => {
   const { editStatus, value, teaserMetadata, ...rest } = relation;

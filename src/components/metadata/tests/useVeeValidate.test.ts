@@ -21,7 +21,7 @@ const makeMetadata = (
     key: "testField",
     inputField: {
       type: "text",
-      validation: { value: "" },
+      validation: { value: [] },
       relationType: "",
     },
     value: undefined,
@@ -50,7 +50,7 @@ describe("useVeeValidate", () => {
   describe("isValidationRulePresentOnField", () => {
     it("returns true when single rule is present in validation value", () => {
       const metadata = makeMetadata({
-        inputField: { validation: { value: "required|email" } },
+        inputField: { validation: { value: ["required", "email"] } },
       });
       expect(
         isValidationRulePresentOnField({
@@ -62,7 +62,7 @@ describe("useVeeValidate", () => {
 
     it("returns false when single rule is not present", () => {
       const metadata = makeMetadata({
-        inputField: { validation: { value: "required" } },
+        inputField: { validation: { value: ["required"] } },
       });
       expect(
         isValidationRulePresentOnField({
@@ -74,7 +74,7 @@ describe("useVeeValidate", () => {
 
     it("returns true when any rule in array matches", () => {
       const metadata = makeMetadata({
-        inputField: { validation: { value: "has_required_relation" } },
+        inputField: { validation: { value: ["has_required_relation"] } },
       });
       expect(
         isValidationRulePresentOnField({
@@ -89,7 +89,7 @@ describe("useVeeValidate", () => {
 
     it("returns false when no rules in array match", () => {
       const metadata = makeMetadata({
-        inputField: { validation: { value: "required" } },
+        inputField: { validation: { value: ["required"] } },
       });
       expect(
         isValidationRulePresentOnField({
@@ -124,7 +124,7 @@ describe("useVeeValidate", () => {
 
     it("returns intialValues key when field has regex validation", () => {
       const metadata = makeMetadata({
-        inputField: { validation: { value: "regex" }, relationType: "" },
+        inputField: { validation: { value: ["regex"] }, relationType: "" },
       });
       const result = getVeeValidateKey({ metadata });
       expect(result).toBe(`${ValidationFields.IntialValues}.testField`);
@@ -133,7 +133,7 @@ describe("useVeeValidate", () => {
     it("returns relationMetadata key for PanelRelationMetaData typename", () => {
       const metadata = makeMetadata({
         __typename: "PanelRelationMetaData",
-        inputField: { validation: { value: "" }, relationType: "" },
+        inputField: { validation: { value: [] }, relationType: "" },
       });
       const result = getVeeValidateKey({ metadata });
       expect(result).toBe(`${ValidationFields.RelationMetadata}.testField`);
@@ -142,7 +142,7 @@ describe("useVeeValidate", () => {
     it("returns relationRootdata key for PanelRelationRootData typename", () => {
       const metadata = makeMetadata({
         __typename: "PanelRelationRootData",
-        inputField: { validation: { value: "" }, relationType: "" },
+        inputField: { validation: { value: [] }, relationType: "" },
       });
       const result = getVeeValidateKey({ metadata });
       expect(result).toBe(`${ValidationFields.RelationRootdata}.testField`);
@@ -151,7 +151,7 @@ describe("useVeeValidate", () => {
     it("returns intialValues key for required relations when not in edit mode", () => {
       const metadata = makeMetadata({
         inputField: {
-          validation: { value: "has_required_relation" },
+          validation: { value: ["has_required_relation"] },
           relationType: "refSomeRelation",
         },
       });
@@ -162,7 +162,7 @@ describe("useVeeValidate", () => {
     it("returns relationValues key with relationType for required relations in edit mode", () => {
       const metadata = makeMetadata({
         inputField: {
-          validation: { value: "has_required_relation" },
+          validation: { value: ["has_required_relation"] },
           relationType: "refSomeRelation",
         },
       });
@@ -174,7 +174,7 @@ describe("useVeeValidate", () => {
 
     it("returns a stable intialValues `.label` key for a formatter field in edit and view", () => {
       const metadata = makeMetadata({
-        inputField: { validation: { value: "" }, relationType: "" },
+        inputField: { validation: { value: [] }, relationType: "" },
         value: { formatter: "someFormatter" },
       });
       const editKey = getVeeValidateKey({ metadata, isEdit: true });
@@ -185,7 +185,7 @@ describe("useVeeValidate", () => {
 
     it("returns relatedEntityData.relations key when field has formatter and linkedEntityId (linkedEntityId wins)", () => {
       const metadata = makeMetadata({
-        inputField: { validation: { value: "" }, relationType: "" },
+        inputField: { validation: { value: [] }, relationType: "" },
         value: { formatter: "pill" },
       });
       const result = getVeeValidateKey({
@@ -201,7 +201,7 @@ describe("useVeeValidate", () => {
 
     it("returns intialValues key without .label when field has no formatter in edit mode", () => {
       const metadata = makeMetadata({
-        inputField: { validation: { value: "" }, relationType: "" },
+        inputField: { validation: { value: [] }, relationType: "" },
         value: undefined,
       });
       const result = getVeeValidateKey({ metadata, isEdit: true });
@@ -210,7 +210,7 @@ describe("useVeeValidate", () => {
 
     it("returns intialValues key for regular inputField without special conditions", () => {
       const metadata = makeMetadata({
-        inputField: { validation: { value: "" }, relationType: "" },
+        inputField: { validation: { value: [] }, relationType: "" },
       });
       const result = getVeeValidateKey({ metadata });
       expect(result).toBe(`${ValidationFields.IntialValues}.testField`);
@@ -237,7 +237,7 @@ describe("useVeeValidate", () => {
 
     it("returns relatedEntityData.relations key when inputField is present and linkedEntityId is provided", () => {
       const metadata = makeMetadata({
-        inputField: { validation: { value: "" }, relationType: "" },
+        inputField: { validation: { value: [] }, relationType: "" },
       });
       const result = getVeeValidateKey({
         metadata,
@@ -250,7 +250,7 @@ describe("useVeeValidate", () => {
 
     it("returns intialValues key when no linkedEntityId", () => {
       const metadata = makeMetadata({
-        inputField: { validation: { value: "" }, relationType: "" },
+        inputField: { validation: { value: [] }, relationType: "" },
       });
       const result = getVeeValidateKey({ metadata });
       expect(result).toBe(`${ValidationFields.IntialValues}.testField`);
@@ -260,7 +260,7 @@ describe("useVeeValidate", () => {
       const metadata = makeMetadata({
         inputField: {
           fieldKeyToSave: "customKey",
-          validation: { value: "" },
+          validation: { value: [] },
           relationType: "",
         },
       });
@@ -270,7 +270,7 @@ describe("useVeeValidate", () => {
 
     it("uses repeatable panel config for base key when repeatable", () => {
       const metadata = makeMetadata({
-        inputField: { validation: { value: "" }, relationType: "" },
+        inputField: { validation: { value: [] }, relationType: "" },
       });
       const repeatablePanelConfig = {
         isRepeatable: true,

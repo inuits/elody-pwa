@@ -17,9 +17,12 @@ import {
   ValidationFields,
   ValidationRules,
 } from "@/generated-types/queries";
-import { useConditionalValidation } from "@/composables/useConditionalValidation";
 import { useVeeValidate } from "@/components/metadata/useVeeValidate";
-import { useFieldValidation } from "@/components/metadata/useFieldValidation";
+import {
+  hasValidationRule,
+  useFieldValidation,
+  type ValidationRuleSet,
+} from "@/components/metadata/useFieldValidation";
 import { getTranslatedMessage } from "@/helpers";
 import { useFormHelper } from "@/composables/useFormHelper";
 import { useFieldLock } from "@/composables/useFieldLock";
@@ -33,41 +36,12 @@ export type FieldMetadata =
   | PanelRelationMetaData
   | PanelRelationRootData;
 
-const checkIfFieldIsRequired = (
-  fieldMetadata: FieldMetadata,
-  formId: string,
-  mediafileViewerContext: any,
-  conditionalFieldIsRequired: any,
-): boolean => {
-  const validationRulesToCheckAgainst = [
+const checkIfFieldIsRequired = (fieldMetadata: FieldMetadata): boolean =>
+  hasValidationRule(fieldMetadata.inputField?.validation, [
     ValidationRules.Required,
     ValidationRules.HasRequiredRelation,
     ValidationRules.HasOneOfRequiredRelations,
-  ];
-
-  if (!fieldMetadata.inputField || !fieldMetadata.inputField.validation)
-    return false;
-
-  const rulesArray: ValidationRules[] =
-    (fieldMetadata.inputField.validation?.value as ValidationRules[]) || [];
-
-  if (
-    validationRulesToCheckAgainst.some((validationRule) =>
-      rulesArray.includes(validationRule),
-    )
-  ) {
-    return true;
-  }
-
-  if (fieldMetadata.inputField.validation.required_if)
-    return conditionalFieldIsRequired(
-      fieldMetadata.inputField.validation.required_if,
-      formId,
-      mediafileViewerContext,
-    );
-
-  return false;
-};
+  ]);
 
 export const useMetadataWrapper = (
   props: MetadataWrapperProps,
@@ -82,7 +56,7 @@ export const useMetadataWrapper = (
   fieldLabel: ComputedRef<string>;
   isFieldValid: ComputedRef<boolean>;
   isFieldRequired: ComputedRef<boolean>;
-  fieldValidationRules: ComputedRef<string>;
+  fieldValidationRules: ComputedRef<ValidationRuleSet>;
   fieldIsPermittedToBeSeenByUser: Ref<boolean>;
   fieldIsEditableByUser: Ref<boolean>;
   fieldIsLocked: ComputedRef<boolean>;
@@ -93,9 +67,7 @@ export const useMetadataWrapper = (
 } => {
   const formHelper = useFormHelper();
   const { forms, editableFields } = formHelper;
-  const { conditionalFieldIsRequired } = useConditionalValidation();
 
-  const mediafileViewerContext: any = inject("mediafileViewerContext", "");
   const metadataKey = props.metadata.key || props.metadata.metadataKey || "";
   const multilingual = inject<MultilingualFieldProvide>(
     getMultilingualProvideKey(metadataKey),
@@ -145,14 +117,9 @@ export const useMetadataWrapper = (
     ),
   );
   const isFieldRequired = computed<boolean>(() =>
-    checkIfFieldIsRequired(
-      props.metadata,
-      props.formId,
-      mediafileViewerContext,
-      conditionalFieldIsRequired,
-    ),
+    checkIfFieldIsRequired(props.metadata),
   );
-  const fieldValidationRules = computed<string>(() =>
+  const fieldValidationRules = computed<ValidationRuleSet>(() =>
     getValidationRules(props.isEdit, isFieldRequired.value),
   );
   const field: FieldContext = useField<MetadataWrapperProps>(

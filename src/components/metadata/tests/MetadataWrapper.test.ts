@@ -855,8 +855,7 @@ describe("MetadataWrapper — inline editing", () => {
     );
     const p = props();
     (p.metadata.inputField as any).validation = {
-      value: ["regex"],
-      regex: "/^[0-9]{4}$/",
+      value: ["regex:/^[0-9]{4}$/"],
     };
     const wrapper = await mountWrapper(p);
     await wrapper.find('[data-cy="field-value"]').trigger("click");
@@ -1340,16 +1339,14 @@ describe("MetadataWrapper — inline relation editing", () => {
     });
 
     it("validates the relations with the field's relation rules", async () => {
+      defineRule("required", (value: unknown) => !!value || "Required");
       defineRule(
         "has_required_relation",
         (value: unknown[]) =>
           (Array.isArray(value) && value.length > 0) || "Choose a maker",
       );
       const wrapper = await openEditor({
-        validation: {
-          value: ["has_required_relation"],
-          has_required_relation: { relationType: "hasCreator", amount: 1 },
-        },
+        validation: { value: ["has_required_relation:1:hasCreator:false"] },
       });
       await setRelations([relation("c1", { editStatus: "deleted" })]);
       inlineEditor(wrapper).vm.$emit("save", undefined);

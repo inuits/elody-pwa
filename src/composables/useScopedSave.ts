@@ -170,7 +170,7 @@ export const validateRelations = async ({
   formValues,
 }: {
   relations: RelationLike[];
-  rules: string;
+  rules: string | Record<string, unknown>;
   label: string;
   formValues: Record<string, any>;
 }): Promise<{ valid: boolean; errors: string[] }> => {

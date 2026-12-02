@@ -70,7 +70,10 @@ import {
 } from "@/generated-types/queries";
 import InlineFieldEditor from "@/components/metadata/InlineFieldEditor.vue";
 import { canEditFieldInPlace } from "@/components/metadata/fieldEditability";
-import { useFieldValidation } from "@/components/metadata/useFieldValidation";
+import {
+  hasValidationRule,
+  useFieldValidation,
+} from "@/components/metadata/useFieldValidation";
 import { useEditMode } from "@/composables/useEdit";
 import {
   canUpdateEntity,
@@ -203,7 +206,8 @@ const { getValidationRules } = useFieldValidation(
   () => (props.metadata.inputField as any)?.validation,
 );
 const isRequired = computed<boolean>(() =>
-  ((props.metadata.inputField as any)?.validation?.value ?? []).includes(
+  hasValidationRule(
+    (props.metadata.inputField as any)?.validation,
     ValidationRules.Required,
   ),
 );
