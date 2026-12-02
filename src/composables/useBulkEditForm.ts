@@ -129,6 +129,7 @@ const useBulkEditForm = () => {
     delete clone.inputField.validation;
     // A prefilled value in a bulk form reads as an intentional edit.
     delete clone.defaultValue;
+    delete clone.inputField.autoSelectable;
     clone.onlyForEntityTypes = types;
     return clone;
   };
