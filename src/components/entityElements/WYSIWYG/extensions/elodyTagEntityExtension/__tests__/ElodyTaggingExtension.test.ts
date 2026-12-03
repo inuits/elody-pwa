@@ -43,6 +43,7 @@ const makeMockState = (
       empty: selection.from === selection.to,
     },
     doc: {
+      textBetween: () => "x",
       nodesBetween(
         from: number,
         to: number,

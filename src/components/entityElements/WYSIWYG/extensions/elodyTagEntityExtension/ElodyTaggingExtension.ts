@@ -155,12 +155,25 @@ const taggedTextToContent = (taggedText: string) =>
       ...(line ? [{ type: "text", text: line }] : []),
     ]);
 
-const getSelectedText = (state: EditorState): string =>
-  getTextBetween(
-    state,
-    getAdjustedSelectionFrom(state),
-    state.selection.to,
-  ).replaceAll(LINE_BREAK, "<br>");
+// A short word (a one-letter Arabic word) is hard to select without the space
+// next to it; that space belongs outside the tag and out of the search.
+const isSpaceAt = (state: EditorState, pos: number): boolean =>
+  /^[\s\u200B]$/.test(state.doc.textBetween(pos, pos + 1));
+
+const getTaggableRange = (
+  state: EditorState,
+): { from: number; to: number } => {
+  let from = getAdjustedSelectionFrom(state);
+  let { to } = state.selection;
+  while (from < to && isSpaceAt(state, from)) from++;
+  while (to > from && isSpaceAt(state, to - 1)) to--;
+  return { from, to };
+};
+
+const getSelectedText = (state: EditorState): string => {
+  const { from, to } = getTaggableRange(state);
+  return getTextBetween(state, from, to).replaceAll(LINE_BREAK, "<br>");
+};
 
 const applyCharacterReplacements = (
   configurationItem: ResolvedTagConfiguration,
@@ -447,8 +460,7 @@ export const createTaggingCommandsExtension = (context: TaggingContext) =>
                 );
             if (!tagConfiguration?.tag) return false;
 
-            const { to } = state.selection;
-            const from = getAdjustedSelectionFrom(state);
+            const { from, to } = getTaggableRange(state);
             const taggedText =
               from === to
                 ? stripHighlightTags(getEntityTitle(entity as any))
@@ -768,8 +780,7 @@ export const hasSelectionBeenTagged = (editor: Editor) => {
 
   if (selection.empty) return false;
 
-  const from = getAdjustedSelectionFrom(state);
-  const { to } = selection;
+  const { from, to } = getTaggableRange(state);
   let isTagged = false;
 
   state.doc.nodesBetween(from, to, (node) => {

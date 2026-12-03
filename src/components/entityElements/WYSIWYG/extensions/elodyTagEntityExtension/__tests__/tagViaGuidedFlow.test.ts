@@ -164,6 +164,18 @@ describe("tagEntityFromFlow", () => {
     editor.destroy();
   });
 
+  it("keeps spaces around the selection outside the tag", async () => {
+    const configuration = wemConfiguration();
+    const editor = await buildEditor("<p>رحم و الله</p>", configuration);
+
+    editor.commands.setTextSelection({ from: 4, to: 7 });
+    editor.commands.tagEntityFromFlow(work(), configuration);
+
+    const html = editor.getHTML();
+    expect(html).toMatch(/رحم <elody-entity[^>]*>و<\/elody-entity> الله/);
+    editor.destroy();
+  });
+
   it("strips search highlighting out of the label", async () => {
     const configuration = wemConfiguration();
     const editor = await buildEditor("<p></p>", configuration);
@@ -280,6 +292,20 @@ describe("openTagFlow with a search on the tagged word", () => {
 
     expect(modalMocks.openModal.mock.calls[0][6].createPrefill).toEqual({
       intialValues: { original_word: "mlk" },
+    });
+    editor.destroy();
+  });
+
+  // A one-letter Arabic word is hard to drag-select on its own, so the selection
+  // often takes a neighbouring space along.
+  it("leaves spaces around the selection out of the search", async () => {
+    const editor = await buildWordEditor("<p>رحم و الله</p>");
+    editor.commands.setTextSelection({ from: 4, to: 7 });
+
+    editor.commands.openTagFlow(wordConfiguration() as any);
+
+    expect(modalMocks.openModal.mock.calls[0][6].filterVariables).toEqual({
+      taggedText: "و",
     });
     editor.destroy();
   });

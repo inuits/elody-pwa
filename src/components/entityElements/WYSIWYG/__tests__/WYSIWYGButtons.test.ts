@@ -22,7 +22,7 @@ const editorStub = (selection = { from: 0, to: 0 }) => ({
   isActive: () => false,
   state: {
     selection,
-    doc: { nodesBetween: () => undefined },
+    doc: { nodesBetween: () => undefined, textBetween: () => "x" },
   },
   commands: { openTagFlow: vi.fn() },
   chain: () => ({ focus: () => ({ setParagraph: () => ({ run: vi.fn() }) }) }),
