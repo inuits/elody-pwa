@@ -310,6 +310,62 @@ describe("ExactSelectionFilter search on a seeded text input", () => {
   });
 });
 
+describe("ExactSelectionFilter search next to a fixed text input", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mocks.options.value = [];
+  });
+
+  const makeFilterWithFixedInput = () =>
+    makeFilter({
+      selectionOption: AutocompleteSelectionOptions.Autocomplete,
+      options: [],
+      advancedFilterInputForRetrievingOptions: [
+        {
+          type: AdvancedFilterTypes.Text,
+          key: ["vlacc:1|properties.title.value"],
+          value: "*",
+          match_exact: false,
+        },
+        {
+          type: AdvancedFilterTypes.Text,
+          key: ["vlacc:1|properties.genre_type.value"],
+          value: "etiketgenre",
+          match_exact: true,
+        },
+      ],
+    });
+
+  const search = async (wrapper: any, value: string) => {
+    wrapper
+      .findComponent({ name: "AutocompleteFilter" })
+      .vm.$emit("searchOptions", value);
+    await flushPromises();
+    return mocks.setFilters.mock.calls.at(-1)![0];
+  };
+
+  it("keeps the configured exact match on a fixed text input", async () => {
+    const wrapper = getWrapper(makeFilterWithFixedInput());
+    await flushPromises();
+
+    const filters = await search(wrapper, "thri");
+
+    expect(filters[1]).toMatchObject({
+      value: "etiketgenre",
+      match_exact: true,
+    });
+  });
+
+  it("searches the typed text as a contains match", async () => {
+    const wrapper = getWrapper(makeFilterWithFixedInput());
+    await flushPromises();
+
+    const filters = await search(wrapper, "thri");
+
+    expect(filters[0]).toMatchObject({ value: "thri", match_exact: false });
+  });
+});
+
 describe("ExactSelectionFilter seed resolution ranking", () => {
   const exactHits = [
     { label: "Nix, Garth", value: "entities/1" },

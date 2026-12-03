@@ -276,9 +276,10 @@ const buildFilterForSearch =
 
     const shouldReplaceFilterValue =
       filter.value === "*" || !!filter.resolveDefaultValueToOptionIds;
+    if (!shouldReplaceFilterValue) return filter;
     return {
       ...filter,
-      value: shouldReplaceFilterValue ? searchValue || "*" : filter.value,
+      value: searchValue || "*",
       match_exact: false,
     };
   };
