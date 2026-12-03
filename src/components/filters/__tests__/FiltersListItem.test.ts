@@ -302,3 +302,33 @@ describe("FiltersListItem - defaultMatcher Logic", () => {
     expect((wrapper.vm as any).selectedMatcher).toBe(Matchers.ContainsMatcher);
   });
 });
+
+describe("FiltersListItem - switching matcher", () => {
+  it("keeps the typed value so the new matcher shows it", async () => {
+    const filter = {
+      isActive: false,
+      advancedFilter: { key: "test", type: AdvancedFilterTypes.Text },
+    };
+    const wrapper = shallowMount(FiltersListItem, {
+      props: {
+        matchers: [
+          { label: "Contains", value: Matchers.ContainsMatcher },
+          { label: "Contains not", value: Matchers.ContainsNotMatcher },
+        ],
+        clearAllActiveFilters: false,
+        getNormalizedActiveFilters: () => ({}),
+        refetchFilterOptions: false,
+        filter,
+      },
+    });
+    (wrapper.vm as any).updateLastTypedValue("beethoven");
+
+    wrapper
+      .findComponent(FiltersListItemPanel)
+      .vm.$emit("update:selected-matcher", Matchers.ContainsNotMatcher);
+    await wrapper.vm.$nextTick();
+
+    expect((wrapper.vm as any).lastTypedValue).toBe("beethoven");
+    expect(wrapper.emitted("deactivateFilter")).toBeTruthy();
+  });
+});
