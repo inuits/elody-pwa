@@ -421,3 +421,60 @@ describe("LibraryBar.vue Group By", () => {
     expect(setGroupBy).toHaveBeenLastCalledWith(null);
   });
 });
+
+describe("LibraryBar.vue Pagination Limit Default", () => {
+  const setLimitMock = vi.fn();
+  const getStateForRouteMock = vi.fn();
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    (useStateManagement as any).mockReturnValue({
+      getStateForRoute: getStateForRouteMock,
+    });
+  });
+
+  const resolveWithOptions = async (options: any[]) => {
+    (apolloClient.query as any).mockResolvedValue({
+      data: { PaginationLimitOptions: { options } },
+    });
+    const wrapper = mount(LibraryBar, {
+      props: {
+        setSortOrder: vi.fn(),
+        setSortKey: vi.fn(),
+        setLimit: setLimitMock,
+        selectedPaginationLimitOption: 20,
+      },
+      global: { stubs: { AdvancedDropdown: true } },
+    });
+    await wrapper.emitted("paginationLimitOptionsPromise")[0][0]("entity");
+    await flushPromises();
+  };
+
+  it("uses the primary option as default when no limit is in state", async () => {
+    getStateForRouteMock.mockReturnValue(undefined);
+    await resolveWithOptions([
+      { label: "10", value: 10 },
+      { label: "20", value: 20, primary: true },
+      { label: "50", value: 50 },
+    ]);
+    expect(setLimitMock).toHaveBeenCalledWith(20);
+  });
+
+  it("falls back to the first option when none is primary", async () => {
+    getStateForRouteMock.mockReturnValue(undefined);
+    await resolveWithOptions([
+      { label: "10", value: 10 },
+      { label: "20", value: 20 },
+    ]);
+    expect(setLimitMock).toHaveBeenCalledWith(10);
+  });
+
+  it("keeps the limit from state over the primary option", async () => {
+    getStateForRouteMock.mockReturnValue({ queryVariables: { limit: 10 } });
+    await resolveWithOptions([
+      { label: "10", value: 10 },
+      { label: "20", value: 20, primary: true },
+    ]);
+    expect(setLimitMock).toHaveBeenCalledWith(10);
+  });
+});

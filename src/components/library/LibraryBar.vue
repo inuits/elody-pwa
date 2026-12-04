@@ -202,6 +202,7 @@ const paginationLimitOptionsPromise = async () => {
       const state = getStateForRoute(route, true);
       const limit =
         state?.queryVariables?.limit ||
+        paginationLimitOptions.value.find((option) => option.primary)?.value ||
         paginationLimitOptions.value?.[0].value ||
         20;
 
