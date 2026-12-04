@@ -31,6 +31,14 @@ describe("ListColumnHeader", () => {
     );
   });
 
+  it("drops the actions label when the rows have no actions column", () => {
+    expect(
+      getWrapper({ hideActions: true })
+        .find('[data-cy="list-column-actions"]')
+        .exists(),
+    ).toBe(false);
+  });
+
   it("reads at the rows' text size", () => {
     expect(getWrapper().classes()).toContain("text-table");
   });

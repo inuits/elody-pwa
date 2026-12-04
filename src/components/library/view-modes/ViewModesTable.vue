@@ -7,11 +7,14 @@
       :key="'table-' + previewComponentEnabled"
       class="h-full"
       :class="
-        previewComponentEnabled ? 'grid responsive-grid gap-x-2 mr-2' : ''
+        previewComponentEnabled
+          ? ['grid gap-x-2 mr-2', { 'responsive-grid': !listHidden }]
+          : ''
       "
     >
       <div
         v-if="showCurrentEntityFlow"
+        v-show="!listHidden"
         data-cy="view-modes-table"
         class="group/table relative h-full overflow-y-auto rounded-b-card [&>:last-child_li]:border-b-0"
         :data-scrolled="scrolledSideways || undefined"
@@ -62,9 +65,14 @@
             </div>
           </div>
 
-          <div class="shrink-0" :style="{ width: actionsColumnWidth }" />
-
-          <div class="w-8 shrink-0" />
+          <template v-if="!actionsInPreview">
+            <div
+              data-cy="view-modes-table-header-actions"
+              class="shrink-0"
+              :style="{ width: actionsColumnWidth }"
+            />
+            <div class="w-8 shrink-0" />
+          </template>
         </div>
 
         <div
@@ -76,6 +84,7 @@
             groupStart?.count,
             groupEnd?.hasMore,
             groupEnd?.loading,
+            rowsSelectPreview,
           ]"
         >
           <div
@@ -91,16 +100,13 @@
             :is="entity.componentTag"
             :to="entity.componentPath"
             class="list-item-table block min-w-min text-inherit hover:text-inherit hover:no-underline"
-            @click="
-              () => {
-                if (actionOnClick === ActionOnClick.OpenInModal)
-                  openEntityInModal(entity.id, entity.type);
-                else
-                  entityWrapperHandler(
-                    entity.originalEntity,
-                    listItemRouteName,
-                  );
-              }
+            :tabindex="rowsSelectPreview ? 0 : undefined"
+            :aria-current="
+              rowsSelectPreview && entity.isPreviewOpen ? 'true' : undefined
+            "
+            @click="onRowClick(entity)"
+            @keydown.enter.space.self="
+              (event: KeyboardEvent) => onRowKey(event, entity)
             "
           >
             <TableViewRow
@@ -127,6 +133,7 @@
               :pinned-count="pinnedCount"
               :refetch-entities="refetchEntities"
               :preview-component-enabled="previewComponentEnabled"
+              :rows-select-preview="rowsSelectPreview"
               :preview-component-current-active="entity.isPreviewActive"
               :preview-open="entity.isPreviewOpen"
               :preview-component-feature-enabled="
@@ -180,6 +187,9 @@
           :parent-entity-type="parentEntityType"
           :refetch-entities="refetchEntities"
           :detail-path="previewDetailPath"
+          :row-actions="previewRowActions"
+          :position="previewPosition"
+          :can-hide-list="rowsSelectPreview"
           @close-preview-component="closePreviewComponent"
           @toggle-preview-component="(id) => togglePreviewComponent(id)"
         />
@@ -224,6 +234,7 @@ import {
   tablePinnedCount,
 } from "@/components/library/view-modes/tableColumns";
 import { isCompact } from "@/composables/useNavMenu";
+import { usePreviewRowSelection } from "@/components/library/view-modes/composables/usePreviewRowSelection";
 import {
   buildTableItems,
   groupHeaderLabel,
@@ -276,6 +287,7 @@ const emit = defineEmits<{
   (event: "loadMoreInGroup", groupId: string): void;
   (event: "loadMoreGroups"): void;
   (event: "togglePageSelection", selected: boolean): void;
+  (event: "previewOpenChange", open: boolean): void;
 }>();
 
 const { t } = useI18n();
@@ -322,6 +334,27 @@ const previewDetailPath = computed(() => {
   if (!entity || props.actionOnClick !== ActionOnClick.Navigate) return;
   return getLinkSettings(entity, props.listItemRouteName, true).path;
 });
+
+const {
+  rowsSelectPreview,
+  listHidden,
+  previewPosition,
+  onRowClick,
+  onRowKey,
+  previewRowActions,
+} = usePreviewRowSelection(
+  props,
+  refEntities,
+  previewComponentEnabled,
+  previewForEntity,
+  entityWrapperHandler,
+  (entityId, entityType) => openEntityInModal(entityId, entityType),
+  (open) => emit("previewOpenChange", open),
+  () => processedEntities.value,
+);
+const actionsInPreview = computed(
+  () => rowsSelectPreview.value && !isCompact.value,
+);
 
 const { seenTracking } = useEntityPageConfig();
 const { isSeen: isEntitySeen, isNew: isEntityNew } = useSeenState(seenTracking);

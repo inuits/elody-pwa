@@ -19,6 +19,8 @@ size · sort · selection bar.
   fill); the page box is a `BaseInputTextNumberDatetime`
   (`--pager-input-width`) that jumps on Enter or blur; an out-of-range
   number snaps back. Text `--text-label` in `--color-text-panel-header`.
+- Compact (`compact`, beside an open preview): ‹ page n / N › only, no
+  first / last and no page box.
 - Capped total: "of 50+", with a "?" tooltip
   (`pagination.capped-pages-tooltip`).
 - Page size: an `AdvancedDropdown` reading "Items: 20" (`library.items`).

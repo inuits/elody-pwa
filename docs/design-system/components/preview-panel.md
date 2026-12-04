@@ -11,8 +11,20 @@ The shared panel shell: 1px `--color-border-panel`, `--radius-card`,
   - Title (`h3`): the configured `previewComponent.title`, else the
     entity's title; `--text-panel-title`, bold, `--color-text-panel-header`,
     truncated.
-  - "Open detail page" (`BaseButtonNew` primary, sm): only when the list
-    navigates to its entities (`actionOnClick: Navigate`).
+  - Position "6 / 22": the file's place in the whole list, across pages
+    (`--text-table`, secondary ink). Hidden for a single entity, and while
+    the list beside the preview is on show (the list already shows where
+    you are).
+  - "Actions ⌄" (`BaseContextMenuActions`): while a row click switches the
+    preview (`actionOnClick: Navigate` or `OpenPreview`), the previewed row's
+    actions move here. Download stays in the viewer toolbar.
+  - "Open detail page": always its own `BaseButtonNew` (primary, sm) when
+    the list navigates to its entities, never inside the menu.
+  - Hide / show the list (ghost, sm, icon only; expand / compress icon):
+    while rows follow the preview, desktop only. Hidden, the preview takes
+    the full width; the arrows and "x / N" still move between files. Open
+    by default, the choice is kept in `localStorage`
+    (`elody-preview-list-hidden`, `usePreviewListHidden`).
   - Close × (`BaseButtonNew` ghost, sm, icon-only, named "Close preview").
 - Body per type: column list, media viewer, map, history.
 - Column-list bodies are compact (`EntityColumn` `compact` → `CompactPreview`):
@@ -25,6 +37,21 @@ The shared panel shell: 1px `--color-border-panel`, `--radius-card`,
 
 The header is the only close: lists inside a preview no longer carry their
 own ×.
+
+Rows beside an open preview (desktop, when a row click switches the
+preview): no eye, no ⋮ and no "Actions" column header; the title is plain
+body ink, not a link. Each row is focusable (`tabindex="0"`,
+`aria-current` on the one on show) and Enter or Space shows it. The list's
+pager shrinks to ‹ page n / N › and the page size hides. Small screens keep
+the row's ⋮ sheet. The table view does the same: no download, ⋮ or eye
+column in the rows or the header (`usePreviewRowSelection`).
+
+The compact field grid shows every field, empty ones with the empty-value
+label. When the panel is at least `@xs` wide (container `panel`), the
+label/value pairs run in two columns; narrower, one. The changes preview
+(notifications) always uses one column (`PreviewSingleColumn`). Lists, rich text and
+coordinates span the full width. A lone panel in a horizontal-grid window
+takes the preview's full width.
 
 ## Behaviour
 - Opened from the row's eye: focus moves to the header. Opened by default

@@ -373,6 +373,7 @@
             />
             <ViewModesList
               v-if="!displayMap"
+              @preview-open-change="(open: boolean) => (listPreviewOpen = open)"
               :compact="!!displayGrid && gridCompact"
               v-show="
                 showViewModesList &&
@@ -421,6 +422,7 @@
             />
             <ViewModesTable
               v-if="!displayMap"
+              @preview-open-change="(open: boolean) => (listPreviewOpen = open)"
               v-show="
                 displayTable &&
                 !isInitialLoading &&
@@ -508,6 +510,7 @@
           >
             <PageSizeSelect
               v-if="showPageSize"
+              v-show="!listPreviewOpen"
               class="shrink-0"
               :set-limit="setPaginationLimit"
               :selected-pagination-limit-option="paginationStore.limit.value"
@@ -520,6 +523,7 @@
               v-if="showListPager"
               data-test="list-pager"
               class="shrink-0"
+              :compact="listPreviewOpen"
             />
           </div>
         </div>
@@ -1117,6 +1121,7 @@ const showCountChip = computed(
     (props.baseLibraryMode === BaseLibraryModes.NormalBaseLibrary ||
       props.baseLibraryMode === BaseLibraryModes.PreviewBaseLibrary),
 );
+const listPreviewOpen = ref<boolean>(false);
 const showListPager = computed(
   () =>
     !props.predefinedEntities &&

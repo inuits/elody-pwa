@@ -4,6 +4,7 @@ import PreviewWrapper from "../PreviewWrapper.vue";
 import { ListItemCoverageTypes, PreviewTypes } from "@/generated-types/queries";
 import { apolloClient, router } from "@/main";
 import { isCompact } from "@/composables/useNavMenu";
+import { previewListHidden } from "../usePreviewListHidden";
 
 vi.mock("vue-i18n", () => ({ useI18n: () => ({ t: (k: string) => k }) }));
 vi.mock("@/main", () => ({
@@ -56,6 +57,25 @@ const stubs = {
     props: ["label", "buttonSize", "buttonStyle", "ariaLabel"],
   },
   SpinnerLoader: { template: '<div class="spinner-stub" />' },
+  BaseContextMenuActions: {
+    name: "BaseContextMenuActions",
+    props: [
+      "contextMenuActions",
+      "entityId",
+      "entityType",
+      "parentEntityId",
+      "relation",
+      "bulkOperationsContext",
+      "refetchEntities",
+      "contextLabel",
+    ],
+    template: '<div class="actions-stub"><slot name="leading" /></div>',
+  },
+  BaseContextMenuItem: {
+    props: ["label", "icon"],
+    emits: ["clicked"],
+    template: "<a @click=\"$emit('clicked')\">{{ label }}</a>",
+  },
 };
 
 const getWrapper = (
@@ -161,7 +181,7 @@ describe("PreviewWrapper panel shell header", () => {
 
   it("opens the detail page from the header", async () => {
     const wrapper = getWrapper(
-      { type: PreviewTypes.MediaViewer },
+      { type: PreviewTypes.ColumnList },
       { detailPath: "/inscriptions/e1" },
     );
     await flushPromises();
@@ -170,6 +190,134 @@ describe("PreviewWrapper panel shell header", () => {
     expect(open.text()).toBe("preview-component.open-detail-page");
     await open.trigger("click");
     expect(router.push).toHaveBeenCalledWith("/inscriptions/e1");
+  });
+
+  describe("with the previewed row's actions", () => {
+    const rowActions = {
+      contextMenuActions: { deleteRelation: { label: "delete" } },
+      entityType: "mediafile",
+      relation: { key: "rel-1" },
+      bulkOperationsContext: undefined,
+    };
+    const mountWithActions = (extraProps: Record<string, unknown> = {}) =>
+      getWrapper(
+        { type: PreviewTypes.MediaViewer },
+        { detailPath: "/mediafiles/e1", rowActions, ...extraProps },
+      );
+
+    it("shows them in an Actions menu for the previewed file", async () => {
+      const wrapper = mountWithActions();
+      await flushPromises();
+      const menu = wrapper.findComponent({ name: "BaseContextMenuActions" });
+
+      expect(menu.props()).toMatchObject({
+        entityId: "e1",
+        contextMenuActions: rowActions.contextMenuActions,
+        entityType: "mediafile",
+        relation: rowActions.relation,
+        contextLabel: "Some title",
+      });
+    });
+
+    it("keeps Open detail page as a button beside that menu", async () => {
+      const wrapper = mountWithActions();
+      await flushPromises();
+
+      expect(
+        wrapper.find('[data-cy="preview-menu-open-detail"]').exists(),
+      ).toBe(false);
+      const button = wrapper.find('[data-cy="preview-open-detail"]');
+      expect(button.exists()).toBe(true);
+      await button.trigger("click");
+      expect(router.push).toHaveBeenCalledWith("/mediafiles/e1");
+    });
+
+    it("keeps the Open detail page button when the row has no actions", async () => {
+      const wrapper = getWrapper(
+        { type: PreviewTypes.ColumnList },
+        {
+          detailPath: "/assets/e1",
+          rowActions: { ...rowActions, contextMenuActions: undefined },
+        },
+      );
+      await flushPromises();
+
+      expect(
+        wrapper.findComponent({ name: "BaseContextMenuActions" }).exists(),
+      ).toBe(false);
+      expect(wrapper.find('[data-cy="preview-open-detail"]').exists()).toBe(
+        true,
+      );
+    });
+  });
+
+  describe("the list beside it", () => {
+    afterEach(() => {
+      previewListHidden.value = false;
+    });
+    const toggle = (wrapper: ReturnType<typeof getWrapper>) =>
+      wrapper.find('[data-cy="preview-toggle-list"]');
+
+    it("can be hidden from the header, and shown again", async () => {
+      const wrapper = getWrapper(
+        { type: PreviewTypes.MediaViewer },
+        { canHideList: true },
+      );
+      await flushPromises();
+
+      expect(toggle(wrapper).attributes("aria-label")).toBe(
+        "preview-component.hide-list",
+      );
+      await toggle(wrapper).trigger("click");
+      expect(previewListHidden.value).toBe(true);
+      expect(toggle(wrapper).attributes("aria-label")).toBe(
+        "preview-component.show-list",
+      );
+      await toggle(wrapper).trigger("click");
+      expect(previewListHidden.value).toBe(false);
+    });
+
+    it("offers no toggle where the rows don't follow the preview", async () => {
+      const wrapper = getWrapper({ type: PreviewTypes.MediaViewer });
+      await flushPromises();
+
+      expect(toggle(wrapper).exists()).toBe(false);
+    });
+  });
+
+  it("shows where the file sits in the whole list", async () => {
+    const wrapper = getWrapper(
+      { type: PreviewTypes.MediaViewer },
+      { position: { index: 6, total: 22 } },
+    );
+    await flushPromises();
+
+    expect(wrapper.find('[data-cy="preview-position"]').text()).toBe("6 / 22");
+  });
+
+  it("leaves the position to the list while the list is on show", async () => {
+    const wrapper = getWrapper(
+      { type: PreviewTypes.MediaViewer },
+      { position: { index: 6, total: 22 }, canHideList: true },
+    );
+    await flushPromises();
+    const position = () => wrapper.find('[data-cy="preview-position"]');
+
+    expect(position().exists()).toBe(false);
+    previewListHidden.value = true;
+    await flushPromises();
+    expect(position().text()).toBe("6 / 22");
+    previewListHidden.value = false;
+  });
+
+  it("shows no position for a single file", async () => {
+    const wrapper = getWrapper(
+      { type: PreviewTypes.MediaViewer },
+      { position: { index: 1, total: 1 } },
+    );
+    await flushPromises();
+
+    expect(wrapper.find('[data-cy="preview-position"]').exists()).toBe(false);
   });
 
   it("offers no detail page when the list doesn't navigate", async () => {

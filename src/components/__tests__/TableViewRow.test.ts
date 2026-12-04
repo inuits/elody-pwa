@@ -199,6 +199,21 @@ describe("TableViewRow", () => {
     expect(wrapper.emitted("togglePreviewComponent")?.[0]).toEqual(["item"]);
   });
 
+  it("hands its actions and eye to the preview header while it is open", () => {
+    const wrapper = shallowMount(TableViewRow, {
+      props: {
+        ...props,
+        baseLibraryMode: "normalBaseLibrary" as any,
+        previewComponentFeatureEnabled: true,
+        buttons: { contextMenu: { delete: { label: "delete" } } } as any,
+        rowsSelectPreview: true,
+      },
+    });
+
+    expect(wrapper.find("[data-cy='table-row-actions']").exists()).toBe(false);
+    expect(wrapper.find("[data-cy='table-row-preview']").exists()).toBe(false);
+  });
+
   describe("on a small screen", () => {
     const mountRow = (extraProps: Record<string, unknown> = {}) =>
       shallowMount(TableViewRow, {
@@ -247,6 +262,14 @@ describe("TableViewRow", () => {
       expect(
         mountRow({ buttons: undefined })
           .findComponent({ name: "PreviewToggle" })
+          .exists(),
+      ).toBe(true);
+    });
+
+    it("keeps its ⋮ while a preview is open: the sheet is the only way in", () => {
+      expect(
+        mountRow({ rowsSelectPreview: true })
+          .find("[data-cy='table-row-actions']")
           .exists(),
       ).toBe(true);
     });

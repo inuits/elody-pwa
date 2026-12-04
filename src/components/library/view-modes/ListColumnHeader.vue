@@ -28,6 +28,7 @@
       >{{ label ? $t(label) : "" }}</span
     >
     <span
+      v-if="!hideActions"
       data-cy="list-column-actions"
       aria-hidden="true"
       class="absolute top-1/2 -translate-y-1/2 right-2"
@@ -46,6 +47,7 @@ defineProps<{
   checkboxStyle?: Record<string, string>;
   selectable: boolean;
   allSelected: boolean;
+  hideActions?: boolean;
 }>();
 
 const emit = defineEmits<{

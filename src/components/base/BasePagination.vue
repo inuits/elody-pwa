@@ -5,6 +5,7 @@
     class="flex items-center gap-(--pager-gap) text-label text-text-panel-header select-none"
   >
     <button
+      v-if="!compact"
       type="button"
       data-cy="pager-first"
       :class="buttonClasses"
@@ -24,6 +25,10 @@
     >
       <unicon :name="Unicons.AngleLeft.name" height="16" />
     </button>
+    <span v-if="compact" data-cy="pager-position" class="px-1">
+      {{ $t("pagination.page") }} {{ currentPage }} / {{ lastPageLabel }}
+    </span>
+    <template v-else>
     <span class="px-1">{{ $t("pagination.page") }}</span>
     <BaseInputTextNumberDatetime
       v-model="localPage"
@@ -48,6 +53,7 @@
       </template>
       <span>{{ $t("pagination.capped-pages-tooltip") }}</span>
     </BaseTooltip>
+    </template>
     <button
       type="button"
       data-cy="pager-next"
@@ -59,6 +65,7 @@
       <unicon :name="Unicons.AngleRight.name" height="16" />
     </button>
     <button
+      v-if="!compact"
       type="button"
       data-cy="pager-last"
       :class="buttonClasses"
@@ -80,6 +87,8 @@ import { Unicons } from "@/types";
 import { computed, inject, ref, watch } from "vue";
 import BaseTooltip from "@/components/base/BaseTooltip.vue";
 import BaseInputTextNumberDatetime from "@/components/base/BaseInputTextNumberDatetime.vue";
+
+defineProps<{ compact?: boolean }>();
 
 const paginationStore = inject(PaginationStoreKey) as PaginationStore;
 

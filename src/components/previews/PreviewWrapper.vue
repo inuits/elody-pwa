@@ -33,6 +33,24 @@
       >
         {{ title }}
       </h3>
+      <span
+        v-if="position && position.total > 1 && !listOnShow"
+        data-cy="preview-position"
+        class="shrink-0 text-table text-text-secondary"
+        >{{ position.index }} / {{ position.total }}</span
+      >
+      <BaseContextMenuActions
+        v-if="rowActions?.contextMenuActions"
+        class="shrink-0"
+        :context-menu-actions="rowActions?.contextMenuActions"
+        :entity-id="entityId!"
+        :entity-type="rowActions?.entityType"
+        :parent-entity-id="getEntityUuid()"
+        :relation="rowActions?.relation"
+        :bulk-operations-context="rowActions?.bulkOperationsContext"
+        :refetch-entities="refetchEntities"
+        :context-label="title"
+      />
       <BaseButtonNew
         v-if="detailPath"
         data-cy="preview-open-detail"
@@ -42,6 +60,22 @@
         :icon="isCompact ? DamsIcons.Link : undefined"
         :label="t('preview-component.open-detail-page')"
         @click="router.push(detailPath)"
+      />
+      <BaseButtonNew
+        v-if="canHideList && !isCompact"
+        data-cy="preview-toggle-list"
+        class="!w-auto shrink-0"
+        button-style="ghost"
+        button-size="sm"
+        :icon="previewListHidden ? DamsIcons.CompressAlt : DamsIcons.ExpandAlt"
+        :aria-label="
+          t(
+            previewListHidden
+              ? 'preview-component.show-list'
+              : 'preview-component.hide-list',
+          )
+        "
+        @click="previewListHidden = !previewListHidden"
       />
       <BaseButtonNew
         v-if="!isCompact"
@@ -54,114 +88,116 @@
         @click="close"
       />
     </header>
-  <div
-    v-if="previewLoading"
-    data-cy="preview-loading"
-    class="flex justify-center items-center py-8"
-  >
-    <spinner-loader theme="accent" :dimensions="10" />
-  </div>
-  <div
-    class="primary-preview"
-    :class="{
-      'px-4 pt-3':
-        primaryPreviewElement &&
-        previewComponent.type === PreviewTypes.ColumnList,
-    }"
-  >
-    <entity-column
-      :key="entityId"
-      v-if="
-        primaryPreviewElement &&
-        previewComponent.type === PreviewTypes.ColumnList
-      "
-      :entity="getEntitiesOrEntity()"
-      :column-list="primaryPreviewElement"
-      :identifiers="[entityId]"
-      :entity-type="entityType"
-      compact
-    />
-    <ViewModesMap
-      v-else-if="previewComponent.type === PreviewTypes.Map"
-      :map-type="
-        getBasicMapProperties(configPerViewMode[ViewModes.ViewModesMap]).mapType
-      "
-      :config="configPerViewMode[ViewModes.ViewModesMap]"
-      :entities="getEntitiesOrEntity()"
-      :is-enabled-in-preview="true"
-    />
-    <MediaViewerPreview
-      v-else-if="previewComponent.type === PreviewTypes.MediaViewer"
-      :current-mediafile="getEntitiesOrEntity()"
-      :mediafiles="entities"
-      :mediafiles-loading="entitiesLoading"
-      :entity-id="entityId"
-      :cropMediafileCoordinatesKey="cropMediafileCoordinatesKey"
-      :parent-entity-id="parentIds?.[0]"
-      :parent-entity-type="parentEntityType"
-      :relation-type="relationType"
-      :refetch-entities="refetchEntities"
-      @toggle-preview-component="
-        (id: string) => emit('togglePreviewComponent', id)
-      "
-    />
-  </div>
-  <!-- ui_kits/clients: a hairline under the viewer, then the label/value
-       rows inside the same panel. -->
-  <div
-    data-cy="preview-body"
-    class="px-4 pt-2 mb-3.5"
-    :class="{
-      'mt-2 border-t border-border-subtle': hasViewerAbove,
-      'grid grid-cols-[2fr_3fr] gap-x-4 items-start max-h-[calc(100vh-29rem)] overflow-y-auto':
-        previewComponent.changesPreview,
-    }"
-  >
     <div
-      class="metadata-preview min-w-0"
-      v-if="
-        metadataPreviewElement && previewComponent.type !== PreviewTypes.History
-      "
+      v-if="previewLoading"
+      data-cy="preview-loading"
+      class="flex justify-center items-center py-8"
+    >
+      <spinner-loader theme="accent" :dimensions="10" />
+    </div>
+    <div
+      class="primary-preview"
+      :class="{
+        'px-4 pt-3':
+          primaryPreviewElement &&
+          previewComponent.type === PreviewTypes.ColumnList,
+      }"
     >
       <entity-column
         :key="entityId"
+        v-if="
+          primaryPreviewElement &&
+          previewComponent.type === PreviewTypes.ColumnList
+        "
         :entity="getEntitiesOrEntity()"
-        :column-list="metadataPreviewElement"
+        :column-list="primaryPreviewElement"
         :identifiers="[entityId]"
         :entity-type="entityType"
-        :preview-label="
-          previewComponent.changesPreview ? undefined : getTitleFromEntity
-        "
         compact
       />
-    </div>
-    <div
-      class="changes-preview min-w-0 self-stretch border-l border-border-subtle pl-4"
-      v-if="previewComponent.changesPreview && previewedEntity"
-    >
-      <ChangesPreview
-        :key="entityId"
-        :changes-preview="previewComponent.changesPreview"
-        :entity="previewedEntity"
+      <ViewModesMap
+        v-else-if="previewComponent.type === PreviewTypes.Map"
+        :map-type="
+          getBasicMapProperties(configPerViewMode[ViewModes.ViewModesMap])
+            .mapType
+        "
+        :config="configPerViewMode[ViewModes.ViewModesMap]"
+        :entities="getEntitiesOrEntity()"
+        :is-enabled-in-preview="true"
+      />
+      <MediaViewerPreview
+        v-else-if="previewComponent.type === PreviewTypes.MediaViewer"
+        :current-mediafile="getEntitiesOrEntity()"
+        :mediafiles="entities"
+        :mediafiles-loading="entitiesLoading"
+        :entity-id="entityId"
+        :cropMediafileCoordinatesKey="cropMediafileCoordinatesKey"
+        :parent-entity-id="parentIds?.[0]"
+        :parent-entity-type="parentEntityType"
+        :relation-type="relationType"
+        :refetch-entities="refetchEntities"
+        @toggle-preview-component="
+          (id: string) => emit('togglePreviewComponent', id)
+        "
       />
     </div>
-  </div>
-  <div
-    class="metadata-preview"
-    v-if="
-      metadataPreviewElement && previewComponent.type === PreviewTypes.History
-    "
-  >
-    <HistoryDiffPreview
-      :key="entityId"
-      :entity="getEntitiesOrEntity()"
-      :column-list="metadataPreviewElement"
-      :entity-id="entityId"
-      :entities="entities"
-      :entity-type="entityType"
-      :parent-entity-id="parentIds[0]"
-    />
-  </div>
+    <!-- ui_kits/clients: a hairline under the viewer, then the label/value
+       rows inside the same panel. -->
+    <div
+      data-cy="preview-body"
+      class="px-4 pt-2 mb-3.5"
+      :class="{
+        'mt-2 border-t border-border-subtle': hasViewerAbove,
+        'grid grid-cols-[2fr_3fr] gap-x-4 items-start max-h-[calc(100vh-29rem)] overflow-y-auto':
+          previewComponent.changesPreview,
+      }"
+    >
+      <div
+        class="metadata-preview min-w-0"
+        v-if="
+          metadataPreviewElement &&
+          previewComponent.type !== PreviewTypes.History
+        "
+      >
+        <entity-column
+          :key="entityId"
+          :entity="getEntitiesOrEntity()"
+          :column-list="metadataPreviewElement"
+          :identifiers="[entityId]"
+          :entity-type="entityType"
+          :preview-label="
+            previewComponent.changesPreview ? undefined : getTitleFromEntity
+          "
+          compact
+        />
+      </div>
+      <div
+        class="changes-preview min-w-0 self-stretch border-l border-border-subtle pl-4"
+        v-if="previewComponent.changesPreview && previewedEntity"
+      >
+        <ChangesPreview
+          :key="entityId"
+          :changes-preview="previewComponent.changesPreview"
+          :entity="previewedEntity"
+        />
+      </div>
+    </div>
+    <div
+      class="metadata-preview"
+      v-if="
+        metadataPreviewElement && previewComponent.type === PreviewTypes.History
+      "
+    >
+      <HistoryDiffPreview
+        :key="entityId"
+        :entity="getEntitiesOrEntity()"
+        :column-list="metadataPreviewElement"
+        :entity-id="entityId"
+        :entities="entities"
+        :entity-type="entityType"
+        :parent-entity-id="parentIds[0]"
+      />
+    </div>
   </section>
 </template>
 
@@ -169,6 +205,7 @@
 import { defineAsyncComponent } from "vue";
 import {
   type ColumnList,
+  type ContextMenuActions,
   DamsIcons,
   type Entity,
   type Entitytyping,
@@ -177,7 +214,9 @@ import {
   PreviewTypes,
   ViewModes,
 } from "@/generated-types/queries";
-const ViewModesMap = defineAsyncComponent(() => import("@/components/library/view-modes/ViewModesMap.vue"));
+const ViewModesMap = defineAsyncComponent(
+  () => import("@/components/library/view-modes/ViewModesMap.vue"),
+);
 import MediaViewerPreview from "@/components/previews/MediaViewerPreview.vue";
 import { useI18n } from "vue-i18n";
 import type { RouteLocationRaw } from "vue-router";
@@ -187,16 +226,21 @@ import { useEntityMediafileSelector } from "@/composables/useEntityMediafileSele
 import EntityColumn from "@/components/EntityColumn.vue";
 import { getTitleOrNameFromEntity } from "@/helpers";
 import BaseButtonNew from "@/components/base/BaseButtonNew.vue";
+import BaseContextMenuActions from "@/components/BaseContextMenuActions.vue";
+import useEntitySingle from "@/composables/useEntitySingle";
+import type { Context } from "@/composables/useBulkOperations";
 import SpinnerLoader from "@/components/SpinnerLoader.vue";
 import { getBasicMapProperties } from "@/utils/mapProperties";
 import { apolloClient, router } from "@/main";
 import HistoryDiffPreview from "./HistoryDiffPreview.vue";
 import { isCompact } from "@/composables/useNavMenu";
 import ChangesPreview from "./ChangesPreview.vue";
+import { previewListHidden } from "./usePreviewListHidden";
 
 const { t } = useI18n();
 const { loadDocument } = useImport();
 const { addMediafileSelectionStateContext } = useEntityMediafileSelector();
+const { getEntityUuid } = useEntitySingle();
 
 const props = withDefaults(
   defineProps<{
@@ -213,6 +257,14 @@ const props = withDefaults(
     refetchEntities?: () => Promise<void>;
     // Set when the list navigates to its entities; shows "Open detail page".
     detailPath?: RouteLocationRaw;
+    position?: { index: number; total: number };
+    canHideList?: boolean;
+    rowActions?: {
+      contextMenuActions?: ContextMenuActions;
+      entityType?: Entitytyping;
+      relation?: object | string;
+      bulkOperationsContext: Context | undefined;
+    };
   }>(),
   {},
 );
@@ -220,6 +272,10 @@ const emit = defineEmits<{
   (event: "closePreviewComponent"): void;
   (event: "togglePreviewComponent", entityId: string): void;
 }>();
+
+const listOnShow = computed(
+  () => props.canHideList && !previewListHidden.value && !isCompact.value,
+);
 
 provide("IsPreviewElement", true);
 provide("OwnsRouteState", false);
