@@ -96,6 +96,10 @@
             {
               'border-b border-border-faint last:border-b-0':
                 props.element.layout !== WindowElementLayout.HorizontalGrid,
+              'col-span-2':
+                compact &&
+                filteredPanels.length === 1 &&
+                props.element.layout === WindowElementLayout.HorizontalGrid,
             },
           ]"
         >

@@ -293,6 +293,43 @@ describe('EntityElementWindow in a compact preview', () => {
     expect(wrapper.find('[data-cy="window-body"]').exists()).toBe(true);
   });
 
+  describe('with a horizontal grid of panels', () => {
+    const mountGrid = (compact: boolean, panels: Record<string, unknown>) =>
+      mount(EntityElementWindow, {
+        props: {
+          element: { label: 'Mediafile', layout: 'HorizontalGrid', ...panels },
+          identifiers: [],
+          formId: '1',
+        },
+        global: {
+          provide: { CompactPreview: compact },
+          stubs: { EntityElementWindowPanel: true },
+        },
+      });
+    const info = { __typename: 'WindowElementPanel', label: 'Info' };
+    const blocks = (wrapper: ReturnType<typeof mountGrid>) =>
+      wrapper.findAll('[data-cy="window-block"]');
+
+    it('gives a lone panel the full width of a preview', () => {
+      expect(blocks(mountGrid(true, { info }))[0].classes()).toContain(
+        'col-span-2',
+      );
+    });
+
+    it('keeps two panels side by side', () => {
+      const wrapper = mountGrid(true, { info, rights: { ...info, label: 'Rights' } });
+      expect(blocks(wrapper).map((b) => b.classes())).not.toContainEqual(
+        expect.arrayContaining(['col-span-2']),
+      );
+    });
+
+    it('leaves the detail page layout alone', () => {
+      expect(blocks(mountGrid(false, { info }))[0].classes()).not.toContain(
+        'col-span-2',
+      );
+    });
+  });
+
   it('keeps the panel shell outside a preview', () => {
     const wrapper = mountWindow(false);
 

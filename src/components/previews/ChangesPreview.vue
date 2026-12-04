@@ -32,7 +32,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, ref } from "vue";
+import { computed, onMounted, provide, ref } from "vue";
 import { useQuery } from "@vue/apollo-composable";
 import { useI18n } from "vue-i18n";
 import {
@@ -57,6 +57,8 @@ const props = defineProps<{
   changesPreview: ChangesPreview;
   entity: Entity;
 }>();
+
+provide("PreviewSingleColumn", true);
 
 const { t } = useI18n();
 const { loadDocument } = useImport();

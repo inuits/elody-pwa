@@ -90,6 +90,12 @@ describe("ChangesPreview", () => {
     });
   });
 
+  it("keeps its fields in one column: it sits in the narrow side of the preview", () => {
+    expect((mountPreview().vm.$ as any).provides.PreviewSingleColumn).toBe(
+      true,
+    );
+  });
+
   it("fetches the related entity from the configured relation", () => {
     mountPreview();
     const [, variables] = mocks.useQuery.mock.calls[0];

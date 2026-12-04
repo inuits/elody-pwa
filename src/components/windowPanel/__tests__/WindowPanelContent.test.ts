@@ -61,7 +61,7 @@ describe("WindowPanelContent — a row of a repeatable panel", () => {
 });
 
 describe("WindowPanelContent — compact preview", () => {
-  const mountFields = (compact: boolean) =>
+  const mountFields = (compact: boolean, singleColumn = false) =>
     shallowMount(WindowPanelContent, {
       props: {
         panelType: "metadata",
@@ -75,7 +75,11 @@ describe("WindowPanelContent — compact preview", () => {
         parentIsListItem: false,
       } as any,
       global: {
-        provide: { config: { customization: {} }, CompactPreview: compact },
+        provide: {
+          config: { customization: {} },
+          CompactPreview: compact,
+          PreviewSingleColumn: singleColumn,
+        },
       },
     });
 
@@ -86,6 +90,54 @@ describe("WindowPanelContent — compact preview", () => {
     expect(grid.classes()).not.toContain(
       "grid-cols-[repeat(auto-fit,_minmax(250px,_1fr))]",
     );
+  });
+
+  it("runs the label/value pairs in two columns once the panel has room", () => {
+    const grid = mountFields(true).find('[data-cy="preview-field-grid"]');
+
+    expect(grid.classes()).toEqual(
+      expect.arrayContaining([
+        "grid-cols-[minmax(0,max-content)_minmax(0,1fr)]",
+        "@xs/panel:grid-cols-[minmax(0,max-content)_minmax(0,1fr)_minmax(0,max-content)_minmax(0,1fr)]",
+      ]),
+    );
+  });
+
+  it("stays one column where the preview asks for it", () => {
+    const grid = mountFields(true, true).find('[data-cy="preview-field-grid"]');
+
+    expect(grid.classes()).toContain(
+      "grid-cols-[minmax(0,max-content)_minmax(0,1fr)]",
+    );
+    expect(grid.classes().some((name) => name.startsWith("@xs/panel:"))).toBe(
+      false,
+    );
+  });
+
+  it("lets a list take the full width of the grid", () => {
+    const wrapper = shallowMount(WindowPanelContent, {
+      props: {
+        panelType: "metadata",
+        relationArray: [],
+        metadatafields: [
+          { key: "files", __typename: "EntityListElement", entityList: [] },
+        ],
+        canBeMultipleColumns: true,
+        formId: "E-1",
+        isEdit: false,
+        editState: {},
+        identifiers: [],
+        parentIsListItem: false,
+      } as any,
+      global: {
+        provide: { config: { customization: {} }, CompactPreview: true },
+        stubs: { MultilingualWrapper: { template: "<div><slot :localized-metadata='undefined' /></div>" } },
+      },
+    });
+
+    expect(
+      wrapper.findComponent({ name: "EntityElementList" }).classes(),
+    ).toContain("col-span-full");
   });
 
   it("keeps the multi-column field layout outside a preview", () => {
