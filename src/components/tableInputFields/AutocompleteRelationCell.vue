@@ -24,6 +24,13 @@
     >
       {{ t("autocomplete.choose-candidate") }}
     </p>
+    <p
+      v-else-if="willCreateEntity"
+      data-testid="new-entity-warning"
+      class="mt-0.5 text-xs text-orange-default"
+    >
+      {{ t("autocomplete.will-create-entity") }}
+    </p>
   </div>
 </template>
 
@@ -85,6 +92,14 @@ const isChoosingCandidate = computed(
   () =>
     !!props.candidateIds?.length &&
     !looksLikeEntityId(currentKey.value as string),
+);
+
+const willCreateEntity = computed(
+  () =>
+    !!props.inputField.deferEntityCreation &&
+    !!currentKey.value &&
+    !looksLikeEntityId(currentKey.value as string) &&
+    !isChoosingCandidate.value,
 );
 
 const options = computed<DropdownOption[]>(() => {
@@ -225,6 +240,7 @@ onBeforeMount(() => {
 });
 
 onMounted(async () => {
+  syncSelectedFromModelValue();
   if (!props.disabled) await allEntitiesHelper.value?.initialize();
   if (!props.disabled && isChoosingCandidate.value) {
     candidateSearchLabel.value = currentKey.value as string;

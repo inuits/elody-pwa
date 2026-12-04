@@ -690,6 +690,89 @@ describe("AutocompleteRelationCell", () => {
       searchFilter({ label: "Something else", value: "2" }, "de kat"),
     ).toBeTruthy();
   });
+
+  it("shows a prefilled name while the options are still loading", async () => {
+    const { useGetDropdownOptions } = await import(
+      "@/composables/useGetDropdownOptions"
+    );
+    vi.mocked(useGetDropdownOptions).mockReturnValueOnce({
+      entityDropdownOptions: mockEntityDropdownOptions,
+      entitiesLoading: ref(true),
+      initialize: vi.fn(() => new Promise<void>(() => {})),
+      getAutocompleteOptions: vi.fn(),
+      getFormWithRelationFieldCheck: vi.fn(),
+    } as any);
+
+    const wrapper = shallowMount(AutocompleteRelationCell, {
+      props: { modelValue: "Frezal's world", inputField, formId: "form-1" },
+    });
+    await flushPromises();
+
+    expect(
+      wrapper.findComponent(BaseInputAutocomplete).props("modelValue"),
+    ).toEqual([{ label: "Frezal's world", value: "Frezal's world" }]);
+  });
+
+  describe("new entity warning", () => {
+    const deferredField: InputField = {
+      ...inputField,
+      canCreateEntityFromOption: true,
+      deferEntityCreation: true,
+    };
+
+    const mountCell = (
+      modelValue: string | undefined,
+      field: InputField = deferredField,
+      candidateIds?: string[],
+    ) =>
+      shallowMount(AutocompleteRelationCell, {
+        props: { modelValue, inputField: field, formId: "form-1", candidateIds },
+      });
+
+    it("shows the warning for a name that is not an existing entity", () => {
+      const wrapper = mountCell("Nieuwe reeks");
+      const warning = wrapper.find('[data-testid="new-entity-warning"]');
+      expect(warning.exists()).toBe(true);
+      expect(warning.text()).toBe("autocomplete.will-create-entity");
+    });
+
+    it("hides the warning for an existing entity id", () => {
+      const wrapper = mountCell("T-ABC123");
+      expect(wrapper.find('[data-testid="new-entity-warning"]').exists()).toBe(
+        false,
+      );
+    });
+
+    it("hides the warning when there is no value", () => {
+      const wrapper = mountCell(undefined);
+      expect(wrapper.find('[data-testid="new-entity-warning"]').exists()).toBe(
+        false,
+      );
+    });
+
+    it("shows only the candidate warning when candidates are offered", () => {
+      const wrapper = mountCell("King, Stephen", deferredField, [
+        "PERS-1",
+        "PERS-2",
+      ]);
+      expect(wrapper.find('[data-testid="candidate-warning"]').exists()).toBe(
+        true,
+      );
+      expect(wrapper.find('[data-testid="new-entity-warning"]').exists()).toBe(
+        false,
+      );
+    });
+
+    it("hides the warning when entity creation is not deferred", () => {
+      const wrapper = mountCell("Nieuwe reeks", {
+        ...inputField,
+        canCreateEntityFromOption: true,
+      });
+      expect(wrapper.find('[data-testid="new-entity-warning"]').exists()).toBe(
+        false,
+      );
+    });
+  });
 });
 
 // ─── TableCellInputField ──────────────────────────────────────────────────────
