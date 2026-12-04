@@ -18,7 +18,14 @@ vi.mock("vue-i18n", () => ({
 
 const ViewerToolbarStub = {
   name: "ViewerToolbar",
-  props: ["mode", "page", "pageCount", "mediafileId", "originalFilename"],
+  props: [
+    "mode",
+    "page",
+    "pageCount",
+    "mediafileId",
+    "originalFilename",
+    "floating",
+  ],
   emits: ["fullscreen"],
   template:
     '<button data-testid="fullscreen" @click="$emit(\'fullscreen\')" />',
@@ -42,6 +49,14 @@ describe("PDFViewer - toolbar", () => {
     await flushPromises();
     const toolbar = wrapper.findComponent(ViewerToolbarStub);
     expect(toolbar.props("mode")).toBe("pdf");
+  });
+
+  it("floats the toolbar over the page, like the image viewer", async () => {
+    const wrapper = getWrapper();
+    await flushPromises();
+    expect(wrapper.findComponent(ViewerToolbarStub).props("floating")).toBe(
+      true,
+    );
   });
 
   it("puts the viewer in fullscreen when the toolbar asks", async () => {

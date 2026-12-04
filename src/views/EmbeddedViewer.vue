@@ -4,6 +4,7 @@
       v-if="mediafile"
       :image-filename="mediafile.intialValues.display_filename"
       :logo="logo"
+      :floating-tools="true"
     />
     <div v-if="error" class="flex justify-center items-center text-lg">
       <h1>{{ error.message }}</h1>

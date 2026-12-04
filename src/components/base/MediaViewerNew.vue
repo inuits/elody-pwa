@@ -8,15 +8,6 @@
       "
       class="relative w-full"
     >
-      <div
-        v-if="showsNavigationArrows && !showsIiifViewer"
-        class="absolute top-0 left-1/2 -translate-x-1/2 z-30 h-10 flex items-center pointer-events-none"
-      >
-        <MediafileNavigationArrows
-          @previous="selectPreviousMediafileHandler"
-          @next="selectNextMediafileHandler"
-        />
-      </div>
       <IIIFViewer
         v-if="showsIiifViewer"
         :imageFilename="
@@ -41,14 +32,37 @@
         :crop-sizes="displayedCropSizes"
         :show-cropped="showCropped"
         :can-recrop="canRecrop"
+        :floating-tools="true"
+      />
+      <MediafileNavigationArrows
+        v-if="showsNavigationArrows"
+        edges
+        @previous="selectPreviousMediafileHandler"
+        @next="selectNextMediafileHandler"
+      />
+      <div
+        v-if="showsIiifViewer && displayedCropSizes"
+        role="group"
+        :aria-label="t('media-viewer.crop-view')"
+        class="absolute top-(--viewer-float-offset) left-(--viewer-float-offset) z-[5] flex p-(--viewer-float-padding) rounded-pill bg-background-light border border-border-subtle shadow-overlay text-table"
       >
-        <template v-if="showsNavigationArrows" #navigation>
-          <MediafileNavigationArrows
-            @previous="selectPreviousMediafileHandler"
-            @next="selectNextMediafileHandler"
-          />
-        </template>
-      </IIIFViewer>
+        <button
+          v-for="option in cropViewOptions"
+          :key="option.key"
+          type="button"
+          :data-cy="`crop-view-${option.key}`"
+          :aria-pressed="showCropped === option.cropped"
+          class="px-(--viewer-text-button-padding-x) rounded-pill cursor-pointer"
+          :class="
+            showCropped === option.cropped
+              ? 'bg-accent text-text-on-accent font-bold'
+              : 'text-text-body hover:bg-accent-wash'
+          "
+          @click="showCropped = option.cropped"
+        >
+          {{ t(option.label) }}
+        </button>
+      </div>
       <RecropModal
         v-if="canRecrop"
         :open="isRecropModalOpen"
@@ -184,7 +198,9 @@ import {
   KeyValueSource,
   type MediaFileEntity,
 } from "@/generated-types/queries";
-const IIIFViewer = defineAsyncComponent(() => import("@/components/IIIFViewer.vue"));
+const IIIFViewer = defineAsyncComponent(
+  () => import("@/components/IIIFViewer.vue"),
+);
 import RecropModal from "@/components/RecropModal.vue";
 import TextViewer from "@/components/base/TextViewer.vue";
 import MediafileNavigationArrows from "@/components/base/MediafileNavigationArrows.vue";
@@ -280,6 +296,10 @@ const {
 });
 
 const showCropped = ref(true);
+const cropViewOptions = [
+  { key: "cropped", cropped: true, label: "media-viewer.cropped" },
+  { key: "original", cropped: false, label: "media-viewer.original" },
+];
 const savingRecrop = ref(false);
 
 const recropOverride = ref<CropAreaCoordinates>();
@@ -373,7 +393,6 @@ const viewerType = computed<ElodyViewers | undefined>(() =>
   getViewerForMimetype(mimetype.value),
 );
 
-// The IIIF toolbar hosts the arrows itself, so they never sit on top of its buttons.
 const showsIiifViewer = computed<boolean>(
   () => viewerType.value === ElodyViewers.Iiif && !displayProcessingImage.value,
 );

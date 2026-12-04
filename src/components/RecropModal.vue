@@ -32,6 +32,7 @@
         :dimensions="dimensions"
         :enable-selection="true"
         :is-recrop-modal="true"
+        :floating-tools="true"
         @select-area="onSelectArea"
         @clear-selection="pendingCoordinates = undefined"
       />

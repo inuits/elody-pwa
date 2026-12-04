@@ -14,6 +14,7 @@
     <ViewerToolbar
       v-show="!loading"
       mode="pdf"
+      :floating="true"
       :page="pageNum"
       :page-count="numPages"
       :mediafile-id="props.source?.id"
@@ -32,7 +33,7 @@
       ref="spaceForPage"
       :class="[
         'h-full w-full flex justify-center w-full overflow-scroll relative',
-        decentralizeFromTop ? `mt-10` : 'items-center',
+        decentralizeFromTop ? '' : 'items-center',
         { 'opacity-0': loading },
       ]"
     >
@@ -40,7 +41,7 @@
         id="viewerContainer"
         ref="pageContainer"
         :class="[
-          'absolute w-full flex',
+          'absolute w-full flex pb-(--viewer-float-clearance)',
           decentralizeFromLeft ? `` : 'justify-center',
         ]"
       >

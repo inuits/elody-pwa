@@ -180,7 +180,7 @@ describe("TextViewer - toolbar and warning", () => {
   };
   const ViewerToolbarStub = {
     name: "ViewerToolbar",
-    props: ["mode", "mediafileId", "originalFilename"],
+    props: ["mode", "mediafileId", "originalFilename", "floating"],
     emits: ["zoom-in", "zoom-out"],
     template:
       "<div>" +
@@ -217,6 +217,16 @@ describe("TextViewer - toolbar and warning", () => {
     expect(toolbar.props("mode")).toBe("text");
     expect(toolbar.props("mediafileId")).toBe("mediafile-1");
     expect(toolbar.props("originalFilename")).toBe("notes.txt");
+  });
+
+  it("floats the toolbar over the text and keeps the last lines clear of it", async () => {
+    const wrapper = await getWrapper();
+    expect(wrapper.findComponent(ViewerToolbarStub).props("floating")).toBe(
+      true,
+    );
+    expect(
+      wrapper.find("[data-testid='text-viewer-content']").classes(),
+    ).toContain("pb-(--viewer-float-clearance)");
   });
 
   it("zooms the text in and out in steps", async () => {

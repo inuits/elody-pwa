@@ -21,6 +21,7 @@
       :can-recrop="canRecrop"
       :is-recrop-modal="isRecropModal"
       :logo="logo"
+      :floating="floatingTools"
       @toggle-selection="toggleSelection"
       @cancel-selection="undoLastSelection"
       @toggle-crop-view="$emit('toggle-crop-view')"
@@ -69,6 +70,7 @@ const props = withDefaults(
     canRecrop?: boolean;
     isRecropModal?: boolean;
     logo?: { src: string; href: string; alt?: string };
+    floatingTools?: boolean;
   }>(),
   { showCropped: true },
 );

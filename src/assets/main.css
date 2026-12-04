@@ -488,6 +488,17 @@
   --viewer-button-radius: 6px;
   --viewer-text-button-padding-x: 0.5rem;
   --viewer-page-input-width: 2rem;
+  --viewer-float-offset: 0.75rem;
+  --viewer-float-padding: 0.25rem;
+  --viewer-edge-arrow-size: 2rem;
+  --viewer-audio-inset: calc(
+    2 * var(--viewer-float-offset) + var(--viewer-edge-arrow-size)
+  );
+  --viewer-audio-max-width: 32rem;
+  --viewer-float-clearance: calc(
+    2 * var(--viewer-float-offset) + var(--viewer-button-height) + 2 *
+      var(--viewer-float-padding) + 0.125rem
+  );
   /* Warn banner under the bar (text viewer's sanitised-content notice) */
   --viewer-banner-accent-width: 3px;
 
@@ -587,7 +598,7 @@ input[type="number"]::-webkit-inner-spin-button {
 /* Viewer and map control button (components/viewer-toolbar.md): one box
    for every icon button over a viewer or map */
 .viewer-button {
-  display: flex;
+  display: flex !important;
   align-items: center;
   justify-content: center;
   min-width: var(--viewer-button-width);

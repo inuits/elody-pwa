@@ -40,14 +40,16 @@ const getDefaultProps = () => ({
   enableSelection: false,
 });
 
-const getWrapper = (props = getDefaultProps()) =>
+const getWrapper = (props: Record<string, unknown> = getDefaultProps()) =>
   mount(ViewerToolbar, {
     props,
     global: {
       mocks: { $t: (key: string) => key },
       stubs: {
         BaseTooltip: {
-          template: '<div><slot name="activator" :on="{}" /></div>',
+          props: ["position", "enableAutoPlacement", "showDelay"],
+          template:
+            '<div class="tooltip-stub" :data-position="position" :data-auto="String(enableAutoPlacement)" :data-delay="String(showDelay)"><slot name="activator" :on="{}" /><span class="tooltip-text"><slot /></span></div>',
         },
         SpinnerLoader: { template: "<div />" },
         unicon: {
@@ -448,7 +450,7 @@ describe("ViewerToolbar - text mode", () => {
 });
 
 describe("ViewerToolbar - av mode", () => {
-  it("shows only download (the native controls carry transport and fullscreen)", () => {
+  it("shows download and speed only (the native controls carry transport and fullscreen)", () => {
     const wrapper = getWrapper({
       mode: "av",
       mediafileId: "mediafile-1",
@@ -457,6 +459,120 @@ describe("ViewerToolbar - av mode", () => {
     const names = wrapper
       .findAll("button, input")
       .map((el) => el.attributes("aria-label") || el.text().trim());
-    expect(names).toEqual(["media-viewer.download"]);
+    expect(names).toEqual([
+      "media-viewer.download",
+      "media-viewer.playback-speed",
+    ]);
+  });
+});
+
+describe("ViewerToolbar floating over the image", () => {
+  const floating = (extra: Record<string, unknown> = {}) =>
+    getWrapper({ ...getDefaultProps(), floating: true, ...extra });
+
+  it("is a capsule, not a bar across the viewer", () => {
+    const toolbar = floating().find('[role="toolbar"]');
+    expect(toolbar.classes()).toEqual(
+      expect.arrayContaining(["rounded-pill", "shadow-overlay"]),
+    );
+    expect(toolbar.classes()).not.toContain("w-full");
+  });
+
+  it("leaves the cropped/original choice to the viewer", () => {
+    expect(
+      floating({ hasCropData: true })
+        .find('[data-testid="toggle-crop-view"]')
+        .exists(),
+    ).toBe(false);
+  });
+
+  it("shows no file arrows: the viewer puts them on the image edges", () => {
+    const wrapper = mount(ViewerToolbar, {
+      props: { ...getDefaultProps(), floating: true },
+      slots: { navigation: '<span data-testid="arrows" />' },
+      global: { mocks: { $t: (key: string) => key }, stubs: { BaseTooltip: true, SpinnerLoader: true, unicon: true } },
+    });
+    expect(wrapper.find('[data-testid="arrows"]').exists()).toBe(false);
+  });
+
+  it("names Reset as an icon button", () => {
+    const reset = floating().find('[data-testid="viewer-reset"]');
+    expect(reset.attributes("aria-label")).toBe("entity.reset-viewer");
+  });
+
+  it("keeps download in the floating tools", () => {
+    expect(floating().find('[data-testid="viewer-download"]').exists()).toBe(
+      true,
+    );
+  });
+});
+
+describe("ViewerToolbar - every icon button explains itself", () => {
+  const iconButtons = (wrapper: ReturnType<typeof getWrapper>) =>
+    wrapper
+      .findAll("button.viewer-button")
+      .filter((button) => !button.classes("viewer-button--text"));
+
+  it.each([
+    ["image", { floating: true, canRecrop: true, enableSelection: true }],
+    ["image", { floating: false }],
+    ["pdf", { page: 2, pageCount: 3 }],
+    ["text", {}],
+    ["av", {}],
+  ])("in %s mode with a tooltip", (mode, extra) => {
+    const wrapper = getWrapper({ ...getDefaultProps(), mode, ...extra });
+    const buttons = iconButtons(wrapper);
+
+    expect(buttons.length).toBeGreaterThan(0);
+    for (const button of buttons) {
+      const tooltip = button.element.closest(".tooltip-stub");
+      expect(tooltip, button.attributes("aria-label")).not.toBeNull();
+      expect(button.attributes("title")).toBeUndefined();
+      expect(tooltip?.getAttribute("data-auto")).toBe("false");
+      expect(tooltip?.getAttribute("data-delay")).toBe("0");
+      expect(tooltip?.getAttribute("data-position")).toMatch(/^top/);
+    }
+  });
+});
+
+describe("ViewerToolbar - audio and video", () => {
+  const av = (extra: Record<string, unknown> = {}) =>
+    getWrapper({ ...getDefaultProps(), mode: "av", floating: true, ...extra });
+
+  it("floats at the top, clear of the player's own controls", () => {
+    const classes = av().find('[role="toolbar"]').classes();
+    expect(classes).toContain("top-(--viewer-float-offset)");
+    expect(classes).not.toContain("bottom-(--viewer-float-offset)");
+  });
+
+  it("keeps the other modes at the bottom", () => {
+    expect(
+      getWrapper({ ...getDefaultProps(), floating: true })
+        .find('[role="toolbar"]')
+        .classes(),
+    ).toContain("bottom-(--viewer-float-offset)");
+  });
+
+  it("shows the playback speed and steps to the next one", async () => {
+    const wrapper = av({ playbackRate: 1 });
+    const speed = wrapper.find('[data-testid="viewer-speed"]');
+
+    expect(speed.text()).toBe("1×");
+    await speed.trigger("click");
+    expect(wrapper.emitted("update:playbackRate")?.[0]).toEqual([1.25]);
+  });
+
+  it("goes back to the slowest speed after the fastest", async () => {
+    const wrapper = av({ playbackRate: 2 });
+    await wrapper.find('[data-testid="viewer-speed"]').trigger("click");
+    expect(wrapper.emitted("update:playbackRate")?.[0]).toEqual([0.5]);
+  });
+
+  it("offers no speed outside audio and video", () => {
+    expect(
+      getWrapper({ ...getDefaultProps(), floating: true })
+        .find('[data-testid="viewer-speed"]')
+        .exists(),
+    ).toBe(false);
   });
 });

@@ -56,6 +56,7 @@ vi.mock("@/components/ViewerToolbar.vue", () => ({
       "showingCropped",
       "canRecrop",
       "isRecropModal",
+      "floating",
     ],
     emits: [
       "toggle-selection",
@@ -189,6 +190,13 @@ describe("IIIFViewer - forwarding crop/recrop state to ViewerToolbar", () => {
     expect(toolbar.props("showingCropped")).toBe(true);
     expect(toolbar.props("canRecrop")).toBe(true);
     expect(toolbar.props("isRecropModal")).toBe(true);
+  });
+
+  it("forwards floating tools to the toolbar", () => {
+    const toolbar = getWrapper({ floatingTools: true }).findComponent(
+      ViewerToolbarMock,
+    );
+    expect(toolbar.props("floating")).toBe(true);
   });
 
   it("hasCropData is false when there are no cropSizes", () => {
