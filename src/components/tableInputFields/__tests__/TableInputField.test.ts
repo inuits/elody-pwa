@@ -86,6 +86,15 @@ vi.mock("@/composables/useManageEntities", () => ({
   })),
 }));
 
+const mockOpenModal = vi.fn();
+vi.mock("@/composables/useBaseModal", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/composables/useBaseModal")>();
+  return {
+    ...actual,
+    useBaseModal: () => ({ ...actual.useBaseModal(), openModal: mockOpenModal }),
+  };
+});
+
 // ─── helpers mock (getTranslatedMessage uses i18n.global which is unavailable in tests) ───
 
 vi.mock("@/helpers", () => ({
@@ -886,6 +895,78 @@ describe("AutocompleteRelationCell — missing linked entity", () => {
     vi.mocked(apolloClient.query).mockRejectedValue(serverError);
     const wrapper = await mountCell("PERS-D0RAP5H");
     expect(wrapper.emitted("linked-entity-missing")?.at(-1)).toEqual([false]);
+  });
+});
+
+describe("AutocompleteRelationCell — open entity in modal", () => {
+  const inputField = {
+    type: InputFieldTypes.DropdownSingleselectRelations,
+    isMetadataField: false,
+    relationType: "ref_authors",
+    entityType: "person",
+    canOpenEntityInModal: true,
+  } as InputField;
+
+  const mountCell = async (
+    modelValue: string | undefined,
+    field: InputField = inputField,
+  ) => {
+    const wrapper = shallowMount(AutocompleteRelationCell, {
+      props: { modelValue, inputField: field, formId: "form-1", disabled: true },
+    });
+    await flushPromises();
+    return wrapper;
+  };
+
+  const openButton = (wrapper: ReturnType<typeof shallowMount>) =>
+    wrapper.find('[data-testid="open-entity-in-modal"]');
+
+  beforeEach(() => {
+    mockOpenModal.mockReset();
+    vi.mocked(apolloClient.query).mockReset();
+    vi.mocked(apolloClient.query).mockResolvedValue({
+      data: {
+        Entity: {
+          type: "corporation",
+          intialValues: { name: "Uitgeverij X" },
+        },
+      },
+    } as any);
+  });
+
+  it("shows the button for an existing entity", async () => {
+    const wrapper = await mountCell("CORP-ABC123");
+    expect(openButton(wrapper).exists()).toBe(true);
+  });
+
+  it("opens the existing entity in the detail modal with its own type", async () => {
+    const wrapper = await mountCell("CORP-ABC123");
+    await openButton(wrapper).trigger("click");
+    expect(mockOpenModal).toHaveBeenCalledTimes(1);
+    expect(mockOpenModal.mock.calls[0][0]).toBe("EntityDetailModal");
+    expect(mockOpenModal.mock.calls[0].at(-1)).toEqual({
+      entityId: "CORP-ABC123",
+      entityType: "corporation",
+    });
+  });
+
+  it("hides the button for a name that will become a new entity", async () => {
+    const wrapper = await mountCell("Nieuwe auteur");
+    expect(openButton(wrapper).exists()).toBe(false);
+  });
+
+  it("hides the button when the linked entity does not exist", async () => {
+    vi.mocked(apolloClient.query).mockRejectedValue(notFoundError);
+    const wrapper = await mountCell("PERS-GONE");
+    expect(openButton(wrapper).exists()).toBe(false);
+  });
+
+  it("hides the button when the field does not allow it", async () => {
+    const wrapper = await mountCell("CORP-ABC123", {
+      ...inputField,
+      canOpenEntityInModal: false,
+    });
+    expect(openButton(wrapper).exists()).toBe(false);
   });
 });
 

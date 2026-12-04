@@ -4,7 +4,7 @@ import BaseModal from "../BaseModal.vue";
 import { type TypeModals, ModalStyle } from "@/generated-types/queries";
 import { useBaseModal } from "@/composables/useBaseModal";
 import { useModalActions } from "@/composables/useModalActions";
-import { ref } from "vue";
+import { nextTick, reactive, ref } from "vue";
 
 const createBaseModalMock = (
   overrides: {
@@ -346,6 +346,60 @@ describe("BaseModal", () => {
     it("matches snapshot for left modal", () => {
       wrapper = createWrapper({}, { modalStyle: ModalStyle.Left });
       expect(wrapper.html()).toMatchSnapshot();
+    });
+  });
+
+  describe("Escape with stacked modals", () => {
+    beforeEach(() => {
+      HTMLDialogElement.prototype.showModal ??= vi.fn();
+      HTMLDialogElement.prototype.close ??= vi.fn();
+    });
+
+    const mountOpening = async (isTopmost: boolean) => {
+      const modalInfo = reactive({
+        open: false,
+        modalStyle: ModalStyle.Center,
+        closeConfirmation: false,
+      });
+      const topmostOpenDialog = ref<HTMLElement>();
+      const mock = createBaseModalMock({
+        getModalInfo: vi.fn(() => modalInfo),
+        registerOpenDialog: vi.fn(),
+        unregisterOpenDialog: vi.fn(),
+        topmostOpenDialog,
+      });
+      vi.mocked(useBaseModal).mockReturnValue(mock);
+      vi.mocked(useModalActions).mockReturnValue(createModalActionsMock());
+      const modal = mount(BaseModal, {
+        attachTo: document.body,
+        props: { modalType: "GuidedFlow" as TypeModals },
+        global: { stubs: { unicon: true } },
+      });
+      modalInfo.open = true;
+      await nextTick();
+      topmostOpenDialog.value = isTopmost
+        ? (modal.find('[data-testid="modal-dialog"]').element as HTMLElement)
+        : document.createElement("dialog");
+      return modal;
+    };
+
+    const pressEscape = () =>
+      document.dispatchEvent(
+        new KeyboardEvent("keydown", { key: "Escape", cancelable: true }),
+      );
+
+    it("closes the topmost modal", async () => {
+      const modal = await mountOpening(true);
+      pressEscape();
+      expect(modal.emitted("hideModal")).toBeTruthy();
+      modal.unmount();
+    });
+
+    it("leaves a modal open when another modal lies on top of it", async () => {
+      const modal = await mountOpening(false);
+      pressEscape();
+      expect(modal.emitted("hideModal")).toBeFalsy();
+      modal.unmount();
     });
   });
 });

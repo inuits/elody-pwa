@@ -1,22 +1,33 @@
 <template>
   <div class="w-full">
-    <BaseInputAutocomplete
-      autocomplete-style="defaultWithBorder"
-      :options="options"
-      select-type="single"
-      :model-value="selectedOptions"
-      :disabled="disabled"
-      :loading="isLoading"
-      :create-option-config="{
-        canCreateOption: inputField.canCreateEntityFromOption ?? false,
-      }"
-      :disable-virtual-keyboard-context="true"
-      :search-filter="(option: unknown) => option"
-      :replace-on-tag-click="isChoosingCandidate"
-      @search-change="handleSearchChange"
-      @update:model-value="handleSelect"
-      @add-option="handleCreateFromTag"
-    />
+    <div class="flex items-center gap-1">
+      <BaseInputAutocomplete
+        autocomplete-style="defaultWithBorder"
+        :options="options"
+        select-type="single"
+        :model-value="selectedOptions"
+        :disabled="disabled"
+        :loading="isLoading"
+        :create-option-config="{
+          canCreateOption: inputField.canCreateEntityFromOption ?? false,
+        }"
+        :disable-virtual-keyboard-context="true"
+        :search-filter="(option: unknown) => option"
+        :replace-on-tag-click="isChoosingCandidate"
+        @search-change="handleSearchChange"
+        @update:model-value="handleSelect"
+        @add-option="handleCreateFromTag"
+      />
+      <button
+        v-if="canOpenLinkedEntity"
+        type="button"
+        data-testid="open-entity-in-modal"
+        class="shrink-0 cursor-pointer text-text-body"
+        @click="openLinkedEntityInModal"
+      >
+        <unicon :name="Unicons.Eye.name" height="18" />
+      </button>
+    </div>
     <p
       v-if="isChoosingCandidate"
       data-testid="candidate-warning"
@@ -53,7 +64,11 @@ import {
   type Entitytyping,
   type InputField,
   GetEntityByIdDocument,
+  ModalStyle,
+  TypeModals,
 } from "@/generated-types/queries";
+import { Unicons } from "@/types";
+import { useBaseModal } from "@/composables/useBaseModal";
 import { useGetDropdownOptions } from "@/composables/useGetDropdownOptions";
 import { useManageEntities } from "@/composables/useManageEntities";
 import { apolloClient } from "@/main";
@@ -81,6 +96,9 @@ const selectedOptions = ref<DropdownOption[]>([]);
 const isCreatingEntity = ref(false);
 const { createEntity } = useManageEntities();
 
+const { openModal } = useBaseModal();
+const linkedEntity = ref<{ id: string; type: Entitytyping }>();
+
 const hasSearched = ref(false);
 const candidateSearchLabel = ref<string>();
 
@@ -101,6 +119,26 @@ const willCreateEntity = computed(
     !looksLikeEntityId(currentKey.value as string) &&
     !isChoosingCandidate.value,
 );
+
+const canOpenLinkedEntity = computed(
+  () =>
+    !!props.inputField.canOpenEntityInModal &&
+    !!currentKey.value &&
+    linkedEntity.value?.id === currentKey.value,
+);
+
+const openLinkedEntityInModal = () => {
+  if (!linkedEntity.value) return;
+  openModal(
+    TypeModals.EntityDetailModal,
+    ModalStyle.CenterWide,
+    undefined,
+    undefined,
+    false,
+    undefined,
+    { entityId: linkedEntity.value.id, entityType: linkedEntity.value.type },
+  );
+};
 
 const options = computed<DropdownOption[]>(() => {
   const all = allEntitiesHelper.value?.entityDropdownOptions ?? [];
@@ -179,9 +217,13 @@ const resolveEntityLabel = async (key: string): Promise<string> => {
       fetchPolicy: "no-cache",
     });
     const entity = result.data?.Entity;
+    linkedEntity.value = entity
+      ? { id: key, type: (entity.type as Entitytyping) ?? entityType }
+      : undefined;
     emit("linked-entity-missing", false);
     return entity ? getEntityTitle(entity) : key;
   } catch (error) {
+    linkedEntity.value = undefined;
     emit("linked-entity-missing", isNotFoundError(error));
     return key;
   }

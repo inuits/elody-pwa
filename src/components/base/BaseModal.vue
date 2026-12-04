@@ -69,8 +69,12 @@ const props = withDefaults(
 
 const emit = defineEmits(["update:modalState", "hideModal"]);
 
-const { getModalInfo, registerOpenDialog, unregisterOpenDialog } =
-  useBaseModal();
+const {
+  getModalInfo,
+  registerOpenDialog,
+  unregisterOpenDialog,
+  topmostOpenDialog,
+} = useBaseModal();
 const dialog = ref<HTMLDialogElement>();
 const currentModalStyle = computed(
   () => getModalInfo(props.modalType).modalStyle,
@@ -80,6 +84,8 @@ const modalStyle = computed(() => modalStyles[currentModalStyle.value]);
 const handleDocumentEsc = (event: KeyboardEvent) => {
   if (event.key !== "Escape") return;
   if (!getModalInfo(props.modalType).open) return;
+  if (topmostOpenDialog.value && topmostOpenDialog.value !== dialog.value)
+    return;
 
   event.preventDefault();
   event.stopPropagation();
