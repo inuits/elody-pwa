@@ -214,6 +214,27 @@ describe("TableViewRow", () => {
     expect(wrapper.find("[data-cy='table-row-preview']").exists()).toBe(false);
   });
 
+  it("keeps its own buttons, like download, beside the open preview", () => {
+    const wrapper = shallowMount(TableViewRow, {
+      props: {
+        ...props,
+        baseLibraryMode: "normalBaseLibrary" as any,
+        previewComponentFeatureEnabled: true,
+        buttons: {
+          download: { label: "download" },
+          contextMenu: { delete: { label: "delete" } },
+        } as any,
+        rowsSelectPreview: true,
+      },
+    });
+
+    expect(wrapper.find("[data-cy='table-row-actions']").exists()).toBe(true);
+    expect(
+      wrapper.findComponent({ name: "EntityButtons" }).props("buttons"),
+    ).toEqual({ download: { label: "download" } });
+    expect(wrapper.find("[data-cy='table-row-preview']").exists()).toBe(false);
+  });
+
   describe("on a small screen", () => {
     const mountRow = (extraProps: Record<string, unknown> = {}) =>
       shallowMount(TableViewRow, {

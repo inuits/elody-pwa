@@ -25,7 +25,7 @@ The shared panel shell: 1px `--color-border-panel`, `--radius-card`,
     its file name under the icon (`hideFilename`).
   - "Actions ⌄" (`BaseContextMenuActions`): while a row click switches the
     preview (`actionOnClick: Navigate` or `OpenPreview`), the previewed row's
-    actions move here. Download stays in the viewer toolbar.
+    ⋮ actions move here.
   - Info (ghost, sm, icon only, `InfoCircle`, `aria-pressed`): shows or
     hides the metadata under a viewer. On by default, kept in
     `localStorage` (`elody-preview-info-hidden`, `previewInfoHidden`).
@@ -57,12 +57,13 @@ The header is the only close: lists inside a preview no longer carry their
 own ×.
 
 Rows beside an open preview (desktop, when a row click switches the
-preview): no eye, no ⋮ and no "Actions" column header; the title is plain
-body ink, not a link. Each row is focusable (`tabindex="0"`,
+preview): no eye and no ⋮ (it moves to the header's "Actions"); the row's
+own buttons, like download, stay where they were, and the table header keeps
+a column only for them (`rowButtonsBesidePreview`). The title is plain body
+ink, not a link. Each row is focusable (`tabindex="0"`,
 `aria-current` on the one on show) and Enter or Space shows it. The list's
 pager shrinks to ‹ page n / N › and the page size hides. Small screens keep
-the row's ⋮ sheet. The table view does the same: no download, ⋮ or eye
-column in the rows or the header (`usePreviewRowSelection`).
+the row's ⋮ sheet. The table view does the same (`usePreviewRowSelection`).
 
 The compact field grid shows every field, empty ones with the empty-value
 label. When the panel is at least `@xs` wide (container `panel`), the

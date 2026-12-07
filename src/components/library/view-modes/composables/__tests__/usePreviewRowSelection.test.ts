@@ -1,7 +1,10 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { defineComponent, h, nextTick, ref } from "vue";
 import { mount } from "@vue/test-utils";
-import { usePreviewRowSelection } from "../usePreviewRowSelection";
+import {
+  rowButtonsBesidePreview,
+  usePreviewRowSelection,
+} from "../usePreviewRowSelection";
 import {
   createPaginationStore,
   PaginationStoreKey,
@@ -184,5 +187,25 @@ describe("usePreviewRowSelection - keyboard on the rows", () => {
     selection.onRowKey(event, row("a"));
     expect(open).not.toHaveBeenCalled();
     expect(event.defaultPrevented).toBe(false);
+  });
+});
+
+describe("rowButtonsBesidePreview", () => {
+  it("keeps the row's own buttons and drops the menu that moves to the header", () => {
+    const download = { label: "download" };
+    expect(
+      rowButtonsBesidePreview({
+        __typename: "Buttons",
+        download,
+        contextMenu: { delete: { label: "delete" } },
+      } as any),
+    ).toEqual({ download });
+  });
+
+  it("returns nothing when only the menu is left", () => {
+    expect(
+      rowButtonsBesidePreview({ contextMenu: { delete: {} } } as any),
+    ).toBeUndefined();
+    expect(rowButtonsBesidePreview(undefined)).toBeUndefined();
   });
 });

@@ -87,7 +87,7 @@
 
     <!-- small screen: no header to line up with, so no fixed column -->
     <div
-      v-if="!actionsInPreview"
+      v-if="!actionsInPreview || rowButtons"
       data-cy="table-row-actions"
       class="shrink-0 flex"
       :class="isCompact ? 'justify-end' : 'justify-center'"
@@ -95,7 +95,7 @@
       @click.stop
     >
       <EntityButtons
-        :buttons="buttons"
+        :buttons="rowButtons"
         :parent-entity-id="parentEntityId"
         :entity-id="itemId"
         :entity-type="entityTypename"
@@ -157,6 +157,7 @@ import {
   tableColumnClass,
   tableColumnStyle,
 } from "@/components/library/view-modes/tableColumns";
+import { rowButtonsBesidePreview } from "@/components/library/view-modes/composables/usePreviewRowSelection";
 
 const props = withDefaults(
   defineProps<{
@@ -234,6 +235,11 @@ const canShowMedia = computed(() => {
 
 const actionsInPreview = computed(
   () => props.rowsSelectPreview && !isCompact.value,
+);
+const rowButtons = computed(() =>
+  actionsInPreview.value
+    ? rowButtonsBesidePreview(props.buttons)
+    : props.buttons,
 );
 
 const mediaIsLink = computed(() => stringIsUrl(props.media || ""));

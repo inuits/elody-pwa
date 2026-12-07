@@ -643,6 +643,26 @@ describe("ListItem", () => {
         );
       });
 
+      it.each(["list", "grid"])(
+        "keeps its own buttons, like download, in the %s row",
+        (viewMode) => {
+          const wrapper = mountRow({
+            viewMode,
+            buttons: {
+              download: { label: "download" },
+              contextMenu: { delete: { label: "delete" } },
+            },
+          });
+
+          expect(
+            wrapper.findComponent({ name: "EntityButtons" }).props("buttons"),
+          ).toEqual({ download: { label: "download" } });
+          expect(
+            wrapper.findComponent({ name: "PreviewToggle" }).exists(),
+          ).toBe(false);
+        },
+      );
+
       it("does the same on a grid card", () => {
         const wrapper = mountRow({ viewMode: "grid" });
 

@@ -324,19 +324,23 @@
         </MultilingualWrapper>
       </component>
       <div
-        v-if="isGridMode && !actionsInPreview"
+        v-if="isGridMode && (!actionsInPreview || rowButtons)"
         data-cy="grid-card-actions"
         class="col-start-2 row-start-1 self-start flex items-center"
       >
         <PreviewToggle
-          v-if="canPreview && !(isCompact && buttons?.contextMenu)"
+          v-if="
+            !actionsInPreview &&
+            canPreview &&
+            !(isCompact && buttons?.contextMenu)
+          "
           :active="previewOpen"
           :data-preview-for="itemId"
           @toggle="emit('togglePreviewComponent', itemId)"
         />
         <EntityButtons
           v-if="!isPreviewElement"
-          :buttons="buttons"
+          :buttons="rowButtons"
           :parent-entity-id="formId"
           :entity-id="itemId"
           :entity-type="entityTypename"
@@ -369,19 +373,21 @@
     </span>
     <!-- eye then ⋮, one group: on a narrow row they wrap together -->
     <div
-      v-if="isListMode && !actionsInPreview"
+      v-if="isListMode && (!actionsInPreview || rowButtons)"
       data-cy="list-item-actions"
       class="flex items-center shrink-0 ml-auto"
     >
       <!-- small screen: Preview leads the ⋮ sheet instead -->
       <PreviewToggle
-        v-if="canPreview && !(isCompact && buttons?.contextMenu)"
+        v-if="
+          !actionsInPreview && canPreview && !(isCompact && buttons?.contextMenu)
+        "
         :active="previewOpen"
         :data-preview-for="itemId"
         @toggle="emit('togglePreviewComponent', itemId)"
       />
       <EntityButtons
-        :buttons="buttons"
+        :buttons="rowButtons"
         :parent-entity-id="formId"
         :entity-id="itemId"
         :entity-type="entityTypename"
@@ -456,6 +462,7 @@ import {
 import { auth, router } from "@/main";
 import PreviewToggle from "@/components/PreviewToggle.vue";
 import EntityButtons from "./EntityButtons.vue";
+import { rowButtonsBesidePreview } from "@/components/library/view-modes/composables/usePreviewRowSelection";
 import { hoveredListItem } from "@/composables/useListItemHelper";
 import { useI18n } from "vue-i18n";
 import { RouterLink, type RouteLocationRaw } from "vue-router";
@@ -613,6 +620,11 @@ const rowTitle = computed(() => {
 
 const actionsInPreview = computed<boolean>(
   () => props.rowsSelectPreview && !isCompact.value,
+);
+const rowButtons = computed(() =>
+  actionsInPreview.value
+    ? rowButtonsBesidePreview(props.buttons)
+    : props.buttons,
 );
 const canPreview = computed<boolean>(
   () =>

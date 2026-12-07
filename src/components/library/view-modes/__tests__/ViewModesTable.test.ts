@@ -13,6 +13,9 @@ import {
 } from "@/components/library/usePaginationStore";
 
 const entityWrapperHandler = vi.hoisted(() => vi.fn());
+const getButtons = vi.hoisted(() =>
+  vi.fn((): any => ({ contextMenu: { delete: { label: "delete" } } })),
+);
 
 const appConfig = vi.hoisted(() => ({
   features: {} as Record<string, unknown>,
@@ -54,7 +57,7 @@ vi.mock(
       }),
       isEntityDisabled: () => false,
       entityWrapperHandler,
-      getButtons: () => ({ contextMenu: { delete: { label: "delete" } } }),
+      getButtons,
     }),
   }),
 );
@@ -291,6 +294,21 @@ describe("ViewModesTable rows while the preview beside them is open", () => {
     expect(
       wrapper.find('[data-cy="view-modes-table-header-actions"]').exists(),
     ).toBe(false);
+  });
+
+  it("keeps a header column for the buttons the rows keep, like download", async () => {
+    getButtons.mockReturnValue({
+      download: { label: "download" },
+      contextMenu: { delete: { label: "delete" } },
+    });
+    const wrapper = await mountWithOpenPreview();
+    getButtons.mockReturnValue({
+      contextMenu: { delete: { label: "delete" } },
+    });
+
+    const header = wrapper.find('[data-cy="view-modes-table-header-actions"]');
+    expect(header.exists()).toBe(true);
+    expect(header.attributes("style")).toContain("width: 2rem");
   });
 
   it("lets the keyboard reach every row and marks the one on show", async () => {

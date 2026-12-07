@@ -33,6 +33,15 @@ type RowWithActions = {
   relation: unknown;
 };
 
+export const rowButtonsBesidePreview = (
+  buttons: Buttons | null | undefined,
+): Buttons | undefined => {
+  const kept = Object.entries(buttons ?? {}).filter(
+    ([key, value]) => key !== "__typename" && key !== "contextMenu" && value,
+  );
+  return kept.length ? (Object.fromEntries(kept) as Buttons) : undefined;
+};
+
 export const usePreviewRowSelection = (
   props: {
     actionOnClick?: ActionOnClick;

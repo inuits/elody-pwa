@@ -65,14 +65,13 @@
             </div>
           </div>
 
-          <template v-if="!actionsInPreview">
-            <div
-              data-cy="view-modes-table-header-actions"
-              class="shrink-0"
-              :style="{ width: actionsColumnWidth }"
-            />
-            <div class="w-8 shrink-0" />
-          </template>
+          <div
+            v-if="!actionsInPreview || actionsColumnWidth"
+            data-cy="view-modes-table-header-actions"
+            class="shrink-0"
+            :style="{ width: actionsColumnWidth }"
+          />
+          <div v-if="!actionsInPreview" class="w-8 shrink-0" />
         </div>
 
         <div
@@ -235,7 +234,10 @@ import {
   tablePinnedCount,
 } from "@/components/library/view-modes/tableColumns";
 import { isCompact } from "@/composables/useNavMenu";
-import { usePreviewRowSelection } from "@/components/library/view-modes/composables/usePreviewRowSelection";
+import {
+  rowButtonsBesidePreview,
+  usePreviewRowSelection,
+} from "@/components/library/view-modes/composables/usePreviewRowSelection";
 import {
   buildTableItems,
   groupHeaderLabel,
@@ -426,10 +428,16 @@ const columnsTemplate = computed(() =>
 );
 
 const actionsColumnWidth = computed(() => {
+  const rowButtons = refEntities.value.map((entity) =>
+    actionsInPreview.value
+      ? rowButtonsBesidePreview(getButtons(entity))
+      : getButtons(entity),
+  );
+  if (actionsInPreview.value && !rowButtons.some(Boolean)) return undefined;
   const widestRowInRem = Math.max(
     2,
-    ...refEntities.value.map((entity) =>
-      Object.entries(getButtons(entity) ?? {})
+    ...rowButtons.map((buttons) =>
+      Object.entries(buttons ?? {})
         .filter(([key, value]) => key !== "__typename" && value)
         .reduce((rem, [key]) => rem + (key === "contextMenu" ? 6 : 2), 0),
     ),
