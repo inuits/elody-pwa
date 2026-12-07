@@ -7,11 +7,14 @@
       :key="mode + '-' + previewComponentEnabled"
       class="h-full"
       :class="
-        previewComponentEnabled ? 'grid responsive-grid gap-x-2 mr-2' : ''
+        previewComponentEnabled
+          ? ['grid gap-x-2 mr-2', { 'responsive-grid': !listHidden }]
+          : ''
       "
     >
       <div
         v-if="showCurrentEntityFlow"
+        v-show="!listHidden"
         data-cy="view-modes-list"
         :class="[
           'relative h-full overflow-y-auto rounded-b-card',
@@ -41,6 +44,7 @@
               baseLibraryMode === BaseLibraryModes.NormalBaseLibrary
             "
             :all-selected="pageIsSelected"
+            :hide-actions="rowsSelectPreview && !isCompact"
             @toggle-page-selection="
               (selected) => emit('togglePageSelection', selected)
             "
@@ -97,18 +101,20 @@
             mode === 'list' ? 'list-item-list' : 'list-item-grid',
             { 'list-item-list-multi-line': mode === 'list' && multiLine },
           ]"
-          @click="
-            () => {
-              if (actionOnClick === ActionOnClick.OpenInModal)
-                openEntityInModal(entity.id, entity.type);
-              else
-                entityWrapperHandler(
-                  entity.originalEntity,
-                  listItemRouteName,
-                );
-            }
+          :ref="(element) => registerRow(entity.id, element)"
+          :tabindex="rowTabindex(entity.id)"
+          :aria-current="
+            rowsSelectPreview && entity.isPreviewOpen ? 'true' : undefined
           "
-          v-memo="[entity.memoKey, !!columnLabels, compact]"
+          @click="onRowClick(entity)"
+          @keydown="(event: KeyboardEvent) => onRowKey(event, entity)"
+          v-memo="[
+            entity.memoKey,
+            !!columnLabels,
+            compact,
+            rowsSelectPreview,
+            rowTabindex(entity.id),
+          ]"
         >
           <ListItem
             :item-id="entity.id"
@@ -133,10 +139,11 @@
             :is-enable-navigation="actionOnClick === ActionOnClick.Navigate"
             :entity-list-elements="entityListElements"
             :view-mode="mode"
-              :compact="compact"
+            :compact="compact"
             :title-link="entity.componentPath"
             :refetch-entities="refetchEntities"
             :preview-component-enabled="previewComponentEnabled"
+            :rows-select-preview="rowsSelectPreview"
             :preview-component-current-active="entity.isPreviewActive"
             :preview-open="entity.isPreviewOpen"
             :hide-labels="!!columnLabels"
@@ -177,6 +184,10 @@
           :parent-entity-type="parentEntityType"
           :refetch-entities="refetchEntities"
           :detail-path="previewDetailPath"
+          :row-actions="previewRowActions"
+          :position="previewPosition"
+          :can-hide-list="rowsSelectPreview"
+          @step="stepPreview"
           @close-preview-component="closePreviewComponent"
           @toggle-preview-component="(id) => togglePreviewComponent(id)"
         />
@@ -221,6 +232,7 @@ import { useEntityPageConfig } from "@/composables/useEntityPageConfig";
 import { useSeenState } from "@/composables/useSeenItems";
 import { useBaseModal } from "@/composables/useBaseModal";
 import { isCompact } from "@/composables/useNavMenu";
+import { usePreviewRowSelection } from "@/components/library/view-modes/composables/usePreviewRowSelection";
 
 const props = withDefaults(
   defineProps<{
@@ -279,6 +291,7 @@ const props = withDefaults(
 const emit = defineEmits<{
   (event: "addRefetchFunctionToEditState"): void;
   (event: "togglePageSelection", selected: boolean): void;
+  (event: "previewOpenChange", open: boolean): void;
 }>();
 
 const refEntities = ref<Entity[]>(props.entities);
@@ -316,14 +329,39 @@ const {
   togglePreviewForListItem,
 );
 
-// "Open detail page" in the preview header, for lists that navigate.
 const previewDetailPath = computed(() => {
   const entity = refEntities.value.find(
     (entity) => entity.id === previewForEntity.value,
   );
-  if (!entity || props.actionOnClick !== ActionOnClick.Navigate) return;
+  if (
+    !entity ||
+    (props.actionOnClick !== ActionOnClick.Navigate &&
+      props.actionOnClick !== ActionOnClick.OpenPreview)
+  )
+    return;
   return getLinkSettings(entity, props.listItemRouteName, true).path;
 });
+
+const {
+  rowsSelectPreview,
+  listHidden,
+  previewPosition,
+  stepPreview,
+  registerRow,
+  rowTabindex,
+  onRowClick,
+  onRowKey,
+  previewRowActions,
+} = usePreviewRowSelection(
+  props,
+  refEntities,
+  previewComponentEnabled,
+  previewForEntity,
+  entityWrapperHandler,
+  (entityId, entityType) => openEntityInModal(entityId, entityType),
+  (open) => emit("previewOpenChange", open),
+  () => processedEntities.value,
+);
 
 const { seenTracking } = useEntityPageConfig();
 const { isSeen: isEntitySeen, isNew: isEntityNew } = useSeenState(seenTracking);
@@ -442,8 +480,12 @@ const headerCellStyles = ref<Record<string, string>[]>([]);
 const headerCheckboxStyle = ref<Record<string, string>>();
 const measureHeader = () => {
   const header = listHeader.value;
-  const firstRow = header?.parentElement?.querySelector('[data-cy="list-item"]');
-  const cells = firstRow?.querySelector('[data-cy="list-item-content"]')?.children;
+  const firstRow = header?.parentElement?.querySelector(
+    '[data-cy="list-item"]',
+  );
+  const cells = firstRow?.querySelector(
+    '[data-cy="list-item-content"]',
+  )?.children;
   if (!header || !cells) return;
   const left = header.getBoundingClientRect().left;
   headerCellStyles.value = [...cells].map((cell) => {

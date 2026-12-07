@@ -6,11 +6,12 @@ import {
   PaginationStoreKey,
 } from "@/components/library/usePaginationStore";
 
-const getWrapper = (total: number, page = 1) => {
+const getWrapper = (total: number, page = 1, props = {}) => {
   const store = createPaginationStore();
   store.updateTotalAmount(total);
   store.goToPage(page);
   const wrapper = mount(BasePagination, {
+    props,
     global: {
       provide: { [PaginationStoreKey as symbol]: store },
       stubs: { BaseTooltip: true, Unicon: true },
@@ -89,5 +90,31 @@ describe("BasePagination", () => {
     // 1001 is the backend's "more than 1000" sentinel: 50 pages of 20.
     const { wrapper } = getWrapper(1001, 1);
     expect(wrapper.find('[data-cy="pager-last-page"]').text()).toBe("50+");
+  });
+
+  describe("compact, beside an open preview", () => {
+    const compact = () => getWrapper(100, 3, { compact: true });
+
+    it("keeps only previous and next", () => {
+      const { wrapper } = compact();
+      expect(button(wrapper, "first").exists()).toBe(false);
+      expect(button(wrapper, "last").exists()).toBe(false);
+      expect(button(wrapper, "previous").exists()).toBe(true);
+      expect(button(wrapper, "next").exists()).toBe(true);
+    });
+
+    it("reads 'page n / N' without an input", () => {
+      const { wrapper } = compact();
+      expect(wrapper.find("input").exists()).toBe(false);
+      expect(wrapper.find('[data-cy="pager-position"]').text()).toBe(
+        "pagination.page 3 / 5",
+      );
+    });
+
+    it("still turns the page", async () => {
+      const { wrapper, store } = compact();
+      await button(wrapper, "next").trigger("click");
+      expect(store.currentPage.value).toBe(4);
+    });
   });
 });

@@ -1796,6 +1796,16 @@ describe("MetadataWrapper — compact preview row", () => {
     );
   });
 
+  it("keeps an empty field in the preview", async () => {
+    const props = buildProps("credit", false);
+    (props.metadata as any).value = undefined;
+    const wrapper = await mountWrapper(props, undefined, {}, {
+      CompactPreview: true,
+    });
+
+    expect(wrapper.find('[data-cy="metadata-wrapper"]').exists()).toBe(true);
+  });
+
   it("keeps the stacked field row outside a preview", async () => {
     const wrapper = await mountWrapper(buildProps("unlocked_key", false));
 

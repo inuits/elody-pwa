@@ -186,7 +186,12 @@
           // Grid card body: a 2-line title link, then each label above its value.
           isGridMode
             ? idx === 0
-              ? 'col-start-1 row-start-1 mb-(--grid-card-title-gap) min-h-(--grid-card-title-min-height) line-clamp-2 font-bold text-heading text-text-link hover:text-text-link-hover hover:no-underline [&_.line-clamp]:[--line-clamp:2]! [&_[data-cy=entity-element-metadata]]:text-inherit [&_[data-cy=metadata-label]]:sr-only'
+              ? [
+                  'col-start-1 row-start-1 mb-(--grid-card-title-gap) min-h-(--grid-card-title-min-height) line-clamp-2 font-bold text-heading [&_.line-clamp]:[--line-clamp:2]! [&_[data-cy=entity-element-metadata]]:text-inherit [&_[data-cy=metadata-label]]:sr-only',
+                  actionsInPreview
+                    ? 'text-text-body'
+                    : 'text-text-link hover:text-text-link-hover hover:no-underline',
+                ]
               : [
                   'col-span-2 flex flex-col min-w-0 [&_.line-clamp]:[--line-clamp:2]! [&_.text-chip]:whitespace-nowrap [&>[data-cy=metadata-wrapper]]:flex [&>[data-cy=metadata-wrapper]]:flex-col [&>[data-cy=metadata-wrapper]]:gap-(--grid-card-meta-label-gap) [&_[data-cy=metadata-label]]:truncate',
                   { hidden: compact },
@@ -197,7 +202,7 @@
             ? idx === 0 && !teaserMetadata[0]?.value?.formatter
               ? [
                   'font-bold text-value [&_[data-cy=entity-element-metadata]]:text-inherit',
-                  { 'text-text-link': !isSeen },
+                  { 'text-text-link': !isSeen && !actionsInPreview },
                 ]
               : 'text-text-secondary'
             : '',
@@ -319,19 +324,23 @@
         </MultilingualWrapper>
       </component>
       <div
-        v-if="isGridMode"
+        v-if="isGridMode && (!actionsInPreview || rowButtons)"
         data-cy="grid-card-actions"
         class="col-start-2 row-start-1 self-start flex items-center"
       >
         <PreviewToggle
-          v-if="canPreview && !(isCompact && buttons?.contextMenu)"
+          v-if="
+            !actionsInPreview &&
+            canPreview &&
+            !(isCompact && buttons?.contextMenu)
+          "
           :active="previewOpen"
           :data-preview-for="itemId"
           @toggle="emit('togglePreviewComponent', itemId)"
         />
         <EntityButtons
           v-if="!isPreviewElement"
-          :buttons="buttons"
+          :buttons="rowButtons"
           :parent-entity-id="formId"
           :entity-id="itemId"
           :entity-type="entityTypename"
@@ -364,19 +373,21 @@
     </span>
     <!-- eye then ⋮, one group: on a narrow row they wrap together -->
     <div
-      v-if="isListMode"
+      v-if="isListMode && (!actionsInPreview || rowButtons)"
       data-cy="list-item-actions"
       class="flex items-center shrink-0 ml-auto"
     >
       <!-- small screen: Preview leads the ⋮ sheet instead -->
       <PreviewToggle
-        v-if="canPreview && !(isCompact && buttons?.contextMenu)"
+        v-if="
+          !actionsInPreview && canPreview && !(isCompact && buttons?.contextMenu)
+        "
         :active="previewOpen"
         :data-preview-for="itemId"
         @toggle="emit('togglePreviewComponent', itemId)"
       />
       <EntityButtons
-        :buttons="buttons"
+        :buttons="rowButtons"
         :parent-entity-id="formId"
         :entity-id="itemId"
         :entity-type="entityTypename"
@@ -391,7 +402,7 @@
     </div>
     <!-- small screen: Preview leads the ⋮ sheet instead -->
     <PreviewToggle
-      v-else-if="!isGridMode && canPreview && !(isCompact && buttons?.contextMenu)"
+      v-else-if="!isGridMode && !isListMode && canPreview && !(isCompact && buttons?.contextMenu)"
       :active="previewOpen"
       :data-preview-for="itemId"
       @toggle="emit('togglePreviewComponent', itemId)"
@@ -451,6 +462,7 @@ import {
 import { auth, router } from "@/main";
 import PreviewToggle from "@/components/PreviewToggle.vue";
 import EntityButtons from "./EntityButtons.vue";
+import { rowButtonsBesidePreview } from "@/components/library/view-modes/composables/usePreviewRowSelection";
 import { hoveredListItem } from "@/composables/useListItemHelper";
 import { useI18n } from "vue-i18n";
 import { RouterLink, type RouteLocationRaw } from "vue-router";
@@ -490,6 +502,7 @@ const props = withDefaults(
     titleLink?: RouteLocationRaw;
     refetchEntities?: () => Promise<void>;
     previewComponentEnabled: boolean;
+    rowsSelectPreview?: boolean;
     // Row highlight: preview open, or last previewed (keepLastActiveItemHighlighted).
     previewComponentCurrentActive: boolean;
     // The eye's pressed state: this row's preview is open now.
@@ -605,6 +618,14 @@ const rowTitle = computed(() => {
   return typeof value === "string" ? value : undefined;
 });
 
+const actionsInPreview = computed<boolean>(
+  () => props.rowsSelectPreview && !isCompact.value,
+);
+const rowButtons = computed(() =>
+  actionsInPreview.value
+    ? rowButtonsBesidePreview(props.buttons)
+    : props.buttons,
+);
 const canPreview = computed<boolean>(
   () =>
     props.previewComponentFeatureEnabled &&
@@ -638,10 +659,11 @@ const TITLE_UNDERLINE =
 const isUnderlinedTitle = (idx: number): boolean =>
   idx === 0 &&
   (isListMode.value || isGridMode.value) &&
+  !actionsInPreview.value &&
   !props.teaserMetadata[0]?.value?.formatter;
 
 const isGridTitleLink = (idx: number): boolean =>
-  isGridMode.value && idx === 0 && !!props.titleLink;
+  isGridMode.value && idx === 0 && !!props.titleLink && !actionsInPreview.value;
 
 const orderMetadataChild = ref(null);
 onUpdated(() => {
@@ -709,12 +731,23 @@ const wrapperClasses = computed(() => {
         ? "border-accent"
         : "border-border-subtle"
       : "",
-    {
-      "border-l-(length:--list-row-preview-border) border-l-accent":
-        !isGridMode.value && isActiveListItem.value,
-    },
+    !isGridMode.value && (reservesMarker.value || isActiveListItem.value)
+      ? "border-l-(length:--list-row-preview-border)"
+      : "",
+    !isGridMode.value && isActiveListItem.value
+      ? "border-l-accent"
+      : reservesMarker.value
+        ? "border-l-transparent"
+        : "",
   ];
 });
+
+const reservesMarker = computed<boolean>(
+  () =>
+    !isGridMode.value &&
+    !props.isPreview &&
+    props.previewComponentFeatureEnabled,
+);
 
 const isActiveListItem = computed<boolean>(() => {
   if (

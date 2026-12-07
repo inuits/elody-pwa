@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { mount, flushPromises } from "@vue/test-utils";
+import MediafileNavigationArrows from "@/components/base/MediafileNavigationArrows.vue";
 import { computed, nextTick, ref } from "vue";
 import MediaViewerNew from "@/components/base/MediaViewerNew.vue";
 import type { Entity, MediaFileEntity } from "@/generated-types/queries";
@@ -22,6 +23,7 @@ const mocks = vi.hoisted(() => {
         "originalFilename",
         "mediafileId",
         "dimensions",
+        "floatingTools",
       ],
       emits: [
         "selectArea",
@@ -45,6 +47,7 @@ const mocks = vi.hoisted(() => {
     },
     AudioAndVideoPlayer: {
       default: {},
+      props: ["source", "mediaType", "hideFilename"],
       template: '<div class="audio-and-video-player"></div>',
     },
     PDFViewer: {
@@ -63,6 +66,8 @@ const mocks = vi.hoisted(() => {
       DesktopSlash: { name: "desktop-slash" },
       ArrowCircleLeft: { name: "arrow-circle-left" },
       ArrowCircleRight: { name: "arrow-circle-right" },
+      AngleLeft: { name: "angle-left" },
+      AngleRight: { name: "angle-right" },
       Download: { name: "download" },
     },
   };
@@ -281,6 +286,20 @@ describe("MediaViewerNew.vue - Cropping Functionality", () => {
       );
     });
 
+    it("passes hideFilename on to the audio player", async () => {
+      mockGetValueOfMediafile.mockImplementation((context, field) => {
+        if (field === "mimetype") return "audio/mpeg";
+        return null;
+      });
+
+      const wrapper = createWrapper({ hideFilename: true });
+      await nextTick();
+
+      expect(
+        wrapper.findComponent(mocks.AudioAndVideoPlayer).props("hideFilename"),
+      ).toBe(true);
+    });
+
     it("should pass correct props to IIIFViewer for cropping", async () => {
       const wrapper = createWrapper();
       await nextTick();
@@ -361,6 +380,34 @@ describe("MediaViewerNew.vue - Cropping Functionality", () => {
     });
   });
 
+  describe("Background behind the file", () => {
+    const withMimetype = (mimetype: string) =>
+      mockGetValueOfMediafile.mockImplementation((context, field) => {
+        if (field === "mimetype") return mimetype;
+        if (field === "display_filename") return "file.jpg";
+        return null;
+      });
+
+    it("shows the transparency grid only for formats that can be transparent", async () => {
+      for (const mimetype of ["image/png", "image/gif", "image/webp", "image/svg+xml", "image/tiff"]) {
+        withMimetype(mimetype);
+        const wrapper = createWrapper();
+        await nextTick();
+        expect(wrapper.classes()).toContain("checkboard");
+      }
+    });
+
+    it("uses a plain surface for opaque files", async () => {
+      for (const mimetype of ["image/jpeg", "application/pdf", "video/mp4"]) {
+        withMimetype(mimetype);
+        const wrapper = createWrapper();
+        await nextTick();
+        expect(wrapper.classes()).not.toContain("checkboard");
+        expect(wrapper.classes()).toContain("bg-surface-muted");
+      }
+    });
+  });
+
   describe("Navigation", () => {
     it("should not show navigation buttons when only one mediafile", async () => {
       mockMediafileSelectionState.value.default.mediafiles = [
@@ -409,7 +456,7 @@ describe("MediaViewerNew.vue - Cropping Functionality", () => {
       );
     });
 
-    it("renders the arrows inside the IIIF viewer toolbar so they cannot cover its buttons", async () => {
+    it("puts the file arrows on the image edges, outside the viewer tools", async () => {
       mockMediafileSelectionState.value.default.mediafiles = [
         { id: "media1", mimetype: "image/jpeg" } as MediaFileEntity,
         { id: "media2", mimetype: "image/png" } as MediaFileEntity,
@@ -425,6 +472,9 @@ describe("MediaViewerNew.vue - Cropping Functionality", () => {
           .find(".iiif-viewer")
           .find('[data-testid="nav-prev-mediafile"]')
           .exists(),
+      ).toBe(false);
+      expect(
+        wrapper.findComponent(MediafileNavigationArrows).props("edges"),
       ).toBe(true);
     });
 
@@ -498,6 +548,46 @@ describe("MediaViewerNew.vue - Cropping Functionality", () => {
       expect(wrapper.find('[data-testid="nav-next-mediafile"]').exists()).toBe(
         true,
       );
+    });
+
+    it("puts the file arrows on the edges for a video too", async () => {
+      mockGetValueOfMediafile.mockImplementation(
+        (_ctx: string, field: string) => {
+          if (field === "mimetype") return "video/mp4";
+          if (field === "id") return "test-mediafile-123";
+          return null;
+        },
+      );
+      mockMediafileSelectionState.value.default.mediafiles = [
+        { id: "media1" } as MediaFileEntity,
+        { id: "media2" } as MediaFileEntity,
+      ];
+      const wrapper = createWrapper();
+      await nextTick();
+
+      const arrows = wrapper.findAllComponents(MediafileNavigationArrows);
+      expect(arrows).toHaveLength(1);
+      expect(arrows[0].props("edges")).toBe(true);
+    });
+
+    it("puts the file arrows on the edges for a PDF too", async () => {
+      mockGetValueOfMediafile.mockImplementation(
+        (_ctx: string, field: string) => {
+          if (field === "mimetype") return "application/pdf";
+          if (field === "id") return "test-mediafile-123";
+          return null;
+        },
+      );
+      mockMediafileSelectionState.value.default.mediafiles = [
+        { id: "media1" } as MediaFileEntity,
+        { id: "media2" } as MediaFileEntity,
+      ];
+      const wrapper = createWrapper();
+      await nextTick();
+
+      expect(
+        wrapper.findComponent(MediafileNavigationArrows).props("edges"),
+      ).toBe(true);
     });
 
     it("should show navigation for PDF viewer with multiple mediafiles", async () => {
@@ -674,6 +764,67 @@ describe("MediaViewerNew.vue - Cropping Functionality", () => {
       wrapper.findComponent(mocks.IIIFViewer).vm.$emit("open-recrop-modal");
 
       expect(mockOpenRecropModal).toHaveBeenCalledOnce();
+    });
+
+    it("floats the viewer tools over the image", async () => {
+      const wrapper = createWrapper();
+      await nextTick();
+
+      expect(
+        wrapper.findComponent(mocks.IIIFViewer).props("floatingTools"),
+      ).toBe(true);
+    });
+
+    describe("on a cropped file", () => {
+      const cropped = async () => {
+        mocks.useMediafileCrop.mockReturnValue({
+          cropSizes: computed(() => ({ x: 1, y: 2, w: 3, h: 4 })),
+          addMediafileCropCoordinates: mockAddMediafileCropCoordinates,
+          isCropModeEnabled: computed(() => false),
+        });
+        const wrapper = createWrapper();
+        await nextTick();
+        return wrapper;
+      };
+      const option = (wrapper: any, cy: string) =>
+        wrapper.find(`[data-cy="crop-view-${cy}"]`);
+
+      it("shows which version is on screen: cropped first", async () => {
+        const wrapper = await cropped();
+
+        expect(option(wrapper, "cropped").attributes("aria-pressed")).toBe(
+          "true",
+        );
+        expect(option(wrapper, "original").attributes("aria-pressed")).toBe(
+          "false",
+        );
+      });
+
+      it("switches to the original and back", async () => {
+        const wrapper = await cropped();
+
+        await option(wrapper, "original").trigger("click");
+        expect(
+          wrapper.findComponent(mocks.IIIFViewer).props("showCropped"),
+        ).toBe(false);
+        await option(wrapper, "original").trigger("click");
+        expect(
+          wrapper.findComponent(mocks.IIIFViewer).props("showCropped"),
+        ).toBe(false);
+        await option(wrapper, "cropped").trigger("click");
+        expect(
+          wrapper.findComponent(mocks.IIIFViewer).props("showCropped"),
+        ).toBe(true);
+      });
+    });
+
+    it("offers no cropped/original switch on a file without a crop", async () => {
+      const wrapper = createWrapper();
+      await nextTick();
+
+      expect(wrapper.find('[data-cy="crop-view-cropped"]').exists()).toBe(
+        false,
+      );
     });
 
     it("toggles show-cropped on the main viewer when it emits toggle-crop-view", async () => {

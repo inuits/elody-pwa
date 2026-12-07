@@ -1,14 +1,16 @@
 <template>
   <div class="flex w-full h-full relative flex-col select-text">
-    <div class="relative shrink-0 h-(--viewer-toolbar-height) select-none">
-      <ViewerToolbar
-        mode="text"
-        :mediafile-id="props.source?.id"
-        :original-filename="props.source?.intialValues?.original_filename"
-        @zoom-in="zoom(ZOOM_STEP)"
-        @zoom-out="zoom(-ZOOM_STEP)"
-      />
-    </div>
+    <ViewerToolbar
+      class="select-none"
+      mode="text"
+      :floating="true"
+      :mediafile-id="props.source?.id"
+      :original-filename="props.source?.intialValues?.original_filename"
+      :zoom-level="Math.round(zoomLevel * 100)"
+      @zoom-in="zoom(ZOOM_STEP)"
+      @zoom-out="zoom(-ZOOM_STEP)"
+      @reset="zoomLevel = 1"
+    />
     <transition name="collapse">
       <div
         v-if="showSanitizedWarning"
@@ -28,7 +30,7 @@
     </transition>
     <div
       data-testid="text-viewer-content"
-      class="w-full flex-1 p-4 bg-neutral-20 overflow-y-scroll"
+      class="w-full flex-1 p-4 pb-(--viewer-float-clearance) bg-neutral-20 overflow-y-scroll"
       :style="{ fontSize: `${zoomLevel * 100}%` }"
     >
       <sanitized-html

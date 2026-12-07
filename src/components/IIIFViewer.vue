@@ -21,10 +21,14 @@
       :can-recrop="canRecrop"
       :is-recrop-modal="isRecropModal"
       :logo="logo"
+      :floating="floatingTools"
+      :zoom-level="zoomLevel"
       @toggle-selection="toggleSelection"
       @cancel-selection="undoLastSelection"
       @toggle-crop-view="$emit('toggle-crop-view')"
       @open-recrop-modal="$emit('open-recrop-modal')"
+      @rotate="rotate"
+      @reset="reset"
     >
       <template v-if="$slots.navigation" #navigation>
         <slot name="navigation" />
@@ -41,6 +45,13 @@
         isFullPage ? t("media-viewer.fullscreen-on") : ""
       }}</span>
     </div>
+    <div
+      v-if="isLoading"
+      data-testid="iiif-loading"
+      class="absolute inset-0 flex items-center justify-center pointer-events-none"
+    >
+      <SpinnerLoader theme="accent" />
+    </div>
   </div>
 </template>
 
@@ -50,6 +61,7 @@ import { useI18n } from "vue-i18n";
 import OpenSeadragon from "openseadragon";
 import { ShapeNames } from "openseadragon-select-plugin";
 import ViewerToolbar from "./ViewerToolbar.vue";
+import SpinnerLoader from "@/components/SpinnerLoader.vue";
 import { CropAreaCoordinates } from "@/composables/useMediafileCrop";
 
 interface Selection {
@@ -69,6 +81,7 @@ const props = withDefaults(
     canRecrop?: boolean;
     isRecropModal?: boolean;
     logo?: { src: string; href: string; alt?: string };
+    floatingTools?: boolean;
   }>(),
   { showCropped: true },
 );
@@ -106,6 +119,8 @@ let viewer: OpenSeadragon.Viewer | null = null;
 let selectionObj: any = null;
 
 const isSelecting = ref(false);
+const isLoading = ref(true);
+const zoomLevel = ref<number>();
 const selections = ref<Selection[]>([]);
 const buildCropUrl = (filename: string, { x, y, w, h }: CropAreaCoordinates) =>
   `/api/iiif/3/${filename}/${x},${y},${w},${h}/${w},${h}/0/default.jpg`;
@@ -131,8 +146,9 @@ const initViewer = () => {
   if (zoomOutDiv.value) dragonOption.zoomOutButton = zoomOutDiv.value;
   if (fullPageButtonDiv.value)
     dragonOption.fullPageButton = fullPageButtonDiv.value;
-  if (homeDiv.value) dragonOption.homeButton = homeDiv.value;
-  if (rotateButton.value) {
+  if (homeDiv.value && !props.floatingTools)
+    dragonOption.homeButton = homeDiv.value;
+  if (rotateButton.value && !props.floatingTools) {
     dragonOption.showRotationControl = true;
     dragonOption.rotateRightButton = rotateButton.value;
   }
@@ -144,6 +160,16 @@ const initViewer = () => {
 
   translateButtonTitles();
   viewer = OpenSeadragon(dragonOption);
+  isLoading.value = true;
+  zoomLevel.value = undefined;
+  viewer.addHandler("tile-loaded", () => (isLoading.value = false));
+  viewer.addHandler("open-failed", () => (isLoading.value = false));
+  viewer.addHandler("zoom", (event) => {
+    if (viewer && event.zoom !== undefined)
+      zoomLevel.value = Math.round(
+        viewer.viewport.viewportToImageZoom(event.zoom) * 100,
+      );
+  });
   isFullPage.value = false;
   viewer.addHandler("full-page", (event) => {
     isFullPage.value = event.fullPage;
@@ -221,6 +247,10 @@ const undoLastSelection = () => {
   }
   emit("clear-selection");
 };
+
+const rotate = () =>
+  viewer?.viewport.setRotation(viewer.viewport.getRotation() + 90);
+const reset = () => viewer?.viewport.goHome();
 
 onMounted(() => {
   if (props.imageFilename && props.imageFilename !== "[PROTECTED_CONTENT]") {

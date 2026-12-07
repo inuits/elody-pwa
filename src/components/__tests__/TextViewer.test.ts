@@ -180,12 +180,13 @@ describe("TextViewer - toolbar and warning", () => {
   };
   const ViewerToolbarStub = {
     name: "ViewerToolbar",
-    props: ["mode", "mediafileId", "originalFilename"],
-    emits: ["zoom-in", "zoom-out"],
+    props: ["mode", "mediafileId", "originalFilename", "floating", "zoomLevel"],
+    emits: ["zoom-in", "zoom-out", "reset"],
     template:
       "<div>" +
       '<button data-testid="zoom-in" @click="$emit(\'zoom-in\')" />' +
       '<button data-testid="zoom-out" @click="$emit(\'zoom-out\')" />' +
+      '<button data-testid="reset" @click="$emit(\'reset\')" />' +
       "</div>",
   };
   const getWrapper = async (text = "Hello") => {
@@ -219,6 +220,16 @@ describe("TextViewer - toolbar and warning", () => {
     expect(toolbar.props("originalFilename")).toBe("notes.txt");
   });
 
+  it("floats the toolbar over the text and keeps the last lines clear of it", async () => {
+    const wrapper = await getWrapper();
+    expect(wrapper.findComponent(ViewerToolbarStub).props("floating")).toBe(
+      true,
+    );
+    expect(
+      wrapper.find("[data-testid='text-viewer-content']").classes(),
+    ).toContain("pb-(--viewer-float-clearance)");
+  });
+
   it("zooms the text in and out in steps", async () => {
     const wrapper = await getWrapper();
     expect(contentSize(wrapper)).toBe("100%");
@@ -227,6 +238,16 @@ describe("TextViewer - toolbar and warning", () => {
     await wrapper.find("[data-testid='zoom-out']").trigger("click");
     await wrapper.find("[data-testid='zoom-out']").trigger("click");
     expect(contentSize(wrapper)).toBe("75%");
+  });
+
+  it("shows its zoom in the toolbar and goes back to 100% on reset", async () => {
+    const wrapper = await getWrapper();
+    const toolbar = () => wrapper.findComponent(ViewerToolbarStub);
+    expect(toolbar().props("zoomLevel")).toBe(100);
+    await wrapper.find("[data-testid='zoom-in']").trigger("click");
+    expect(toolbar().props("zoomLevel")).toBe(125);
+    await wrapper.find("[data-testid='reset']").trigger("click");
+    expect(contentSize(wrapper)).toBe("100%");
   });
 
   it("keeps the zoom between half and triple size", async () => {

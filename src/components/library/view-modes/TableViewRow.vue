@@ -87,6 +87,7 @@
 
     <!-- small screen: no header to line up with, so no fixed column -->
     <div
+      v-if="!actionsInPreview || rowButtons"
       data-cy="table-row-actions"
       class="shrink-0 flex"
       :class="isCompact ? 'justify-end' : 'justify-center'"
@@ -94,7 +95,7 @@
       @click.stop
     >
       <EntityButtons
-        :buttons="buttons"
+        :buttons="rowButtons"
         :parent-entity-id="parentEntityId"
         :entity-id="itemId"
         :entity-type="entityTypename"
@@ -109,7 +110,7 @@
 
     <!-- small screen: Preview leads the ⋮ sheet instead -->
     <div
-      v-if="!(isCompact && buttons?.contextMenu)"
+      v-if="!actionsInPreview && !(isCompact && buttons?.contextMenu)"
       data-cy="table-row-preview"
       class="w-8 shrink-0 flex justify-center"
     >
@@ -156,6 +157,7 @@ import {
   tableColumnClass,
   tableColumnStyle,
 } from "@/components/library/view-modes/tableColumns";
+import { rowButtonsBesidePreview } from "@/components/library/view-modes/composables/usePreviewRowSelection";
 
 const props = withDefaults(
   defineProps<{
@@ -182,6 +184,7 @@ const props = withDefaults(
     hasThumbnail: boolean;
     refetchEntities?: () => Promise<void>;
     previewComponentEnabled: boolean;
+    rowsSelectPreview?: boolean;
     // Row highlight: preview open, or last previewed (keepLastActiveItemHighlighted).
     previewComponentCurrentActive: boolean;
     // The eye's pressed state: this row's preview is open now.
@@ -229,6 +232,15 @@ const canShowMedia = computed(() => {
     return (props.intialValues as any).copyrightColor !== "red";
   return true;
 });
+
+const actionsInPreview = computed(
+  () => props.rowsSelectPreview && !isCompact.value,
+);
+const rowButtons = computed(() =>
+  actionsInPreview.value
+    ? rowButtonsBesidePreview(props.buttons)
+    : props.buttons,
+);
 
 const mediaIsLink = computed(() => stringIsUrl(props.media || ""));
 
@@ -292,8 +304,7 @@ const showsCheckbox = computed<boolean>(
 );
 
 const hasLeadingColumn = computed<boolean>(
-  () =>
-    showsCheckbox.value || seenTracking.value?.display === "highlightNew",
+  () => showsCheckbox.value || seenTracking.value?.display === "highlightNew",
 );
 
 const isSeen = computed<boolean>(() => isEntitySeen(props.itemId));
@@ -312,9 +323,15 @@ const wrapperClasses = computed(() => [
     "grayscale brightness-95 !cursor-default": props.isDisabled,
     "font-semibold": isNew.value,
     "animate-pulse": props.loading,
-    "border-l-(length:--list-row-preview-border) border-l-accent":
-      isActiveListItem.value,
   },
+  props.previewComponentFeatureEnabled || isActiveListItem.value
+    ? "border-l-(length:--list-row-preview-border)"
+    : "",
+  isActiveListItem.value
+    ? "border-l-accent"
+    : props.previewComponentFeatureEnabled
+      ? "border-l-transparent"
+      : "",
 ]);
 </script>
 

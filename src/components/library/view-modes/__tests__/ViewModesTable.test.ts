@@ -1,7 +1,21 @@
 import { describe, it, expect, vi } from "vitest";
-import { mount } from "@vue/test-utils";
+import { flushPromises, mount } from "@vue/test-utils";
 import ViewModesTable from "../ViewModesTable.vue";
-import { type Entity } from "@/generated-types/queries";
+import {
+  ActionOnClick,
+  type Entity,
+  ListItemCoverageTypes,
+  PreviewTypes,
+} from "@/generated-types/queries";
+import {
+  createPaginationStore,
+  PaginationStoreKey,
+} from "@/components/library/usePaginationStore";
+
+const entityWrapperHandler = vi.hoisted(() => vi.fn());
+const getButtons = vi.hoisted(() =>
+  vi.fn((): any => ({ contextMenu: { delete: { label: "delete" } } })),
+);
 
 const appConfig = vi.hoisted(() => ({
   features: {} as Record<string, unknown>,
@@ -37,10 +51,13 @@ vi.mock(
   "@/components/library/view-modes/composables/useEntityListHelpers",
   () => ({
     useEntityListHelpers: () => ({
-      getLinkSettings: () => ({ tag: "div", path: undefined }),
+      getLinkSettings: (entity: { id: string }) => ({
+        tag: "div",
+        path: `/user/${entity.id}`,
+      }),
       isEntityDisabled: () => false,
-      entityWrapperHandler: vi.fn(),
-      getButtons: () => undefined,
+      entityWrapperHandler,
+      getButtons,
     }),
   }),
 );
@@ -74,7 +91,10 @@ const checkboxStub = {
   template: "<input type='checkbox' data-cy='select-page-stub' />",
 };
 
-const mountTable = (props: Record<string, unknown> = {}) =>
+const mountTable = (
+  props: Record<string, unknown> = {},
+  provide: Record<string | symbol, unknown> = {},
+) =>
   mount(ViewModesTable, {
     props: {
       entities: [makeEntity("u1"), makeEntity("u2")],
@@ -86,10 +106,11 @@ const mountTable = (props: Record<string, unknown> = {}) =>
       ...props,
     } as any,
     global: {
+      provide,
       stubs: {
         TableViewRow: true,
         PreviewWrapper: true,
-        PreviewHost: true,
+        PreviewHost: { template: "<div><slot /></div>" },
         BaseButtonNew: true,
         BaseInputCheckbox: checkboxStub,
       },
@@ -242,5 +263,145 @@ describe("ViewModesTable pinned columns", () => {
     expect(
       wrapper.find('[data-cy="view-modes-table"]').attributes("style"),
     ).toContain("--table-columns: var(--table-col-badge) minmax(");
+  });
+});
+
+describe("ViewModesTable rows while the preview beside them is open", () => {
+  const mountWithOpenPreview = async (
+    props: Record<string, unknown> = {},
+    provide: Record<string | symbol, unknown> = {},
+  ) => {
+    const wrapper = mountTable(props, provide);
+    await flushPromises();
+    const vm = wrapper.vm as any;
+    vm.previewComponent = {
+      type: PreviewTypes.MediaViewer,
+      listItemsCoverage: ListItemCoverageTypes.OneListItem,
+    };
+    vm.togglePreviewComponent("u1");
+    await flushPromises();
+    return wrapper;
+  };
+  const rows = (wrapper: ReturnType<typeof mountTable>) =>
+    wrapper.findAll(".list-item-table");
+
+  it("hands the row controls to the preview", async () => {
+    const wrapper = await mountWithOpenPreview();
+
+    expect(
+      wrapper.findComponent({ name: "TableViewRow" }).props("rowsSelectPreview"),
+    ).toBe(true);
+    expect(
+      wrapper.find('[data-cy="view-modes-table-header-actions"]').exists(),
+    ).toBe(false);
+  });
+
+  it("keeps a header column for the buttons the rows keep, like download", async () => {
+    getButtons.mockReturnValue({
+      download: { label: "download" },
+      contextMenu: { delete: { label: "delete" } },
+    });
+    const wrapper = await mountWithOpenPreview();
+    getButtons.mockReturnValue({
+      contextMenu: { delete: { label: "delete" } },
+    });
+
+    const header = wrapper.find('[data-cy="view-modes-table-header-actions"]');
+    expect(header.exists()).toBe(true);
+    expect(header.attributes("style")).toContain("width: 2rem");
+  });
+
+  it("lets the keyboard reach every row and marks the one on show", async () => {
+    const wrapper = await mountWithOpenPreview();
+
+    expect(rows(wrapper)[0].attributes("tabindex")).toBe("0");
+    expect(rows(wrapper)[0].attributes("aria-current")).toBe("true");
+    expect(rows(wrapper)[1].attributes("aria-current")).toBeUndefined();
+  });
+
+  it("opens a row on Enter, and leaves Space to the row's checkbox", async () => {
+    const wrapper = await mountWithOpenPreview();
+    entityWrapperHandler.mockClear();
+
+    await rows(wrapper)[1].trigger("keydown", { key: "Enter" });
+    await rows(wrapper)[0].trigger("keydown", { key: " " });
+
+    expect(entityWrapperHandler.mock.calls.map(([entity]) => entity.id)).toEqual([
+      "u2",
+    ]);
+  });
+
+  it("makes the rows one tab stop, on the open row", async () => {
+    const wrapper = await mountWithOpenPreview();
+
+    expect(rows(wrapper).map((row) => row.attributes("tabindex"))).toEqual([
+      "0",
+      "-1",
+    ]);
+  });
+
+  it("tells the library a preview is open beside the rows", async () => {
+    const wrapper = await mountWithOpenPreview();
+
+    expect(wrapper.emitted("previewOpenChange")?.at(-1)).toEqual([true]);
+    (wrapper.vm as any).closePreviewComponent();
+    await flushPromises();
+    expect(wrapper.emitted("previewOpenChange")?.at(-1)).toEqual([false]);
+  });
+
+  it("gives the preview the row's actions and its position", async () => {
+    const store = createPaginationStore();
+    store.updateTotalAmount(2);
+    const wrapper = await mountWithOpenPreview(
+      {},
+      { [PaginationStoreKey as symbol]: store },
+    );
+    const preview = wrapper.findComponent({ name: "PreviewWrapper" });
+
+    expect(preview.props("position")).toEqual({ index: 1, total: 2 });
+    expect(preview.props("rowActions")).toEqual(
+      expect.objectContaining({
+        contextMenuActions: { delete: { label: "delete" } },
+        entityType: "user",
+      }),
+    );
+  });
+
+  it.each([
+    [ActionOnClick.Navigate, "/user/u1"],
+    [ActionOnClick.OpenPreview, "/user/u1"],
+    [ActionOnClick.OpenInModal, undefined],
+  ])("links the preview title to the detail page when rows %s", async (actionOnClick, path) => {
+    const wrapper = await mountWithOpenPreview({ actionOnClick });
+    expect(
+      wrapper.findComponent({ name: "PreviewWrapper" }).props("detailPath"),
+    ).toBe(path);
+  });
+
+  it("gives the preview all the room when the list is hidden", async () => {
+    const { previewListHidden } = await import(
+      "@/components/previews/usePreviewListHidden"
+    );
+    const wrapper = await mountWithOpenPreview();
+    expect(
+      wrapper.findComponent({ name: "PreviewWrapper" }).props("canHideList"),
+    ).toBe(true);
+
+    previewListHidden.value = true;
+    await flushPromises();
+    expect(wrapper.find('[data-cy="view-modes-table"]').isVisible()).toBe(
+      false,
+    );
+    expect(wrapper.find(".responsive-grid").exists()).toBe(false);
+    previewListHidden.value = false;
+  });
+
+  it("keeps the row controls where a row click opens a modal", async () => {
+    const wrapper = await mountWithOpenPreview({ actionOnClick: "openInModal" });
+
+    expect(
+      wrapper.findComponent({ name: "TableViewRow" }).props("rowsSelectPreview"),
+    ).toBe(false);
+    expect(rows(wrapper)[0].attributes("tabindex")).toBeUndefined();
   });
 });

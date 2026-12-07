@@ -293,6 +293,55 @@ describe('EntityElementWindow in a compact preview', () => {
     expect(wrapper.find('[data-cy="window-body"]').exists()).toBe(true);
   });
 
+  describe('with a horizontal grid of panels', () => {
+    const mountGrid = (compact: boolean, panels: Record<string, unknown>) =>
+      mount(EntityElementWindow, {
+        props: {
+          element: { label: 'Mediafile', layout: 'HorizontalGrid', ...panels },
+          identifiers: [],
+          formId: '1',
+        },
+        global: {
+          provide: { CompactPreview: compact },
+          stubs: { EntityElementWindowPanel: true },
+        },
+      });
+    const info = { __typename: 'WindowElementPanel', label: 'Info' };
+    const blocks = (wrapper: ReturnType<typeof mountGrid>) =>
+      wrapper.findAll('[data-cy="window-block"]');
+
+    it('gives a lone panel the full width of a preview', () => {
+      expect(blocks(mountGrid(true, { info }))[0].classes()).toContain(
+        '@md/window:col-span-2',
+      );
+    });
+
+    it('keeps two panels side by side', () => {
+      const wrapper = mountGrid(true, { info, rights: { ...info, label: 'Rights' } });
+      expect(blocks(wrapper).map((b) => b.classes())).not.toContainEqual(
+        expect.arrayContaining(['@md/window:col-span-2']),
+      );
+    });
+
+    it('stacks the panels in a narrow preview, two side by side once there is room', () => {
+      const body = mountGrid(true, { info }).find('[data-cy="window-body"]');
+      expect(body.classes()).toEqual(
+        expect.arrayContaining(['grid-cols-1', '@md/window:grid-cols-2']),
+      );
+    });
+
+    it('keeps two columns on the detail page', () => {
+      const body = mountGrid(false, { info }).find('[data-cy="window-body"]');
+      expect(body.classes()).toContain('grid-cols-2');
+    });
+
+    it('leaves the detail page layout alone', () => {
+      expect(blocks(mountGrid(false, { info }))[0].classes().join(' ')).not.toContain(
+        'col-span-2',
+      );
+    });
+  });
+
   it('keeps the panel shell outside a preview', () => {
     const wrapper = mountWindow(false);
 

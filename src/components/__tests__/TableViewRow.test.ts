@@ -199,6 +199,42 @@ describe("TableViewRow", () => {
     expect(wrapper.emitted("togglePreviewComponent")?.[0]).toEqual(["item"]);
   });
 
+  it("hands its actions and eye to the preview header while it is open", () => {
+    const wrapper = shallowMount(TableViewRow, {
+      props: {
+        ...props,
+        baseLibraryMode: "normalBaseLibrary" as any,
+        previewComponentFeatureEnabled: true,
+        buttons: { contextMenu: { delete: { label: "delete" } } } as any,
+        rowsSelectPreview: true,
+      },
+    });
+
+    expect(wrapper.find("[data-cy='table-row-actions']").exists()).toBe(false);
+    expect(wrapper.find("[data-cy='table-row-preview']").exists()).toBe(false);
+  });
+
+  it("keeps its own buttons, like download, beside the open preview", () => {
+    const wrapper = shallowMount(TableViewRow, {
+      props: {
+        ...props,
+        baseLibraryMode: "normalBaseLibrary" as any,
+        previewComponentFeatureEnabled: true,
+        buttons: {
+          download: { label: "download" },
+          contextMenu: { delete: { label: "delete" } },
+        } as any,
+        rowsSelectPreview: true,
+      },
+    });
+
+    expect(wrapper.find("[data-cy='table-row-actions']").exists()).toBe(true);
+    expect(
+      wrapper.findComponent({ name: "EntityButtons" }).props("buttons"),
+    ).toEqual({ download: { label: "download" } });
+    expect(wrapper.find("[data-cy='table-row-preview']").exists()).toBe(false);
+  });
+
   describe("on a small screen", () => {
     const mountRow = (extraProps: Record<string, unknown> = {}) =>
       shallowMount(TableViewRow, {
@@ -247,6 +283,14 @@ describe("TableViewRow", () => {
       expect(
         mountRow({ buttons: undefined })
           .findComponent({ name: "PreviewToggle" })
+          .exists(),
+      ).toBe(true);
+    });
+
+    it("keeps its ⋮ while a preview is open: the sheet is the only way in", () => {
+      expect(
+        mountRow({ rowsSelectPreview: true })
+          .find("[data-cy='table-row-actions']")
           .exists(),
       ).toBe(true);
     });
@@ -323,6 +367,17 @@ describe("TableViewRow", () => {
       expect(row(wrapper).classes()).toEqual(
         expect.arrayContaining(["bg-accent-wash", "shadow-accent-row"]),
       );
+    });
+
+    it("reserves the marker's width on every row, so opening one doesn't shift it", () => {
+      const closed = row(shallowMount(TableViewRow, { props: rowProps })).classes();
+      expect(closed).toEqual(
+        expect.arrayContaining([
+          "border-l-(length:--list-row-preview-border)",
+          "border-l-transparent",
+        ]),
+      );
+      expect(closed).not.toContain("border-l-accent");
     });
 
     it("marks the previewed row with an accent left border and no wash", () => {

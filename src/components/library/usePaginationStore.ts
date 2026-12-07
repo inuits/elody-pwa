@@ -103,6 +103,7 @@ export const createPaginationStore = () => {
     hasNextPage,
     totalPages,
     countIsCapped,
+    total: navigableAmount,
   };
 };
 

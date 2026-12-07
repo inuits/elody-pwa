@@ -198,4 +198,10 @@ describe("createPaginationStore", () => {
       expect(store.currentPage.value).toBe(1);
     });
   });
+
+  it("exposes the total it pages through", () => {
+    const store = createPaginationStore();
+    store.updateTotalAmount(22);
+    expect(store.total.value).toBe(22);
+  });
 });

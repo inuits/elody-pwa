@@ -82,7 +82,13 @@
         :class="[
           compact ? undefined : 'p-(--panel-body-pad)',
           {
-            'grid grid-cols-2 gap-2 justify-items-center max-w-full':
+            'grid gap-2 justify-items-center max-w-full':
+              props.element.layout === WindowElementLayout.HorizontalGrid,
+            'grid-cols-2':
+              !compact &&
+              props.element.layout === WindowElementLayout.HorizontalGrid,
+            'grid-cols-1 @md/window:grid-cols-2':
+              compact &&
               props.element.layout === WindowElementLayout.HorizontalGrid,
           },
         ]"
@@ -96,6 +102,10 @@
             {
               'border-b border-border-faint last:border-b-0':
                 props.element.layout !== WindowElementLayout.HorizontalGrid,
+              '@md/window:col-span-2':
+                compact &&
+                filteredPanels.length === 1 &&
+                props.element.layout === WindowElementLayout.HorizontalGrid,
             },
           ]"
         >

@@ -13,6 +13,7 @@ const mocks = vi.hoisted(() => ({
       "dimensions",
       "enableSelection",
       "isRecropModal",
+      "floatingTools",
     ],
     emits: ["selectArea", "clear-selection"],
     template: '<div class="iiif-viewer"></div>',
@@ -67,6 +68,7 @@ describe("RecropModal", () => {
     expect(viewer.props("mediafileId")).toBe("mediafile-1");
     expect(viewer.props("enableSelection")).toBe(true);
     expect(viewer.props("isRecropModal")).toBe(true);
+    expect(viewer.props("floatingTools")).toBe(true);
     expect(viewer.props("cropSizes")).toBeUndefined();
   });
 

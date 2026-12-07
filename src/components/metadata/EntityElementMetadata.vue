@@ -5,7 +5,7 @@
     dir="auto"
     :class="[
       { 'font-bold': highlight },
-      `text-value text-text-secondary ${breakWords ? 'break-words' : 'break-normal'}`,
+      `text-value text-text-secondary ${breakWords || compactPreview ? 'break-words' : 'break-normal'}`,
     ]"
   >
     <div v-if="linesToRender">
@@ -92,7 +92,7 @@ import {
   stringIsHtml,
   stringIsUrl,
 } from "@/helpers";
-import { computed } from "vue";
+import { computed, inject } from "vue";
 import { useI18n } from "vue-i18n";
 import { useEmptyValueLabel } from "@/composables/useEmptyValueLabel";
 import { Unicons } from "@/types";
@@ -121,6 +121,7 @@ const props = withDefaults(
 );
 
 const { t } = useI18n();
+const compactPreview: boolean = inject("CompactPreview", false);
 
 const isCoordinates = computed(() => {
   return (

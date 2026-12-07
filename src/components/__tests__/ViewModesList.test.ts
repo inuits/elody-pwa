@@ -1,6 +1,10 @@
 import ViewModesList from "../library/view-modes/ViewModesList.vue";
 import { describe, it, expect, vi, afterEach, beforeEach } from "vitest";
 import { shallowMount, flushPromises } from "@vue/test-utils";
+import {
+  createPaginationStore,
+  PaginationStoreKey,
+} from "@/components/library/usePaginationStore";
 import type { SeenTracking } from "@/types/contextMenuRouteConfig";
 import {
   ListItemCoverageTypes,
@@ -347,6 +351,119 @@ describe("ViewModesList", () => {
       expect(wrapper.vm.processedEntities[0].isNew).toBe(true);
       expect(wrapper.vm.processedEntities[1].isNew).toBe(false);
       expect(wrapper.vm.processedEntities[0].memoKey).toContain(true);
+    });
+  });
+
+  describe("rows while the preview beside them is open", () => {
+    const mountWithOpenPreview = async (props: Record<string, unknown> = {}) => {
+      const wrapper = shallowMount(ViewModesList, {
+        props: {
+          entities: [{ id: "entity1" }, { id: "entity2" }],
+          mode: "list",
+          ...props,
+        } as any,
+      });
+      await flushPromises();
+      wrapper.vm.previewComponent = {
+        type: PreviewTypes.MediaViewer,
+        listItemsCoverage: ListItemCoverageTypes.OneListItem,
+      } as PreviewComponent;
+      wrapper.vm.togglePreviewComponent("entity1");
+      await flushPromises();
+      return wrapper;
+    };
+    const rows = (wrapper: any) => wrapper.findAll(".list-item-list");
+
+    it("hands the row controls to the preview", async () => {
+      const wrapper = await mountWithOpenPreview();
+
+      expect(
+        wrapper.findComponent({ name: "ListItem" }).props("rowsSelectPreview"),
+      ).toBe(true);
+    });
+
+    it("lets the keyboard reach every row and marks the one on show", async () => {
+      const wrapper = await mountWithOpenPreview();
+
+      expect(rows(wrapper)[0].attributes("tabindex")).toBe("0");
+      expect(rows(wrapper)[0].attributes("aria-current")).toBe("true");
+      expect(rows(wrapper)[1].attributes("aria-current")).toBeUndefined();
+    });
+
+    it("shows a row in the preview on Enter, and leaves Space to its checkbox", async () => {
+      const wrapper = await mountWithOpenPreview();
+
+      await rows(wrapper)[1].trigger("keydown", { key: "Enter" });
+      expect(wrapper.vm.previewForEntity).toBe("entity2");
+      await rows(wrapper)[0].trigger("keydown", { key: " " });
+      expect(wrapper.vm.previewForEntity).toBe("entity2");
+    });
+
+    it("moves the preview with the arrow keys", async () => {
+      const wrapper = await mountWithOpenPreview();
+
+      expect(
+        rows(wrapper).filter((row) => row.attributes("tabindex") === "0"),
+      ).toHaveLength(1);
+      await rows(wrapper)[0].trigger("keydown", { key: "ArrowDown" });
+      expect(wrapper.vm.previewForEntity).toBe("entity2");
+    });
+
+    it("tells the library a preview is open beside the rows", async () => {
+      const wrapper = await mountWithOpenPreview();
+
+      expect(wrapper.emitted("previewOpenChange")?.at(-1)).toEqual([true]);
+      wrapper.vm.closePreviewComponent();
+      await flushPromises();
+      expect(wrapper.emitted("previewOpenChange")?.at(-1)).toEqual([false]);
+    });
+
+    it("gives the preview the file's position across all pages", async () => {
+      const store = createPaginationStore();
+      store.updateTotalAmount(22);
+      store.goToPage(2);
+      const wrapper = shallowMount(ViewModesList, {
+        props: {
+          entities: [{ id: "entity21" }, { id: "entity22" }],
+          mode: "list",
+        } as any,
+        global: { provide: { [PaginationStoreKey as symbol]: store } },
+      });
+      await flushPromises();
+      wrapper.vm.previewComponent = {
+        type: PreviewTypes.MediaViewer,
+        listItemsCoverage: ListItemCoverageTypes.OneListItem,
+      } as PreviewComponent;
+      wrapper.vm.togglePreviewComponent("entity22");
+      await flushPromises();
+
+      expect(wrapper.vm.previewPosition).toEqual({ index: 22, total: 22 });
+    });
+
+    it("gives the preview all the room when the list is hidden", async () => {
+      const { previewListHidden } = await import(
+        "@/components/previews/usePreviewListHidden"
+      );
+      const wrapper = await mountWithOpenPreview();
+
+      previewListHidden.value = true;
+      await flushPromises();
+      expect(wrapper.find('[data-cy="view-modes-list"]').isVisible()).toBe(
+        false,
+      );
+      expect(wrapper.find(".responsive-grid").exists()).toBe(false);
+      previewListHidden.value = false;
+    });
+
+    it("keeps the row controls where a row click opens a modal", async () => {
+      const wrapper = await mountWithOpenPreview({
+        actionOnClick: "openInModal",
+      });
+
+      expect(
+        wrapper.findComponent({ name: "ListItem" }).props("rowsSelectPreview"),
+      ).toBe(false);
+      expect(rows(wrapper)[0].attributes("tabindex")).toBeUndefined();
     });
   });
 

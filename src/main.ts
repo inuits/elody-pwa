@@ -14,12 +14,14 @@ import App from "./App.vue";
 import Maintenance from "@/views/errorViews/Maintenance.vue";
 import Unicon from "vue-unicons";
 import {
+  uniArrowUpRight,
   uniExclamationCircle,
   uniLeftIndentAlt,
   uniLinkBroken,
   uniMoon,
   uniRightIndentAlt,
   uniSun,
+  uniVolumeMute,
 } from "vue-unicons/dist/icons";
 import { addComponentToRoutes } from "./views/router";
 import { createApp } from "vue";
@@ -99,12 +101,14 @@ const sessionStorageIfAllowed = () => {
 const start = async (): Promise<void> => {
   Unicon.add([
     ...Object.values(Unicons),
+    uniArrowUpRight,
     uniLeftIndentAlt,
     uniRightIndentAlt,
     uniLinkBroken,
     uniExclamationCircle,
     uniMoon,
     uniSun,
+    uniVolumeMute,
   ]);
 
   const { setVersion, getPwaVersion } = useServiceVersionManager();

@@ -617,6 +617,97 @@ describe("ListItem", () => {
       );
       expect(wrapper.find('[data-cy="list-item-open"]').exists()).toBe(false);
     });
+
+    describe("when a click on the row shows it in the open preview", () => {
+      const mountRow = (props: Record<string, unknown> = {}) =>
+        shallowMount(ListItem, {
+          props: {
+            ...defaultProps,
+            itemId: "row-1",
+            baseLibraryMode: "normalBaseLibrary" as any,
+            previewComponentFeatureEnabled: true,
+            buttons: { contextMenu: { delete: { label: "delete" } } } as any,
+            rowsSelectPreview: true,
+            ...props,
+          },
+        });
+
+      it("leaves the eye and the actions to the preview header", () => {
+        const wrapper = mountRow();
+
+        expect(wrapper.findComponent({ name: "PreviewToggle" }).exists()).toBe(
+          false,
+        );
+        expect(wrapper.findComponent({ name: "EntityButtons" }).exists()).toBe(
+          false,
+        );
+      });
+
+      it.each(["list", "grid"])(
+        "keeps its own buttons, like download, in the %s row",
+        (viewMode) => {
+          const wrapper = mountRow({
+            viewMode,
+            buttons: {
+              download: { label: "download" },
+              contextMenu: { delete: { label: "delete" } },
+            },
+          });
+
+          expect(
+            wrapper.findComponent({ name: "EntityButtons" }).props("buttons"),
+          ).toEqual({ download: { label: "download" } });
+          expect(
+            wrapper.findComponent({ name: "PreviewToggle" }).exists(),
+          ).toBe(false);
+        },
+      );
+
+      it("does the same on a grid card", () => {
+        const wrapper = mountRow({ viewMode: "grid" });
+
+        expect(wrapper.findComponent({ name: "PreviewToggle" }).exists()).toBe(
+          false,
+        );
+        expect(wrapper.findComponent({ name: "EntityButtons" }).exists()).toBe(
+          false,
+        );
+      });
+
+      it("shows a plain title, not a link, since a click selects the row", () => {
+        const title = mountRow({
+          teaserMetadata: [{ key: "title", value: "Oasis" }],
+        }).findAll("[data-cy='list-item-content'] > div")[0];
+
+        expect(title.classes()).not.toContain("text-text-link");
+        expect(title.classes()).not.toContain(
+          "[&_[data-cy=metadata-value]]:underline",
+        );
+      });
+
+      it("does not make a grid card title a link to the detail page", () => {
+        const wrapper = mountRow({
+          viewMode: "grid",
+          titleLink: "/mediafiles/row-1",
+          teaserMetadata: [{ key: "title", value: "Oasis" }],
+        });
+
+        expect(wrapper.find('[data-cy="grid-card-title-link"]').exists()).toBe(
+          false,
+        );
+      });
+
+      it("keeps its ⋮ on a small screen, where the preview covers the list", () => {
+        isCompact.value = true;
+        try {
+          expect(
+            mountRow().findComponent({ name: "EntityButtons" }).exists(),
+          ).toBe(true);
+        } finally {
+          isCompact.value = false;
+        }
+      });
+    });
   });
 
   it("uses the compact checkbox in its dense rows", () => {
@@ -660,6 +751,17 @@ describe("ListItem", () => {
       expect(row(wrapper).classes()).toEqual(
         expect.arrayContaining(["bg-accent-wash", "shadow-accent-row"]),
       );
+    });
+
+    it("reserves the marker's width on every row, so opening one doesn't shift it", () => {
+      const closed = row(shallowMount(ListItem, { props: rowProps })).classes();
+      expect(closed).toEqual(
+        expect.arrayContaining([
+          "border-l-(length:--list-row-preview-border)",
+          "border-l-transparent",
+        ]),
+      );
+      expect(closed).not.toContain("border-l-accent");
     });
 
     it("marks the previewed row with an accent left border and no wash", () => {

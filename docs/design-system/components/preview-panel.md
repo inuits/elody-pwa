@@ -7,14 +7,44 @@ and `ViewModesTable.vue`.
 ## Anatomy
 The shared panel shell: 1px `--color-border-panel`, `--radius-card`,
 `--color-surface`, no shadow.
-- Header band: `--color-surface-panel-header`, `--panel-header-pad`.
+- Header band: `--color-surface-panel-header`, `--panel-header-pad`. Pinned
+  to the top of the preview (`sticky top-0`) while its body scrolls. Every
+  icon button names itself in a tooltip (no delay).
+  - Pager "‹ 6 / 22 ›" before the title: the item's place in the whole list,
+    across pages (`--text-table`, secondary ink, ghost sm icon buttons named
+    "Open previous" / "Open next", disabled at the ends). Stepping past the
+    end of a page turns the page and opens its first (or last) row. Hidden
+    for a single entity. While it shows, the media viewer drops its edge
+    arrows (`headerPager` → `hideNavigation`).
   - Title (`h3`): the configured `previewComponent.title`, else the
     entity's title; `--text-panel-title`, bold, `--color-text-panel-header`,
-    truncated.
-  - "Open detail page" (`BaseButtonNew` primary, sm): only when the list
-    navigates to its entities (`actionOnClick: Navigate`).
+    truncated. When the list navigates to its entities the title is the
+    link to the detail page (`RouterLink`, underline on hover, a muted
+    ↗ (`arrow-up-right`, registered in `main.ts`) after it, tooltip "Open
+    detail page"). No separate button. The audio player in a preview drops
+    its file name under the icon (`hideFilename`).
+  - "Actions ⌄" (`BaseContextMenuActions`): while a row click switches the
+    preview (`actionOnClick: Navigate` or `OpenPreview`), the previewed row's
+    ⋮ actions move here.
+  - Info (ghost, sm, icon only, `InfoCircle`, `aria-pressed`): shows or
+    hides the metadata under a viewer. On by default, kept in
+    `localStorage` (`elody-preview-info-hidden`, `previewInfoHidden`).
+  - Hide / show the list (ghost, sm, icon only; « / » icons, not the
+    fullscreen-looking expand / compress):
+    while rows follow the preview, desktop only. Hidden, the preview takes
+    the full width; the header pager still moves between files. Open
+    by default, the choice is kept in `localStorage`
+    (`elody-preview-list-hidden`, `usePreviewListHidden`).
   - Close × (`BaseButtonNew` ghost, sm, icon-only, named "Close preview").
 - Body per type: column list, media viewer, map, history.
+- Media viewer layout: the viewer is `--preview-viewer-height` (50vh). Once
+  the preview is 56rem wide (`@container/preview`, `@4xl`), the info moves
+  beside the viewer in a `--preview-info-width` column with its own scroll,
+  and the viewer grows to `--preview-viewer-height-tall` (70vh, capped by
+  `--panel-list-max-height` minus `--preview-chrome-height` so the toolbar
+  stays in view). Hiding the list or the info also makes it tall. The
+  changes preview keeps its info under the viewer. In a narrow preview the
+  panels of a HorizontalGrid window stack; two side by side from `@md/window`.
 - Column-list bodies are compact (`EntityColumn` `compact` → `CompactPreview`):
   windows and list wrappers draw no card, band or collapse of their own; a
   list's label becomes a block heading (`h4`, `--text-table`, bold, body ink).
@@ -25,6 +55,22 @@ The shared panel shell: 1px `--color-border-panel`, `--radius-card`,
 
 The header is the only close: lists inside a preview no longer carry their
 own ×.
+
+Rows beside an open preview (desktop, when a row click switches the
+preview): no eye and no ⋮ (it moves to the header's "Actions"); the row's
+own buttons, like download, stay where they were, and the table header keeps
+a column only for them (`rowButtonsBesidePreview`). The title is plain body
+ink, not a link. Each row is focusable (`tabindex="0"`,
+`aria-current` on the one on show) and Enter or Space shows it. The list's
+pager shrinks to ‹ page n / N › and the page size hides. Small screens keep
+the row's ⋮ sheet. The table view does the same (`usePreviewRowSelection`).
+
+The compact field grid shows every field, empty ones with the empty-value
+label. When the panel is at least `@xs` wide (container `panel`), the
+label/value pairs run in two columns; narrower, one. The changes preview
+(notifications) always uses one column (`PreviewSingleColumn`). Lists, rich text and
+coordinates span the full width. A lone panel in a horizontal-grid window
+takes the preview's full width.
 
 ## Behaviour
 - Opened from the row's eye: focus moves to the header. Opened by default
@@ -53,6 +99,7 @@ between them (`--thumb-strip-size`, `--thumb-strip-pad`): the list's
 square IIIF crop, the one on screen ringed in accent and `aria-current`.
 It replaces the viewer's ‹ › arrows (`hideNavigation` on `MediaViewerNew`).
 A preview never opens by default there; only the row's eye opens it.
+
 
 ## Accessibility
 - `role="complementary"`, named by the title (`aria-labelledby`).
