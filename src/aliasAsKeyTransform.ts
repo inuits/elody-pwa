@@ -1,4 +1,4 @@
-import { DocumentTransform } from "@apollo/client/core";
+import { DocumentTransform, type TypePolicies } from "@apollo/client/core";
 import { Kind, visit, type ArgumentNode, type FieldNode } from "graphql";
 
 // Matched by field name, since a DocumentTransform has no schema to check types against.
@@ -70,3 +70,35 @@ export const aliasAsKeyTransform = new DocumentTransform((document) =>
     },
   }),
 );
+
+// Sibling aliases of the argument-less metaData share one cache slot, so their
+// identical inputField(type:) subtrees (e.g. validation) would overwrite each other.
+// ponytail: types copied from the baseGraphql schema; a missing type keeps the shared slot.
+const PANEL_METADATA_PARENT_TYPES = [
+  "CommentCreateFields",
+  "FormFields",
+  "MapElement",
+  "MapFeatureMetadata",
+  "MediaFileElement",
+  "SingleMediaFileElement",
+  "teaserMetadata",
+  "UploadContainer",
+  "WindowElementPanel",
+];
+
+const keyByAlias = {
+  keyArgs: (_args: unknown, { field }: { field: FieldNode | null }) =>
+    field?.alias?.value,
+};
+
+export const panelMetadataTypePolicies: TypePolicies = Object.fromEntries(
+  PANEL_METADATA_PARENT_TYPES.map((typename) => [
+    typename,
+    {
+      fields: Object.fromEntries(
+        [...PANEL_METADATA_FIELDS].map((name) => [name, keyByAlias]),
+      ),
+    },
+  ]),
+);
+

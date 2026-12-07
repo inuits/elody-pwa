@@ -1,7 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { gql } from "@apollo/client/core";
+import { gql, InMemoryCache } from "@apollo/client/core";
 import { print } from "graphql";
-import { aliasAsKeyTransform } from "@/aliasAsKeyTransform";
+import {
+  aliasAsKeyTransform,
+  panelMetadataTypePolicies,
+} from "@/aliasAsKeyTransform";
 
 const transform = (query: string) =>
   print(aliasAsKeyTransform.transformDocument(gql(query)));
@@ -122,5 +125,30 @@ describe("aliasAsKeyTransform", () => {
         `query Q { panel { status: metaData { key(input: "status") label(input: "metadata.labels.status") } } }`,
       ),
     );
+  });
+
+  it("caches aliased metaData siblings separately", () => {
+    const cache = new InMemoryCache({ typePolicies: panelMetadataTypePolicies });
+    const query = gql(`query Q { form { first_name: metaData { inputField(type: text) { validation { value } } } email: metaData { inputField(type: text) { validation { value } } } } }`);
+    const field = (value: string[]) => ({
+      __typename: "PanelMetaData",
+      inputField: {
+        __typename: "InputField",
+        validation: { __typename: "Validation", value },
+      },
+    });
+    cache.writeQuery({
+      query,
+      data: {
+        form: {
+          __typename: "FormFields",
+          first_name: field(["required"]),
+          email: field(["required", "email"]),
+        },
+      },
+    });
+    const form = cache.readQuery<any>({ query }).form;
+    expect(form.first_name.inputField.validation.value).toEqual(["required"]);
+    expect(form.email.inputField.validation.value).toEqual(["required", "email"]);
   });
 });

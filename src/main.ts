@@ -52,7 +52,10 @@ import { useInputValidation } from "@/composables/useInputValidation";
 import { applyClientTheme } from "@/utils/clientTheme";
 import { initUiScale } from "@/composables/useUiScale";
 import { useApp } from "@/composables/useApp";
-import { aliasAsKeyTransform } from "@/aliasAsKeyTransform";
+import {
+  aliasAsKeyTransform,
+  panelMetadataTypePolicies,
+} from "@/aliasAsKeyTransform";
 import { allowedMatchersTransform } from "@/allowedMatchersTransform";
 import {
   identifyInBrowserTracing,
@@ -243,7 +246,7 @@ const start = async (): Promise<void> => {
       warmUpLink,
       httpLink,
     ]),
-    cache: new InMemoryCache(),
+    cache: new InMemoryCache({ typePolicies: panelMetadataTypePolicies }),
     documentTransform: aliasAsKeyTransform.concat(allowedMatchersTransform),
   });
 
