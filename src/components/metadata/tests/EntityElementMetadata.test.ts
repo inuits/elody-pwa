@@ -308,3 +308,24 @@ describe("EntityElementMetadata", () => {
     });
   });
 });
+
+describe("EntityElementMetadata - long values", () => {
+  const mountWith = (compactPreview: boolean) =>
+    mount(EntityElementMetadata, {
+      props: { value: "file_example_MP4_1280_10MG.mp4" },
+      global: {
+        provide: { CompactPreview: compactPreview },
+        mocks: { $t: (key: string) => key },
+      },
+    });
+
+  it("wraps a long unbroken value in a preview instead of cutting it", () => {
+    const root = mountWith(true).find('[data-cy="entity-element-metadata"]');
+    expect(root.classes()).toContain("break-words");
+  });
+
+  it("keeps whole words elsewhere", () => {
+    const root = mountWith(false).find('[data-cy="entity-element-metadata"]');
+    expect(root.classes()).toContain("break-normal");
+  });
+});
