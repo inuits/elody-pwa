@@ -47,6 +47,7 @@ const mocks = vi.hoisted(() => {
     },
     AudioAndVideoPlayer: {
       default: {},
+      props: ["source", "mediaType", "hideFilename"],
       template: '<div class="audio-and-video-player"></div>',
     },
     PDFViewer: {
@@ -285,6 +286,20 @@ describe("MediaViewerNew.vue - Cropping Functionality", () => {
       );
     });
 
+    it("passes hideFilename on to the audio player", async () => {
+      mockGetValueOfMediafile.mockImplementation((context, field) => {
+        if (field === "mimetype") return "audio/mpeg";
+        return null;
+      });
+
+      const wrapper = createWrapper({ hideFilename: true });
+      await nextTick();
+
+      expect(
+        wrapper.findComponent(mocks.AudioAndVideoPlayer).props("hideFilename"),
+      ).toBe(true);
+    });
+
     it("should pass correct props to IIIFViewer for cropping", async () => {
       const wrapper = createWrapper();
       await nextTick();
@@ -362,6 +377,34 @@ describe("MediaViewerNew.vue - Cropping Functionality", () => {
 
       const iiifViewer = wrapper.findComponent(mocks.IIIFViewer);
       expect(iiifViewer.props("dimensions")).toBeUndefined();
+    });
+  });
+
+  describe("Background behind the file", () => {
+    const withMimetype = (mimetype: string) =>
+      mockGetValueOfMediafile.mockImplementation((context, field) => {
+        if (field === "mimetype") return mimetype;
+        if (field === "display_filename") return "file.jpg";
+        return null;
+      });
+
+    it("shows the transparency grid only for formats that can be transparent", async () => {
+      for (const mimetype of ["image/png", "image/gif", "image/webp", "image/svg+xml", "image/tiff"]) {
+        withMimetype(mimetype);
+        const wrapper = createWrapper();
+        await nextTick();
+        expect(wrapper.classes()).toContain("checkboard");
+      }
+    });
+
+    it("uses a plain surface for opaque files", async () => {
+      for (const mimetype of ["image/jpeg", "application/pdf", "video/mp4"]) {
+        withMimetype(mimetype);
+        const wrapper = createWrapper();
+        await nextTick();
+        expect(wrapper.classes()).not.toContain("checkboard");
+        expect(wrapper.classes()).toContain("bg-surface-muted");
+      }
     });
   });
 

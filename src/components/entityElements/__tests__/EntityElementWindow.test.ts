@@ -312,19 +312,31 @@ describe('EntityElementWindow in a compact preview', () => {
 
     it('gives a lone panel the full width of a preview', () => {
       expect(blocks(mountGrid(true, { info }))[0].classes()).toContain(
-        'col-span-2',
+        '@md/window:col-span-2',
       );
     });
 
     it('keeps two panels side by side', () => {
       const wrapper = mountGrid(true, { info, rights: { ...info, label: 'Rights' } });
       expect(blocks(wrapper).map((b) => b.classes())).not.toContainEqual(
-        expect.arrayContaining(['col-span-2']),
+        expect.arrayContaining(['@md/window:col-span-2']),
       );
     });
 
+    it('stacks the panels in a narrow preview, two side by side once there is room', () => {
+      const body = mountGrid(true, { info }).find('[data-cy="window-body"]');
+      expect(body.classes()).toEqual(
+        expect.arrayContaining(['grid-cols-1', '@md/window:grid-cols-2']),
+      );
+    });
+
+    it('keeps two columns on the detail page', () => {
+      const body = mountGrid(false, { info }).find('[data-cy="window-body"]');
+      expect(body.classes()).toContain('grid-cols-2');
+    });
+
     it('leaves the detail page layout alone', () => {
-      expect(blocks(mountGrid(false, { info }))[0].classes()).not.toContain(
+      expect(blocks(mountGrid(false, { info }))[0].classes().join(' ')).not.toContain(
         'col-span-2',
       );
     });

@@ -101,15 +101,20 @@
             mode === 'list' ? 'list-item-list' : 'list-item-grid',
             { 'list-item-list-multi-line': mode === 'list' && multiLine },
           ]"
-          :tabindex="rowsSelectPreview ? 0 : undefined"
+          :ref="(element) => registerRow(entity.id, element)"
+          :tabindex="rowTabindex(entity.id)"
           :aria-current="
             rowsSelectPreview && entity.isPreviewOpen ? 'true' : undefined
           "
           @click="onRowClick(entity)"
-          @keydown.enter.space.self="
-            (event: KeyboardEvent) => onRowKey(event, entity)
-          "
-          v-memo="[entity.memoKey, !!columnLabels, compact, rowsSelectPreview]"
+          @keydown="(event: KeyboardEvent) => onRowKey(event, entity)"
+          v-memo="[
+            entity.memoKey,
+            !!columnLabels,
+            compact,
+            rowsSelectPreview,
+            rowTabindex(entity.id),
+          ]"
         >
           <ListItem
             :item-id="entity.id"
@@ -182,6 +187,7 @@
           :row-actions="previewRowActions"
           :position="previewPosition"
           :can-hide-list="rowsSelectPreview"
+          @step="stepPreview"
           @close-preview-component="closePreviewComponent"
           @toggle-preview-component="(id) => togglePreviewComponent(id)"
         />
@@ -336,6 +342,9 @@ const {
   rowsSelectPreview,
   listHidden,
   previewPosition,
+  stepPreview,
+  registerRow,
+  rowTabindex,
   onRowClick,
   onRowKey,
   previewRowActions,

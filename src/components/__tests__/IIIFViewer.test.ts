@@ -21,6 +21,10 @@ const mocks = vi.hoisted(() => {
     element: document.createElement("div"),
     viewport: {
       viewerElementToImageCoordinates: vi.fn(),
+      getRotation: vi.fn(() => 90),
+      setRotation: vi.fn(),
+      goHome: vi.fn(),
+      viewportToImageZoom: vi.fn((zoom: number) => zoom / 4),
     },
   };
   const openSeadragonFactory = vi.fn(() => openSeadragonInstance);
@@ -57,6 +61,7 @@ vi.mock("@/components/ViewerToolbar.vue", () => ({
       "canRecrop",
       "isRecropModal",
       "floating",
+      "zoomLevel",
     ],
     emits: [
       "toggle-selection",
@@ -414,6 +419,23 @@ describe("IIIFViewer - toolbar controls", () => {
     expect(options.rotateRightButton).toBe(rotate);
   });
 
+  it("rotates and resets itself for the floating tools, which may sit in a menu", async () => {
+    const wrapper = getWrapper({ floatingTools: true });
+    const toolbar = wrapper.findComponent(ViewerToolbarMock);
+    toolbar.vm.$emit("update:rotate", document.createElement("button"));
+    toolbar.vm.$emit("update:home", document.createElement("button"));
+    await wrapper.setProps({ imageFilename: "other.jpg" });
+
+    const options = mocks.openSeadragonFactory.mock.calls.at(-1)![0];
+    expect(options.rotateRightButton).toBeUndefined();
+    expect(options.homeButton).toBeUndefined();
+    toolbar.vm.$emit("rotate");
+    toolbar.vm.$emit("reset");
+    const { viewport } = mocks.openSeadragonInstance;
+    expect(viewport.setRotation).toHaveBeenCalledWith(180);
+    expect(viewport.goHome).toHaveBeenCalled();
+  });
+
   it("gives OpenSeadragon's button titles our translated names", () => {
     getWrapper();
     expect(mocks.setString).toHaveBeenCalledWith(
@@ -441,5 +463,48 @@ describe("IIIFViewer - toolbar controls", () => {
     handler({ fullPage: false });
     await wrapper.vm.$nextTick();
     expect(status().text()).toBe("");
+  });
+});
+
+describe("IIIFViewer - loading and zoom level", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+  const handler = (name: string) =>
+    mocks.openSeadragonInstance.addHandler.mock.calls
+      .filter(([event]) => event === name)
+      .at(-1)?.[1];
+  const spinner = (wrapper: ReturnType<typeof getWrapper>) =>
+    wrapper.find('[data-testid="iiif-loading"]');
+
+  it("shows a spinner until the first tile has loaded", async () => {
+    const wrapper = getWrapper();
+    expect(spinner(wrapper).exists()).toBe(true);
+    handler("tile-loaded")!({});
+    await wrapper.vm.$nextTick();
+    expect(spinner(wrapper).exists()).toBe(false);
+  });
+
+  it("stops the spinner when the image cannot open", async () => {
+    const wrapper = getWrapper();
+    handler("open-failed")!({});
+    await wrapper.vm.$nextTick();
+    expect(spinner(wrapper).exists()).toBe(false);
+  });
+
+  it("shows the spinner again for the next image", async () => {
+    const wrapper = getWrapper();
+    handler("tile-loaded")!({});
+    await wrapper.setProps({ imageFilename: "other.jpg" });
+    expect(spinner(wrapper).exists()).toBe(true);
+  });
+
+  it("gives the toolbar the zoom as a percentage of the image", async () => {
+    const wrapper = getWrapper();
+    handler("zoom")!({ zoom: 2 });
+    await wrapper.vm.$nextTick();
+    expect(wrapper.findComponent(ViewerToolbarMock).props("zoomLevel")).toBe(
+      50,
+    );
   });
 });

@@ -361,6 +361,13 @@
   --nav-flyout-width: 20rem;
   --nav-drawer-width: 19.75rem;
   --mobile-top-bar-height: 3.75rem;
+  --preview-viewer-height: 50vh;
+  --preview-viewer-height-tall: min(
+    70vh,
+    calc(var(--panel-list-max-height) - var(--preview-chrome-height))
+  );
+  --preview-chrome-height: 4rem;
+  --preview-info-width: 20rem;
   --preview-viewer-height-compact: calc(100dvh - var(--mobile-top-bar-height));
   --thumb-strip-size: 3.25rem;
   --thumb-strip-pad: 0.625rem 0.75rem;
@@ -488,6 +495,7 @@
   --viewer-button-radius: 6px;
   --viewer-text-button-padding-x: 0.5rem;
   --viewer-page-input-width: 2rem;
+  --viewer-seek-width: 8rem;
   --viewer-float-offset: 0.75rem;
   --viewer-float-padding: 0.25rem;
   --viewer-edge-arrow-size: 2rem;
@@ -617,6 +625,13 @@ input[type="number"]::-webkit-inner-spin-button {
 .viewer-button:disabled {
   color: var(--color-text-disabled);
   cursor: not-allowed;
+}
+.viewer-seek {
+  width: var(--viewer-seek-width);
+  min-width: 0;
+  flex-shrink: 1;
+  accent-color: var(--color-accent);
+  cursor: pointer;
 }
 
 /* Interaction polish (redesign): every button animates its surface and

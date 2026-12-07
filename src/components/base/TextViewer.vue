@@ -6,8 +6,10 @@
       :floating="true"
       :mediafile-id="props.source?.id"
       :original-filename="props.source?.intialValues?.original_filename"
+      :zoom-level="Math.round(zoomLevel * 100)"
       @zoom-in="zoom(ZOOM_STEP)"
       @zoom-out="zoom(-ZOOM_STEP)"
+      @reset="zoomLevel = 1"
     />
     <transition name="collapse">
       <div

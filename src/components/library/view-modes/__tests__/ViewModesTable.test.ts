@@ -297,7 +297,7 @@ describe("ViewModesTable rows while the preview beside them is open", () => {
     expect(rows(wrapper)[1].attributes("aria-current")).toBeUndefined();
   });
 
-  it("selects a row on Enter or Space", async () => {
+  it("opens a row on Enter, and leaves Space to the row's checkbox", async () => {
     const wrapper = await mountWithOpenPreview();
     entityWrapperHandler.mockClear();
 
@@ -306,7 +306,15 @@ describe("ViewModesTable rows while the preview beside them is open", () => {
 
     expect(entityWrapperHandler.mock.calls.map(([entity]) => entity.id)).toEqual([
       "u2",
-      "u1",
+    ]);
+  });
+
+  it("makes the rows one tab stop, on the open row", async () => {
+    const wrapper = await mountWithOpenPreview();
+
+    expect(rows(wrapper).map((row) => row.attributes("tabindex"))).toEqual([
+      "0",
+      "-1",
     ]);
   });
 

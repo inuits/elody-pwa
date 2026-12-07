@@ -1,5 +1,6 @@
-import { describe, it, expect, vi, beforeEach } from "vitest";
+import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { mount } from "@vue/test-utils";
+import { nextTick } from "vue";
 import ViewerToolbar from "@/components/ViewerToolbar.vue";
 import MediafileNavigationArrows from "@/components/base/MediafileNavigationArrows.vue";
 import { ModalStyle, TypeModals } from "@/generated-types/queries";
@@ -373,14 +374,20 @@ describe("ViewerToolbar - pdf mode", () => {
       .findAll("button, input")
       .map((el) => el.attributes("aria-label") || el.text().trim());
     expect(names).toEqual([
-      "media-viewer.fullscreen",
-      "media-viewer.zoom-in",
       "media-viewer.zoom-out",
+      "media-viewer.zoom-in",
       "media-viewer.download",
       "media-viewer.previous-page",
       "pagination.page-number",
       "media-viewer.next-page",
+      "media-viewer.fullscreen",
     ]);
+  });
+
+  it("leaves out the page navigation for a one-page pdf", () => {
+    const wrapper = getWrapper(pdfProps(1, 1) as any);
+    expect(byLabel(wrapper, "pagination.page-number").exists()).toBe(false);
+    expect(byLabel(wrapper, "media-viewer.next-page").exists()).toBe(false);
   });
 
   it("emits zoom and fullscreen requests", async () => {
@@ -442,27 +449,39 @@ describe("ViewerToolbar - text mode", () => {
       .findAll("button, input")
       .map((el) => el.attributes("aria-label") || el.text().trim());
     expect(names).toEqual([
-      "media-viewer.zoom-in",
       "media-viewer.zoom-out",
+      "media-viewer.zoom-in",
       "media-viewer.download",
     ]);
   });
 });
 
 describe("ViewerToolbar - av mode", () => {
-  it("shows download and speed only (the native controls carry transport and fullscreen)", () => {
+  const names = (wrapper: ReturnType<typeof getWrapper>) =>
+    wrapper
+      .findAll("button, input")
+      .map((el) => el.attributes("aria-label") || el.text().trim());
+
+  it("carries the transport, then speed, download and fullscreen for a video", () => {
     const wrapper = getWrapper({
       mode: "av",
       mediafileId: "mediafile-1",
       originalFilename: "clip.mp4",
+      canFullscreen: true,
     } as any);
-    const names = wrapper
-      .findAll("button, input")
-      .map((el) => el.attributes("aria-label") || el.text().trim());
-    expect(names).toEqual([
-      "media-viewer.download",
+    expect(names(wrapper)).toEqual([
+      "media-viewer.play",
+      "media-viewer.seek",
+      "media-viewer.mute",
       "media-viewer.playback-speed",
+      "media-viewer.download",
+      "media-viewer.fullscreen",
     ]);
+  });
+
+  it("has no fullscreen for audio", () => {
+    const wrapper = getWrapper({ mode: "av", canFullscreen: false } as any);
+    expect(names(wrapper)).not.toContain("media-viewer.fullscreen");
   });
 });
 
@@ -490,14 +509,49 @@ describe("ViewerToolbar floating over the image", () => {
     const wrapper = mount(ViewerToolbar, {
       props: { ...getDefaultProps(), floating: true },
       slots: { navigation: '<span data-testid="arrows" />' },
-      global: { mocks: { $t: (key: string) => key }, stubs: { BaseTooltip: true, SpinnerLoader: true, unicon: true } },
+      global: {
+        mocks: { $t: (key: string) => key },
+        stubs: { BaseTooltip: true, SpinnerLoader: true, unicon: true },
+      },
     });
     expect(wrapper.find('[data-testid="arrows"]').exists()).toBe(false);
   });
 
-  it("names Reset as an icon button", () => {
-    const reset = floating().find('[data-testid="viewer-reset"]');
-    expect(reset.attributes("aria-label")).toBe("entity.reset-viewer");
+  it("drops the Reset button: the zoom readout resets the view", () => {
+    expect(floating().find('[data-testid="viewer-reset"]').exists()).toBe(
+      false,
+    );
+  });
+
+  it("shows the zoom between zoom out and zoom in, and resets on click", async () => {
+    const wrapper = floating({ zoomLevel: 45 });
+    const readout = wrapper.find('[data-testid="viewer-zoom-level"]');
+    expect(readout.text()).toBe("45%");
+    expect(readout.attributes("aria-label")).toBe("entity.reset-viewer");
+    const labels = wrapper
+      .findAll("button")
+      .map((button) => button.attributes("aria-label"));
+    expect(labels.indexOf("media-viewer.zoom-out")).toBe(
+      labels.indexOf("entity.reset-viewer") - 1,
+    );
+    expect(labels.indexOf("media-viewer.zoom-in")).toBe(
+      labels.indexOf("entity.reset-viewer") + 1,
+    );
+    await readout.trigger("click");
+    expect(wrapper.emitted("reset")).toHaveLength(1);
+  });
+
+  it("shows no zoom readout before the viewer reports a zoom", () => {
+    expect(floating().find('[data-testid="viewer-zoom-level"]').exists()).toBe(
+      false,
+    );
+  });
+
+  it("puts fullscreen last", () => {
+    const labels = floating({ zoomLevel: 100 })
+      .findAll("button")
+      .map((button) => button.attributes("aria-label"));
+    expect(labels.at(-1)).toBe("media-viewer.fullscreen");
   });
 
   it("keeps download in the floating tools", () => {
@@ -539,18 +593,64 @@ describe("ViewerToolbar - audio and video", () => {
   const av = (extra: Record<string, unknown> = {}) =>
     getWrapper({ ...getDefaultProps(), mode: "av", floating: true, ...extra });
 
-  it("floats at the top, clear of the player's own controls", () => {
+  it("floats at the bottom like the other modes", () => {
     const classes = av().find('[role="toolbar"]').classes();
-    expect(classes).toContain("top-(--viewer-float-offset)");
-    expect(classes).not.toContain("bottom-(--viewer-float-offset)");
+    expect(classes).toContain("bottom-(--viewer-float-offset)");
+    expect(classes).not.toContain("top-(--viewer-float-offset)");
   });
 
-  it("keeps the other modes at the bottom", () => {
+  it("shows play or pause and asks to toggle", async () => {
+    const wrapper = av({ playing: false });
+    const play = wrapper.find('[data-testid="viewer-play"]');
+    expect(play.attributes("aria-label")).toBe("media-viewer.play");
+    await play.trigger("click");
+    expect(wrapper.emitted("toggle-play")).toHaveLength(1);
     expect(
-      getWrapper({ ...getDefaultProps(), floating: true })
-        .find('[role="toolbar"]')
-        .classes(),
-    ).toContain("bottom-(--viewer-float-offset)");
+      av({ playing: true })
+        .find('[data-testid="viewer-play"]')
+        .attributes("aria-label"),
+    ).toBe("media-viewer.pause");
+  });
+
+  it("shows the elapsed time and the duration", () => {
+    const time = av({ currentTime: 65, duration: 3725 }).find(
+      '[data-testid="viewer-time"]',
+    );
+    expect(time.text()).toBe("1:05 / 1:02:05");
+    expect(time.classes()).toContain("tabular-nums");
+  });
+
+  it("seeks with a labelled slider", async () => {
+    const wrapper = av({ currentTime: 10, duration: 30 });
+    const seek = wrapper.find<HTMLInputElement>('[data-testid="viewer-seek"]');
+    expect(seek.attributes("type")).toBe("range");
+    expect(seek.attributes("max")).toBe("30");
+    expect(seek.element.value).toBe("10");
+    expect(seek.attributes("aria-valuetext")).toBe("0:10 / 0:30");
+    await seek.setValue("20");
+    expect(wrapper.emitted("seek")?.at(-1)).toEqual([20]);
+  });
+
+  it("mutes and unmutes", async () => {
+    const wrapper = av({ muted: false });
+    const mute = wrapper.find('[data-testid="viewer-mute"]');
+    expect(mute.attributes("aria-label")).toBe("media-viewer.mute");
+    expect(mute.attributes("aria-pressed")).toBe("false");
+    await mute.trigger("click");
+    expect(wrapper.emitted("toggle-mute")).toHaveLength(1);
+    expect(
+      av({ muted: true })
+        .find('[data-testid="viewer-mute"]')
+        .attributes("aria-label"),
+    ).toBe("media-viewer.unmute");
+  });
+
+  it("asks for fullscreen for a video", async () => {
+    const wrapper = av({ canFullscreen: true });
+    await wrapper
+      .find('[aria-label="media-viewer.fullscreen"]')
+      .trigger("click");
+    expect(wrapper.emitted("fullscreen")).toHaveLength(1);
   });
 
   it("shows the playback speed and steps to the next one", async () => {
@@ -574,5 +674,248 @@ describe("ViewerToolbar - audio and video", () => {
         .find('[data-testid="viewer-speed"]')
         .exists(),
     ).toBe(false);
+  });
+});
+
+describe("ViewerToolbar floating - folds tools into More as the viewer narrows", () => {
+  const REM = 16;
+  let resize: ((width: number) => void) | undefined;
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    document.documentElement.style.fontSize = `${REM}px`;
+    vi.stubGlobal(
+      "ResizeObserver",
+      class {
+        constructor(callback: ResizeObserverCallback) {
+          resize = (width) =>
+            callback(
+              [{ contentRect: { width } } as ResizeObserverEntry],
+              this as unknown as ResizeObserver,
+            );
+        }
+        observe() {}
+        disconnect() {}
+      },
+    );
+  });
+
+  const mountAt = async (
+    width: number | undefined,
+    extra: Record<string, unknown> = {},
+  ) => {
+    const wrapper = mount(ViewerToolbar, {
+      props: {
+        ...getDefaultProps(),
+        floating: true,
+        canRecrop: true,
+        ...extra,
+      },
+      attachTo: document.body,
+      global: {
+        mocks: { $t: (key: string) => key, $te: () => true },
+        stubs: {
+          BaseTooltip: {
+            template:
+              '<div class="tooltip-stub"><slot name="activator" :on="{}" /><slot /></div>',
+          },
+          SpinnerLoader: { template: "<div />" },
+          unicon: { template: "<i />" },
+          BaseContextMenu: {
+            template: '<div class="menu-stub"><slot /></div>',
+          },
+          BaseContextMenuItem: {
+            props: ["label", "icon"],
+            emits: ["clicked"],
+            template:
+              '<button class="menu-item" @click="$emit(\'clicked\')">{{ label }}</button>',
+          },
+        },
+      },
+    });
+    if (width !== undefined) resize?.(width);
+    await wrapper.vm.$nextTick();
+    return wrapper;
+  };
+  const has = (wrapper: Awaited<ReturnType<typeof mountAt>>, id: string) =>
+    wrapper.find(`[data-testid="${id}"]`).exists();
+  const menu = (wrapper: Awaited<ReturnType<typeof mountAt>>) =>
+    wrapper.findAll(".menu-item").map((item) => item.text());
+
+  it("shows every tool and no More when the viewer is wide", async () => {
+    const wrapper = await mountAt(50 * REM);
+    expect(has(wrapper, "viewer-rotate")).toBe(true);
+    expect(has(wrapper, "viewer-more")).toBe(false);
+  });
+
+  it("moves rotate and image operations into More first", async () => {
+    const wrapper = await mountAt(35 * REM);
+    expect(has(wrapper, "viewer-rotate")).toBe(false);
+    expect(has(wrapper, "open-iiif-operations-modal")).toBe(false);
+    expect(has(wrapper, "viewer-download")).toBe(true);
+    expect(menu(wrapper)).toEqual([
+      "media-viewer.rotate",
+      "iiif-operations-modal.title",
+    ]);
+  });
+
+  it("then download and recrop, keeping zoom and fullscreen inline", async () => {
+    const wrapper = await mountAt(20 * REM);
+    expect(has(wrapper, "viewer-download")).toBe(false);
+    expect(has(wrapper, "open-recrop-modal")).toBe(false);
+    expect(wrapper.find('[aria-label="media-viewer.zoom-in"]').exists()).toBe(
+      true,
+    );
+    expect(menu(wrapper)).toEqual([
+      "media-viewer.rotate",
+      "iiif-operations-modal.title",
+      "media-viewer.download",
+      "tooltip.media-viewer.recrop",
+    ]);
+  });
+
+  it("labels its More trigger and marks the menu it opens", async () => {
+    const more = (await mountAt(20 * REM)).find('[data-testid="viewer-more"]');
+    expect(more.text()).toContain("media-viewer.more");
+    expect(more.attributes("aria-haspopup")).toBe("menu");
+    expect(more.attributes("aria-expanded")).toBe("false");
+  });
+
+  it("runs the tools from the menu", async () => {
+    const wrapper = await mountAt(20 * REM);
+    const item = (label: string) =>
+      wrapper.findAll(".menu-item").find((entry) => entry.text() === label)!;
+    await item("media-viewer.rotate").trigger("click");
+    await item("media-viewer.download").trigger("click");
+    await item("tooltip.media-viewer.recrop").trigger("click");
+    expect(wrapper.emitted("rotate")).toHaveLength(1);
+    expect(wrapper.emitted("open-recrop-modal")).toHaveLength(1);
+    expect(mocks.downloadMediafile).toHaveBeenCalledWith(
+      "mediafile-1",
+      "original-test.jpg",
+    );
+  });
+
+  it("rotates through the viewer when floating", async () => {
+    const wrapper = await mountAt(50 * REM);
+    await wrapper.find('[data-testid="viewer-rotate"]').trigger("click");
+    expect(wrapper.emitted("rotate")).toHaveLength(1);
+  });
+
+  it("keeps the full bar outside the floating capsule", async () => {
+    const wrapper = await mountAt(20 * REM, { floating: false });
+    expect(has(wrapper, "viewer-rotate")).toBe(true);
+    expect(has(wrapper, "viewer-more")).toBe(false);
+  });
+});
+
+describe("ViewerToolbar floating - hides when idle", () => {
+  let stage: HTMLElement;
+  const mountOn = (extra: Record<string, unknown> = {}) => {
+    stage = document.createElement("div");
+    document.body.appendChild(stage);
+    return mount(ViewerToolbar, {
+      props: { ...getDefaultProps(), floating: true, ...extra },
+      attachTo: stage,
+      global: {
+        mocks: { $t: (key: string) => key, $te: () => true },
+        stubs: {
+          BaseTooltip: {
+            template:
+              '<div class="tooltip-stub"><slot name="activator" :on="{}" /><slot /></div>',
+          },
+          SpinnerLoader: { template: "<div />" },
+          unicon: { template: "<i />" },
+        },
+      },
+    });
+  };
+  const hidden = (wrapper: ReturnType<typeof mountOn>) =>
+    wrapper.find('[role="toolbar"]').classes().includes("opacity-0");
+  const idle = async () => {
+    vi.advanceTimersByTime(3000);
+    await nextTick();
+  };
+
+  beforeEach(() => vi.useFakeTimers());
+  afterEach(() => {
+    vi.useRealTimers();
+    document.body.innerHTML = "";
+  });
+
+  it("shows for 3 seconds, then fades out and lets clicks through", async () => {
+    const wrapper = mountOn();
+    expect(hidden(wrapper)).toBe(false);
+    vi.advanceTimersByTime(2999);
+    await nextTick();
+    expect(hidden(wrapper)).toBe(false);
+    await idle();
+    const classes = wrapper.find('[role="toolbar"]').classes();
+    expect(classes).toEqual(
+      expect.arrayContaining(["opacity-0", "pointer-events-none"]),
+    );
+    expect(classes).toEqual(
+      expect.arrayContaining([
+        "transition-opacity",
+        "duration-(--transition-duration-ui)",
+        "motion-reduce:transition-none",
+      ]),
+    );
+  });
+
+  it.each(["pointermove", "pointerdown"])(
+    "comes back on %s over the viewer, and hides 3 seconds after",
+    async (type) => {
+      const wrapper = mountOn();
+      await idle();
+      wrapper.element.parentElement!.dispatchEvent(new Event(type));
+      await nextTick();
+      expect(hidden(wrapper)).toBe(false);
+      await idle();
+      expect(hidden(wrapper)).toBe(true);
+    },
+  );
+
+  it("stays while the pointer is on it", async () => {
+    const wrapper = mountOn();
+    const toolbar = wrapper.find('[role="toolbar"]');
+    await toolbar.trigger("pointerenter");
+    await idle();
+    expect(hidden(wrapper)).toBe(false);
+    await toolbar.trigger("pointerleave");
+    await idle();
+    expect(hidden(wrapper)).toBe(true);
+  });
+
+  it("stays while focus is inside it", async () => {
+    const wrapper = mountOn();
+    const toolbar = wrapper.find('[role="toolbar"]');
+    await toolbar.trigger("focusin");
+    await idle();
+    expect(hidden(wrapper)).toBe(false);
+    await toolbar.trigger("focusout");
+    await idle();
+    expect(hidden(wrapper)).toBe(true);
+  });
+
+  it("stays while the viewer asks for it", async () => {
+    const wrapper = mountOn({ keepVisible: true });
+    await idle();
+    expect(hidden(wrapper)).toBe(false);
+  });
+
+  it("shows again when the file changes", async () => {
+    const wrapper = mountOn();
+    await idle();
+    await wrapper.setProps({ mediafileId: "mediafile-2" });
+    expect(hidden(wrapper)).toBe(false);
+    await idle();
+    expect(hidden(wrapper)).toBe(true);
+  });
+
+  it("never hides the full bar", async () => {
+    const wrapper = mountOn({ floating: false });
+    await idle();
+    expect(hidden(wrapper)).toBe(false);
   });
 });

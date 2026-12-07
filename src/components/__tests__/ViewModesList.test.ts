@@ -390,13 +390,23 @@ describe("ViewModesList", () => {
       expect(rows(wrapper)[1].attributes("aria-current")).toBeUndefined();
     });
 
-    it("shows a row in the preview on Enter or Space", async () => {
+    it("shows a row in the preview on Enter, and leaves Space to its checkbox", async () => {
       const wrapper = await mountWithOpenPreview();
 
       await rows(wrapper)[1].trigger("keydown", { key: "Enter" });
       expect(wrapper.vm.previewForEntity).toBe("entity2");
       await rows(wrapper)[0].trigger("keydown", { key: " " });
-      expect(wrapper.vm.previewForEntity).toBe("entity1");
+      expect(wrapper.vm.previewForEntity).toBe("entity2");
+    });
+
+    it("moves the preview with the arrow keys", async () => {
+      const wrapper = await mountWithOpenPreview();
+
+      expect(
+        rows(wrapper).filter((row) => row.attributes("tabindex") === "0"),
+      ).toHaveLength(1);
+      await rows(wrapper)[0].trigger("keydown", { key: "ArrowDown" });
+      expect(wrapper.vm.previewForEntity).toBe("entity2");
     });
 
     it("tells the library a preview is open beside the rows", async () => {

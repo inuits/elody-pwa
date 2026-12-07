@@ -317,9 +317,15 @@ const wrapperClasses = computed(() => [
     "grayscale brightness-95 !cursor-default": props.isDisabled,
     "font-semibold": isNew.value,
     "animate-pulse": props.loading,
-    "border-l-(length:--list-row-preview-border) border-l-accent":
-      isActiveListItem.value,
   },
+  props.previewComponentFeatureEnabled || isActiveListItem.value
+    ? "border-l-(length:--list-row-preview-border)"
+    : "",
+  isActiveListItem.value
+    ? "border-l-accent"
+    : props.previewComponentFeatureEnabled
+      ? "border-l-transparent"
+      : "",
 ]);
 </script>
 

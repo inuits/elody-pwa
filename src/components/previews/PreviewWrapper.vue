@@ -1,6 +1,6 @@
 <template>
-  <!-- preview-panel.md: the shared panel shell; one header with the title,
-       "Open detail page" and the close cross. -->
+  <!-- preview-panel.md: the shared panel shell; one header with the title
+       (a link to the detail page) and the close cross. -->
   <section
     role="complementary"
     :aria-labelledby="titleId"
@@ -12,8 +12,7 @@
       ref="header"
       data-cy="preview-header"
       tabindex="-1"
-      class="flex items-center gap-2 p-(--panel-header-pad) bg-surface-panel-header outline-none"
-      :class="{ 'sticky top-0 z-content-raised': isCompact }"
+      class="sticky top-0 z-content-raised flex items-center gap-2 p-(--panel-header-pad) bg-surface-panel-header outline-none"
     >
       <!-- full-screen on a small screen: back, where the thumb expects it -->
       <BaseButtonNew
@@ -25,20 +24,95 @@
         :aria-label="t('preview-component.close')"
         @click="close"
       />
+      <span
+        v-if="showsPager"
+        data-cy="preview-pager"
+        role="group"
+        :aria-label="t('entity-navigation.position-label')"
+        class="inline-flex items-center gap-0.5 shrink-0 rounded-pill bg-surface-muted p-(--stepper-pad)"
+      >
+        <BaseTooltip
+          position="bottom-start"
+          :tooltip-offset="4"
+          :show-delay="0"
+          :enable-auto-placement="false"
+        >
+          <template #activator="{ on, describedBy }">
+            <BaseButtonNew
+              v-on="on"
+              :aria-describedby="describedBy"
+              data-cy="preview-previous"
+              class="!size-(--stepper-button-size) !p-0 !rounded-pill disabled:!bg-transparent"
+              button-style="ghost"
+              :icon="DamsIcons.AngleLeft"
+              :aria-label="t('entity-navigation.open-previous')"
+              :disabled="position!.index <= 1"
+              @click="emit('step', -1)"
+            />
+          </template>
+          <span>{{ t("entity-navigation.open-previous") }}</span>
+        </BaseTooltip>
+        <span
+          data-cy="preview-position"
+          class="px-1.5 text-label font-bold text-text-muted whitespace-nowrap tabular-nums"
+          >{{ position!.index }} / {{ position!.total }}</span
+        >
+        <BaseTooltip
+          position="bottom-start"
+          :tooltip-offset="4"
+          :show-delay="0"
+          :enable-auto-placement="false"
+        >
+          <template #activator="{ on, describedBy }">
+            <BaseButtonNew
+              v-on="on"
+              :aria-describedby="describedBy"
+              data-cy="preview-next"
+              class="!size-(--stepper-button-size) !p-0 !rounded-pill disabled:!bg-transparent"
+              button-style="ghost"
+              :icon="DamsIcons.AngleRight"
+              :aria-label="t('entity-navigation.open-next')"
+              :disabled="position!.index >= position!.total"
+              @click="emit('step', 1)"
+            />
+          </template>
+          <span>{{ t("entity-navigation.open-next") }}</span>
+        </BaseTooltip>
+      </span>
       <h3
         :id="titleId"
         data-cy="preview-title"
         aria-live="polite"
         class="flex-1 min-w-0 truncate text-(length:--text-panel-title) font-bold text-text-panel-header"
       >
-        {{ title }}
+        <BaseTooltip
+          v-if="detailPath"
+          position="bottom-start"
+          :tooltip-offset="4"
+          :show-delay="0"
+          :enable-auto-placement="false"
+        >
+          <template #activator="{ on, describedBy }">
+            <RouterLink
+              v-on="on"
+              :aria-describedby="describedBy"
+              data-cy="preview-open-detail"
+              :to="detailPath"
+              class="inline-flex max-w-full items-center gap-1 align-middle hover:underline"
+            >
+              <span class="truncate">{{ title }}</span>
+              <unicon
+                aria-hidden="true"
+                class="shrink-0 text-text-muted"
+                name="arrow-up-right"
+                height="16"
+              />
+            </RouterLink>
+          </template>
+          <span>{{ t("preview-component.open-detail-page") }}</span>
+        </BaseTooltip>
+        <template v-else>{{ title }}</template>
       </h3>
-      <span
-        v-if="position && position.total > 1 && !listOnShow"
-        data-cy="preview-position"
-        class="shrink-0 text-table text-text-secondary"
-        >{{ position.index }} / {{ position.total }}</span
-      >
       <BaseContextMenuActions
         v-if="rowActions?.contextMenuActions"
         class="shrink-0"
@@ -51,42 +125,78 @@
         :refetch-entities="refetchEntities"
         :context-label="title"
       />
-      <BaseButtonNew
-        v-if="detailPath"
-        data-cy="preview-open-detail"
-        class="!w-auto shrink-0"
-        button-style="primary"
-        button-size="sm"
-        :icon="isCompact ? DamsIcons.Link : undefined"
-        :label="t('preview-component.open-detail-page')"
-        @click="router.push(detailPath)"
-      />
-      <BaseButtonNew
+      <BaseTooltip
+        v-if="hasInfo"
+        position="bottom-end"
+        :tooltip-offset="4"
+        :show-delay="0"
+        :enable-auto-placement="false"
+      >
+        <template #activator="{ on, describedBy }">
+          <BaseButtonNew
+            v-on="on"
+            :aria-describedby="describedBy"
+            data-cy="preview-toggle-info"
+            class="!w-auto shrink-0"
+            :class="{ '!bg-accent-wash !text-accent-dark': !previewInfoHidden }"
+            button-style="ghost"
+            button-size="sm"
+            :icon="DamsIcons.InfoCircle"
+            :aria-label="t('preview-component.info')"
+            :aria-pressed="!previewInfoHidden"
+            @click="previewInfoHidden = !previewInfoHidden"
+          />
+        </template>
+        <span>{{ t("preview-component.info") }}</span>
+      </BaseTooltip>
+      <BaseTooltip
         v-if="canHideList && !isCompact"
-        data-cy="preview-toggle-list"
-        class="!w-auto shrink-0"
-        button-style="ghost"
-        button-size="sm"
-        :icon="previewListHidden ? DamsIcons.CompressAlt : DamsIcons.ExpandAlt"
-        :aria-label="
-          t(
-            previewListHidden
-              ? 'preview-component.show-list'
-              : 'preview-component.hide-list',
-          )
-        "
-        @click="previewListHidden = !previewListHidden"
-      />
-      <BaseButtonNew
+        position="bottom-end"
+        :tooltip-offset="4"
+        :show-delay="0"
+        :enable-auto-placement="false"
+      >
+        <template #activator="{ on, describedBy }">
+          <BaseButtonNew
+            v-on="on"
+            :aria-describedby="describedBy"
+            data-cy="preview-toggle-list"
+            class="!w-auto shrink-0"
+            button-style="ghost"
+            button-size="sm"
+            :icon="
+              previewListHidden
+                ? DamsIcons.AngleDoubleRight
+                : DamsIcons.AngleDoubleLeft
+            "
+            :aria-label="listToggleLabel"
+            @click="previewListHidden = !previewListHidden"
+          />
+        </template>
+        <span>{{ listToggleLabel }}</span>
+      </BaseTooltip>
+      <BaseTooltip
         v-if="!isCompact"
-        data-cy="close-preview-component"
-        class="!w-auto shrink-0"
-        button-style="ghost"
-        button-size="sm"
-        :icon="DamsIcons.Cross"
-        :aria-label="t('preview-component.close')"
-        @click="close"
-      />
+        position="bottom-end"
+        :tooltip-offset="4"
+        :show-delay="0"
+        :enable-auto-placement="false"
+      >
+        <template #activator="{ on, describedBy }">
+          <BaseButtonNew
+            v-on="on"
+            :aria-describedby="describedBy"
+            data-cy="close-preview-component"
+            class="!w-auto shrink-0"
+            button-style="ghost"
+            button-size="sm"
+            :icon="DamsIcons.Cross"
+            :aria-label="t('preview-component.close')"
+            @click="close"
+          />
+        </template>
+        <span>{{ t("preview-component.close") }}</span>
+      </BaseTooltip>
     </header>
     <div
       v-if="previewLoading"
@@ -95,8 +205,16 @@
     >
       <spinner-loader theme="accent" :dimensions="10" />
     </div>
+    <div class="@container/preview">
     <div
-      class="primary-preview"
+      data-cy="preview-content"
+      :class="{
+        '@4xl/preview:grid @4xl/preview:grid-cols-[minmax(0,1fr)_var(--preview-info-width)]':
+          infoBeside,
+      }"
+    >
+    <div
+      class="primary-preview min-w-0"
       :class="{
         'px-4 pt-3':
           primaryPreviewElement &&
@@ -136,6 +254,8 @@
         :parent-entity-type="parentEntityType"
         :relation-type="relationType"
         :refetch-entities="refetchEntities"
+        :header-pager="showsPager"
+        :tall="viewerTall"
         @toggle-preview-component="
           (id: string) => emit('togglePreviewComponent', id)
         "
@@ -144,10 +264,13 @@
     <!-- ui_kits/clients: a hairline under the viewer, then the label/value
        rows inside the same panel. -->
     <div
+      v-if="!infoHidden"
       data-cy="preview-body"
       class="px-4 pt-2 mb-3.5"
       :class="{
         'mt-2 border-t border-border-subtle': hasViewerAbove,
+        '@4xl/preview:mt-0 @4xl/preview:mb-0 @4xl/preview:pb-3.5 @4xl/preview:border-t-0 @4xl/preview:border-l @4xl/preview:h-(--preview-viewer-height-tall) @4xl/preview:overflow-y-auto':
+          infoBeside,
         'grid grid-cols-[2fr_3fr] gap-x-4 items-start max-h-[calc(100vh-29rem)] overflow-y-auto':
           previewComponent.changesPreview,
       }"
@@ -181,6 +304,8 @@
           :entity="previewedEntity"
         />
       </div>
+    </div>
+    </div>
     </div>
     <div
       class="metadata-preview"
@@ -231,11 +356,12 @@ import useEntitySingle from "@/composables/useEntitySingle";
 import type { Context } from "@/composables/useBulkOperations";
 import SpinnerLoader from "@/components/SpinnerLoader.vue";
 import { getBasicMapProperties } from "@/utils/mapProperties";
-import { apolloClient, router } from "@/main";
+import { apolloClient } from "@/main";
 import HistoryDiffPreview from "./HistoryDiffPreview.vue";
 import { isCompact } from "@/composables/useNavMenu";
 import ChangesPreview from "./ChangesPreview.vue";
-import { previewListHidden } from "./usePreviewListHidden";
+import { previewInfoHidden, previewListHidden } from "./usePreviewListHidden";
+import BaseTooltip from "@/components/base/BaseTooltip.vue";
 
 const { t } = useI18n();
 const { loadDocument } = useImport();
@@ -271,10 +397,16 @@ const props = withDefaults(
 const emit = defineEmits<{
   (event: "closePreviewComponent"): void;
   (event: "togglePreviewComponent", entityId: string): void;
+  (event: "step", direction: 1 | -1): void;
 }>();
 
-const listOnShow = computed(
-  () => props.canHideList && !previewListHidden.value && !isCompact.value,
+const showsPager = computed(() => (props.position?.total ?? 0) > 1);
+const listToggleLabel = computed(() =>
+  t(
+    previewListHidden.value
+      ? "preview-component.show-list"
+      : "preview-component.hide-list",
+  ),
 );
 
 provide("IsPreviewElement", true);
@@ -356,6 +488,26 @@ const hasViewerAbove = computed<boolean>(
     props.previewComponent.type === PreviewTypes.Map ||
     (props.previewComponent.type === PreviewTypes.ColumnList &&
       !!primaryPreviewElement.value),
+);
+const hasInfo = computed<boolean>(
+  () =>
+    hasViewerAbove.value &&
+    !!metadataPreviewElement.value &&
+    props.previewComponent.type !== PreviewTypes.History,
+);
+const infoHidden = computed(() => hasInfo.value && previewInfoHidden.value);
+const infoBeside = computed(
+  () =>
+    hasInfo.value &&
+    !previewInfoHidden.value &&
+    props.previewComponent.type === PreviewTypes.MediaViewer &&
+    !props.previewComponent.changesPreview &&
+    !isCompact.value,
+);
+const viewerTall = computed(
+  () =>
+    !isCompact.value &&
+    ((props.canHideList && previewListHidden.value) || infoHidden.value),
 );
 const titleId = useId();
 const shellClasses = computed(() => {

@@ -2,9 +2,9 @@ import { mount, flushPromises } from "@vue/test-utils";
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import PreviewWrapper from "../PreviewWrapper.vue";
 import { ListItemCoverageTypes, PreviewTypes } from "@/generated-types/queries";
-import { apolloClient, router } from "@/main";
+import { apolloClient } from "@/main";
 import { isCompact } from "@/composables/useNavMenu";
-import { previewListHidden } from "../usePreviewListHidden";
+import { previewInfoHidden, previewListHidden } from "../usePreviewListHidden";
 
 vi.mock("vue-i18n", () => ({ useI18n: () => ({ t: (k: string) => k }) }));
 vi.mock("@/main", () => ({
@@ -48,15 +48,20 @@ const stubs = {
   "base-tooltip": BaseTooltipStub,
   EntityColumn: { template: '<div class="entity-column-stub" />' },
   ViewModesMap: { template: '<div class="map-stub" />' },
-  MediaViewerPreview: { template: '<div class="media-stub" />' },
+  MediaViewerPreview: {
+    name: "MediaViewerPreview",
+    props: ["tall"],
+    template: '<div class="media-stub" />',
+  },
   HistoryDiffPreview: { template: '<div class="history-stub" />' },
-  unicon: { template: "<i />", props: ["name", "height"] },
+  unicon: { name: "unicon", template: "<i />", props: ["name", "height"] },
   BaseButtonNew: {
     template:
-      '<button class="base-button-new-stub" :aria-label="ariaLabel">{{ label }}</button>',
-    props: ["label", "buttonSize", "buttonStyle", "ariaLabel"],
+      '<button class="base-button-new-stub" :aria-label="ariaLabel" :disabled="disabled">{{ label }}</button>',
+    props: ["label", "buttonSize", "buttonStyle", "ariaLabel", "disabled", "icon"],
   },
   SpinnerLoader: { template: '<div class="spinner-stub" />' },
+  RouterLink: { props: ["to"], template: '<a :href="to"><slot /></a>' },
   BaseContextMenuActions: {
     name: "BaseContextMenuActions",
     props: [
@@ -179,17 +184,25 @@ describe("PreviewWrapper panel shell header", () => {
     expect(wrapper.emitted("closePreviewComponent")).toBeTruthy();
   });
 
-  it("opens the detail page from the header", async () => {
+  it("links the title to the detail page instead of a separate button", async () => {
     const wrapper = getWrapper(
       { type: PreviewTypes.ColumnList },
       { detailPath: "/inscriptions/e1" },
     );
     await flushPromises();
-    const open = wrapper.find('[data-cy="preview-open-detail"]');
+    const title = wrapper.find('[data-cy="preview-title"]');
+    const link = title.find('[data-cy="preview-open-detail"]');
 
-    expect(open.text()).toBe("preview-component.open-detail-page");
-    await open.trigger("click");
-    expect(router.push).toHaveBeenCalledWith("/inscriptions/e1");
+    expect(link.element.tagName).toBe("A");
+    expect(link.attributes("href")).toBe("/inscriptions/e1");
+    expect(link.text()).toBe("Some title");
+    const icon = link.findComponent({ name: "unicon" });
+    expect(icon.props("name")).toBe("arrow-up-right");
+    expect(icon.attributes("aria-hidden")).toBe("true");
+    expect(title.text()).toContain("preview-component.open-detail-page");
+    expect(wrapper.findAll("button").map((b) => b.text())).not.toContain(
+      "preview-component.open-detail-page",
+    );
   });
 
   describe("with the previewed row's actions", () => {
@@ -219,20 +232,16 @@ describe("PreviewWrapper panel shell header", () => {
       });
     });
 
-    it("keeps Open detail page as a button beside that menu", async () => {
+    it("keeps the title link to the detail page beside that menu", async () => {
       const wrapper = mountWithActions();
       await flushPromises();
 
       expect(
-        wrapper.find('[data-cy="preview-menu-open-detail"]').exists(),
-      ).toBe(false);
-      const button = wrapper.find('[data-cy="preview-open-detail"]');
-      expect(button.exists()).toBe(true);
-      await button.trigger("click");
-      expect(router.push).toHaveBeenCalledWith("/mediafiles/e1");
+        wrapper.find('[data-cy="preview-open-detail"]').attributes("href"),
+      ).toBe("/mediafiles/e1");
     });
 
-    it("keeps the Open detail page button when the row has no actions", async () => {
+    it("keeps the title link when the row has no actions", async () => {
       const wrapper = getWrapper(
         { type: PreviewTypes.ColumnList },
         {
@@ -295,19 +304,54 @@ describe("PreviewWrapper panel shell header", () => {
     expect(wrapper.find('[data-cy="preview-position"]').text()).toBe("6 / 22");
   });
 
-  it("leaves the position to the list while the list is on show", async () => {
+  it("puts the pager before the title, also while the list is on show", async () => {
     const wrapper = getWrapper(
       { type: PreviewTypes.MediaViewer },
       { position: { index: 6, total: 22 }, canHideList: true },
     );
     await flushPromises();
-    const position = () => wrapper.find('[data-cy="preview-position"]');
+    const header = wrapper.find('[data-cy="preview-header"]').element;
+    const pager = wrapper.find('[data-cy="preview-pager"]').element;
+    const title = wrapper.find('[data-cy="preview-title"]').element;
 
-    expect(position().exists()).toBe(false);
-    previewListHidden.value = true;
+    expect(header.contains(pager)).toBe(true);
+    expect(
+      pager.compareDocumentPosition(title) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+  });
+
+  it("steps to the previous or next item from the pager", async () => {
+    const wrapper = getWrapper(
+      { type: PreviewTypes.MediaViewer },
+      { position: { index: 6, total: 22 } },
+    );
     await flushPromises();
-    expect(position().text()).toBe("6 / 22");
-    previewListHidden.value = false;
+
+    await wrapper.find('[data-cy="preview-previous"]').trigger("click");
+    await wrapper.find('[data-cy="preview-next"]').trigger("click");
+    expect(wrapper.emitted("step")).toEqual([[-1], [1]]);
+  });
+
+  it("disables the pager arrows at the ends of the list", async () => {
+    const first = getWrapper(
+      { type: PreviewTypes.MediaViewer },
+      { position: { index: 1, total: 22 } },
+    );
+    const last = getWrapper(
+      { type: PreviewTypes.MediaViewer },
+      { position: { index: 22, total: 22 } },
+    );
+    await flushPromises();
+
+    expect(
+      first.find('[data-cy="preview-previous"]').attributes("disabled"),
+    ).toBeDefined();
+    expect(
+      first.find('[data-cy="preview-next"]').attributes("disabled"),
+    ).toBeUndefined();
+    expect(
+      last.find('[data-cy="preview-next"]').attributes("disabled"),
+    ).toBeDefined();
   });
 
   it("shows no position for a single file", async () => {
@@ -317,7 +361,7 @@ describe("PreviewWrapper panel shell header", () => {
     );
     await flushPromises();
 
-    expect(wrapper.find('[data-cy="preview-position"]').exists()).toBe(false);
+    expect(wrapper.find('[data-cy="preview-pager"]').exists()).toBe(false);
   });
 
   it("offers no detail page when the list doesn't navigate", async () => {
@@ -592,6 +636,7 @@ describe("PreviewWrapper parent entity provide", () => {
     const injected = wrapper.findComponent(injector).vm.parentEntity;
     expect(injected?.value ?? injected).toEqual(entity);
   });
+
 });
 
 describe("PreviewWrapper metadata under the preview", () => {
@@ -687,5 +732,124 @@ describe("PreviewWrapper related list on top", () => {
     const column = wrapper.find(".primary-preview .entity-column-stub");
     expect(column.attributes("data-compact")).toBe("true");
     expect(column.attributes("data-label")).toBeUndefined();
+  });
+});
+
+describe("PreviewWrapper header stays in reach", () => {
+  it("is pinned to the top of the preview while its body scrolls", async () => {
+    const wrapper = getWrapper({ type: PreviewTypes.MediaViewer });
+    await flushPromises();
+    expect(wrapper.find('[data-cy="preview-header"]').classes()).toEqual(
+      expect.arrayContaining(["sticky", "top-0"]),
+    );
+  });
+
+  it("names every icon button in a tooltip", async () => {
+    const wrapper = getWrapper(
+      { type: PreviewTypes.MediaViewer },
+      { position: { index: 2, total: 4 }, canHideList: true },
+    );
+    await flushPromises();
+    for (const selector of [
+      "preview-previous",
+      "preview-next",
+      "preview-toggle-list",
+      "close-preview-component",
+    ]) {
+      const tooltip = wrapper
+        .find(`[data-cy="${selector}"]`)
+        .element.closest(".base-tooltip-stub");
+      expect(tooltip, selector).not.toBeNull();
+    }
+  });
+
+  it("shows the list toggle as a panel arrow, not a fullscreen icon", async () => {
+    const wrapper = getWrapper(
+      { type: PreviewTypes.MediaViewer },
+      { canHideList: true },
+    );
+    await flushPromises();
+    const icon = () =>
+      wrapper.findComponent('[data-cy="preview-toggle-list"]').props("icon");
+    expect(icon()).toBe("AngleDoubleLeft");
+    previewListHidden.value = true;
+    await flushPromises();
+    expect(icon()).toBe("AngleDoubleRight");
+    previewListHidden.value = false;
+  });
+});
+
+describe("PreviewWrapper info beside or under the viewer", () => {
+  const mountWithInfo = async (extra: Record<string, unknown> = {}) => {
+    vi.mocked(apolloClient.query).mockResolvedValue({
+      data: { PreviewElement: PRIMARY_PREVIEW_ELEMENT },
+    } as any);
+    const wrapper = getWrapper(
+      {
+        type: PreviewTypes.MediaViewer,
+        metadataPreviewQuery: "GetMetadataPreview",
+        ...extra,
+      },
+      { canHideList: true },
+    );
+    await flushPromises();
+    return wrapper;
+  };
+  const infoToggle = (wrapper: ReturnType<typeof getWrapper>) =>
+    wrapper.find('[data-cy="preview-toggle-info"]');
+  const viewer = (wrapper: ReturnType<typeof getWrapper>) =>
+    wrapper.findComponent({ name: "MediaViewerPreview" });
+
+  afterEach(() => {
+    previewInfoHidden.value = false;
+    previewListHidden.value = false;
+  });
+
+  it("offers an Info toggle, on by default", async () => {
+    const wrapper = await mountWithInfo();
+    expect(infoToggle(wrapper).attributes("aria-pressed")).toBe("true");
+    expect(wrapper.find(".metadata-preview").exists()).toBe(true);
+  });
+
+  it("hides the info and remembers it", async () => {
+    const wrapper = await mountWithInfo();
+    await infoToggle(wrapper).trigger("click");
+    expect(previewInfoHidden.value).toBe(true);
+    expect(wrapper.find('[data-cy="preview-body"]').exists()).toBe(false);
+    expect(infoToggle(wrapper).attributes("aria-pressed")).toBe("false");
+  });
+
+  it("offers no Info toggle without metadata", async () => {
+    const wrapper = getWrapper({ type: PreviewTypes.MediaViewer });
+    await flushPromises();
+    expect(infoToggle(wrapper).exists()).toBe(false);
+  });
+
+  it("puts the info beside the viewer once the preview is wide", async () => {
+    const wrapper = await mountWithInfo();
+    expect(
+      wrapper.find('[data-cy="preview-content"]').classes(),
+    ).toContain("@4xl/preview:grid-cols-[minmax(0,1fr)_var(--preview-info-width)]");
+  });
+
+  it("keeps the changes preview under the viewer", async () => {
+    const wrapper = await mountWithInfo({
+      changesPreview: { windowKey: "w" },
+    });
+    expect(
+      wrapper.find('[data-cy="preview-content"]').classes().join(" "),
+    ).not.toContain("@4xl/preview:grid-cols");
+  });
+
+  it("gives the viewer more height when the list or the info is hidden", async () => {
+    const wrapper = await mountWithInfo();
+    expect(viewer(wrapper).props("tall")).toBe(false);
+    previewInfoHidden.value = true;
+    await flushPromises();
+    expect(viewer(wrapper).props("tall")).toBe(true);
+    previewInfoHidden.value = false;
+    previewListHidden.value = true;
+    await flushPromises();
+    expect(viewer(wrapper).props("tall")).toBe(true);
   });
 });

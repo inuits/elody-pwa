@@ -85,6 +85,7 @@
             groupEnd?.hasMore,
             groupEnd?.loading,
             rowsSelectPreview,
+            entity && rowTabindex(entity.id),
           ]"
         >
           <div
@@ -100,14 +101,13 @@
             :is="entity.componentTag"
             :to="entity.componentPath"
             class="list-item-table block min-w-min text-inherit hover:text-inherit hover:no-underline"
-            :tabindex="rowsSelectPreview ? 0 : undefined"
+            :ref="(element) => registerRow(entity.id, element)"
+            :tabindex="rowTabindex(entity.id)"
             :aria-current="
               rowsSelectPreview && entity.isPreviewOpen ? 'true' : undefined
             "
             @click="onRowClick(entity)"
-            @keydown.enter.space.self="
-              (event: KeyboardEvent) => onRowKey(event, entity)
-            "
+            @keydown="(event: KeyboardEvent) => onRowKey(event, entity)"
           >
             <TableViewRow
               :item-id="entity.id"
@@ -190,6 +190,7 @@
           :row-actions="previewRowActions"
           :position="previewPosition"
           :can-hide-list="rowsSelectPreview"
+          @step="stepPreview"
           @close-preview-component="closePreviewComponent"
           @toggle-preview-component="(id) => togglePreviewComponent(id)"
         />
@@ -339,6 +340,9 @@ const {
   rowsSelectPreview,
   listHidden,
   previewPosition,
+  stepPreview,
+  registerRow,
+  rowTabindex,
   onRowClick,
   onRowKey,
   previewRowActions,

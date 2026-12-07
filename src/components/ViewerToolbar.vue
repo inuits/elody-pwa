@@ -1,13 +1,18 @@
 <template>
   <div
+    ref="toolbarRef"
     role="toolbar"
+    @pointerenter="pointerOn = true"
+    @pointerleave="pointerOn = false"
+    @focusin="focusIn = true"
+    @focusout="focusIn = false"
     :aria-label="$t('media-viewer.toolbar')"
     :class="
       floating
         ? [
-            mode === 'av'
-              ? 'top-(--viewer-float-offset)'
-              : 'bottom-(--viewer-float-offset)',
+            'bottom-(--viewer-float-offset)',
+            'transition-opacity duration-(--transition-duration-ui) ease-(--ease-ui) motion-reduce:transition-none',
+            { 'opacity-0 pointer-events-none': !shown },
             'absolute left-1/2 -translate-x-1/2 z-[5] flex items-center gap-1 p-(--viewer-float-padding) max-w-[calc(100%-2*var(--viewer-float-offset))] overflow-x-auto rounded-pill bg-background-light border border-border-subtle shadow-overlay',
           ]
         : 'absolute w-full bg-background-light z-[5] px-2 shadow-sm flex justify-between items-center gap-1 h-(--viewer-toolbar-height) max-md:bottom-0 max-md:overflow-x-auto'
@@ -24,8 +29,103 @@
       >
         <img :src="logo.src" :alt="logo.alt ?? ''" class="h-6" />
       </a>
+      <template v-if="mode === 'av'">
+        <BaseTooltip
+          position="top"
+          :tooltip-offset="8"
+          :enable-auto-placement="false"
+          :show-delay="0"
+        >
+          <template #activator="{ on, describedBy }">
+            <div v-on="on" :aria-describedby="describedBy" class="flex">
+              <button
+                type="button"
+                class="viewer-button"
+                data-testid="viewer-play"
+                :aria-label="$t(playKey)"
+                @click="emit('toggle-play')"
+              >
+                <unicon
+                  :name="playing ? Unicons.Pause.name : Unicons.Play.name"
+                  height="20"
+                />
+              </button>
+            </div>
+          </template>
+          <span>{{ $t(playKey) }}</span>
+        </BaseTooltip>
+        <span
+          data-testid="viewer-time"
+          class="px-1 text-table text-text-body whitespace-nowrap tabular-nums"
+          >{{ timeLabel }}</span
+        >
+        <input
+          type="range"
+          class="viewer-seek"
+          data-testid="viewer-seek"
+          min="0"
+          step="any"
+          :max="duration"
+          :value="currentTime"
+          :aria-label="$t('media-viewer.seek')"
+          :aria-valuetext="timeLabel"
+          @input="
+            emit('seek', Number(($event.target as HTMLInputElement).value))
+          "
+        />
+        <BaseTooltip
+          position="top"
+          :tooltip-offset="8"
+          :enable-auto-placement="false"
+          :show-delay="0"
+        >
+          <template #activator="{ on, describedBy }">
+            <div v-on="on" :aria-describedby="describedBy" class="flex">
+              <button
+                type="button"
+                class="viewer-button"
+                data-testid="viewer-mute"
+                :aria-label="$t(muteKey)"
+                :aria-pressed="muted"
+                @click="emit('toggle-mute')"
+              >
+                <unicon
+                  :name="muted ? 'volume-mute' : Unicons.AudioThumbnail.name"
+                  height="20"
+                />
+              </button>
+            </div>
+          </template>
+          <span>{{ $t(muteKey) }}</span>
+        </BaseTooltip>
+        <BaseTooltip
+          position="top"
+          :tooltip-offset="8"
+          :enable-auto-placement="false"
+          :show-delay="0"
+        >
+          <template #activator="{ on, describedBy }">
+            <div v-on="on" :aria-describedby="describedBy" class="flex">
+              <button
+                type="button"
+                class="viewer-button viewer-button--text tabular-nums"
+                data-testid="viewer-speed"
+                :aria-label="
+                  $t('media-viewer.playback-speed', { rate: speedLabel })
+                "
+                @click="emit('update:playbackRate', nextPlaybackRate)"
+              >
+                {{ speedLabel }}
+              </button>
+            </div>
+          </template>
+          <span>{{
+            $t("media-viewer.playback-speed", { rate: speedLabel })
+          }}</span>
+        </BaseTooltip>
+      </template>
       <BaseTooltip
-        v-if="mode === 'image' || mode === 'pdf'"
+        v-if="mode !== 'av'"
         position="top"
         :tooltip-offset="8"
         :enable-auto-placement="false"
@@ -34,17 +134,39 @@
         <template #activator="{ on, describedBy }">
           <div v-on="on" :aria-describedby="describedBy" class="flex">
             <button
-              ref="fullPageRef"
+              ref="zoomOutRef"
               type="button"
               class="viewer-button"
-              :aria-label="$t('media-viewer.fullscreen')"
-              @click="$emit('fullscreen')"
+              :aria-label="$t('media-viewer.zoom-out')"
+              @click="$emit('zoom-out')"
             >
-              <unicon :name="Unicons.Desktop.name" height="20" />
+              <unicon :name="Unicons.SearchMinus.name" height="20" />
             </button>
           </div>
         </template>
-        <span>{{ $t("media-viewer.fullscreen") }}</span>
+        <span>{{ $t("media-viewer.zoom-out") }}</span>
+      </BaseTooltip>
+      <BaseTooltip
+        v-if="floating && mode !== 'av' && zoomLevel !== undefined"
+        position="top"
+        :tooltip-offset="8"
+        :enable-auto-placement="false"
+        :show-delay="0"
+      >
+        <template #activator="{ on, describedBy }">
+          <div v-on="on" :aria-describedby="describedBy" class="flex">
+            <button
+              type="button"
+              class="viewer-button viewer-button--text tabular-nums"
+              data-testid="viewer-zoom-level"
+              :aria-label="$t('entity.reset-viewer')"
+              @click="emit('reset')"
+            >
+              {{ zoomLevel }}%
+            </button>
+          </div>
+        </template>
+        <span>{{ $t("entity.reset-viewer") }}</span>
       </BaseTooltip>
       <BaseTooltip
         v-if="mode !== 'av'"
@@ -69,29 +191,7 @@
         <span>{{ $t("media-viewer.zoom-in") }}</span>
       </BaseTooltip>
       <BaseTooltip
-        v-if="mode !== 'av'"
-        position="top"
-        :tooltip-offset="8"
-        :enable-auto-placement="false"
-        :show-delay="0"
-      >
-        <template #activator="{ on, describedBy }">
-          <div v-on="on" :aria-describedby="describedBy" class="flex">
-            <button
-              ref="zoomOutRef"
-              type="button"
-              class="viewer-button"
-              :aria-label="$t('media-viewer.zoom-out')"
-              @click="$emit('zoom-out')"
-            >
-              <unicon :name="Unicons.SearchMinus.name" height="20" />
-            </button>
-          </div>
-        </template>
-        <span>{{ $t("media-viewer.zoom-out") }}</span>
-      </BaseTooltip>
-      <BaseTooltip
-        v-if="mode === 'image'"
+        v-if="mode === 'image' && isInline(3)"
         position="top"
         :tooltip-offset="8"
         :enable-auto-placement="false"
@@ -105,6 +205,7 @@
               class="viewer-button"
               data-testid="viewer-rotate"
               :aria-label="$t('media-viewer.rotate')"
+              @click="floating && emit('rotate')"
             >
               <unicon :name="Unicons.Redo.name" height="20" />
             </button>
@@ -174,7 +275,7 @@
       </BaseTooltip>
 
       <BaseTooltip
-        v-if="mediafileId && !downloadImageLoadingRef"
+        v-if="mediafileId && !downloadImageLoadingRef && isInline(2)"
         position="top"
         :tooltip-offset="8"
         :enable-auto-placement="false"
@@ -203,34 +304,7 @@
       />
 
       <BaseTooltip
-        v-if="mode === 'av'"
-        position="top"
-        :tooltip-offset="8"
-        :enable-auto-placement="false"
-        :show-delay="0"
-      >
-        <template #activator="{ on, describedBy }">
-          <div v-on="on" :aria-describedby="describedBy" class="flex">
-            <button
-              type="button"
-              class="viewer-button viewer-button--text tabular-nums"
-              data-testid="viewer-speed"
-              :aria-label="
-                $t('media-viewer.playback-speed', { rate: speedLabel })
-              "
-              @click="emit('update:playbackRate', nextPlaybackRate)"
-            >
-              {{ speedLabel }}
-            </button>
-          </div>
-        </template>
-        <span>{{
-          $t("media-viewer.playback-speed", { rate: speedLabel })
-        }}</span>
-      </BaseTooltip>
-
-      <BaseTooltip
-        v-if="canRecrop"
+        v-if="canRecrop && isInline(2)"
         position="top"
         :tooltip-offset="8"
         :enable-auto-placement="false"
@@ -269,7 +343,10 @@
     <div v-if="$slots.navigation && !floating" class="flex items-center">
       <slot name="navigation" />
     </div>
-    <div v-if="mode === 'pdf'" class="flex items-center gap-1 text-table">
+    <div
+      v-if="mode === 'pdf' && pageCount > 1"
+      class="flex items-center gap-1 text-table"
+    >
       <BaseTooltip
         position="top"
         :tooltip-offset="8"
@@ -300,7 +377,7 @@
         :aria-label="$t('pagination.page-number')"
         @change="changePage"
       />
-      <span class="text-neutral-700">/ {{ pageCount }}</span>
+      <span class="whitespace-nowrap text-neutral-700">/ {{ pageCount }}</span>
       <BaseTooltip
         position="top"
         :tooltip-offset="8"
@@ -325,6 +402,7 @@
     </div>
     <div v-else-if="mode === 'image'" class="flex items-center gap-1">
       <BaseTooltip
+        v-if="isInline(3)"
         position="top-end"
         :tooltip-offset="8"
         :enable-auto-placement="false"
@@ -347,30 +425,8 @@
           {{ $t("iiif-operations-modal.title") }}
         </span>
       </BaseTooltip>
-      <BaseTooltip
-        v-if="floating"
-        position="top-end"
-        :tooltip-offset="8"
-        :enable-auto-placement="false"
-        :show-delay="0"
-      >
-        <template #activator="{ on, describedBy }">
-          <div v-on="on" :aria-describedby="describedBy" class="flex">
-            <button
-              ref="homeRef"
-              type="button"
-              class="viewer-button"
-              data-testid="viewer-reset"
-              :aria-label="$t('entity.reset-viewer')"
-            >
-              <unicon :name="Unicons.FocusTarget.name" height="20" />
-            </button>
-          </div>
-        </template>
-        <span>{{ $t("entity.reset-viewer") }}</span>
-      </BaseTooltip>
       <button
-        v-else
+        v-if="!floating"
         ref="homeRef"
         type="button"
         class="viewer-button viewer-button--text"
@@ -378,16 +434,70 @@
         {{ $t("entity.reset-viewer") }}
       </button>
     </div>
+    <template v-if="moreItems.length">
+      <button
+        type="button"
+        data-testid="viewer-more"
+        class="viewer-button viewer-button--text gap-1"
+        aria-haspopup="menu"
+        :aria-expanded="isMenuOpen"
+        @click.stop.prevent="toggleMenu"
+        @keydown.down.prevent="openMenu"
+      >
+        {{ $t("media-viewer.more") }}
+        <unicon
+          :name="isMenuOpen ? Unicons.AngleUp.name : Unicons.AngleDown.name"
+          height="16"
+          aria-hidden="true"
+        />
+      </button>
+      <BaseContextMenu :context-menu="menu.getContextMenu()">
+        <BaseContextMenuItem
+          v-for="item in moreItems"
+          :key="item.labelKey"
+          :icon="item.icon"
+          :label="$t(item.labelKey)"
+          @clicked="runFromMenu(item.run)"
+        />
+      </BaseContextMenu>
+    </template>
+    <BaseTooltip
+      v-if="
+        mode === 'image' || mode === 'pdf' || (mode === 'av' && canFullscreen)
+      "
+      position="top"
+      :tooltip-offset="8"
+      :enable-auto-placement="false"
+      :show-delay="0"
+    >
+      <template #activator="{ on, describedBy }">
+        <div v-on="on" :aria-describedby="describedBy" class="flex">
+          <button
+            ref="fullPageRef"
+            type="button"
+            class="viewer-button"
+            :aria-label="$t('media-viewer.fullscreen')"
+            @click="$emit('fullscreen')"
+          >
+            <unicon :name="Unicons.Desktop.name" height="20" />
+          </button>
+        </div>
+      </template>
+      <span>{{ $t("media-viewer.fullscreen") }}</span>
+    </BaseTooltip>
   </div>
 </template>
 
 <script setup lang="ts">
-import { ref, computed, onMounted } from "vue";
+import { ref, computed, onBeforeUnmount, onMounted, watch } from "vue";
 import { Unicons } from "../types";
 import { useBaseModal } from "@/composables/useBaseModal";
 import { ModalStyle, TypeModals } from "@/generated-types/queries";
 import BaseTooltip from "@/components/base/BaseTooltip.vue";
 import SpinnerLoader from "@/components/SpinnerLoader.vue";
+import BaseContextMenu from "@/components/base/BaseContextMenu.vue";
+import BaseContextMenuItem from "@/components/base/BaseContextMenuItem.vue";
+import { ContextMenuHandler } from "@/components/context-menu-actions/ContextMenuHandler";
 import { useMediafileCrop } from "@/composables/useMediafileCrop";
 import { useMediafileDownload } from "@/composables/useMediafileDownload";
 
@@ -413,8 +523,22 @@ const props = withDefaults(
     logo?: { src: string; href: string; alt?: string };
     floating?: boolean;
     playbackRate?: number;
+    zoomLevel?: number;
+    playing?: boolean;
+    muted?: boolean;
+    currentTime?: number;
+    duration?: number;
+    canFullscreen?: boolean;
+    keepVisible?: boolean;
   }>(),
-  { mode: "image", page: 1, pageCount: 1, playbackRate: 1 },
+  {
+    mode: "image",
+    page: 1,
+    pageCount: 1,
+    playbackRate: 1,
+    currentTime: 0,
+    duration: 0,
+  },
 );
 
 const emit = defineEmits<{
@@ -432,7 +556,31 @@ const emit = defineEmits<{
   (event: "zoom-out"): void;
   (event: "change-page", page: number): void;
   (event: "update:playbackRate", rate: number): void;
+  (event: "rotate"): void;
+  (event: "reset"): void;
+  (event: "toggle-play"): void;
+  (event: "toggle-mute"): void;
+  (event: "seek", time: number): void;
 }>();
+
+const formatTime = (seconds: number): string => {
+  const total = Math.floor(Number.isFinite(seconds) ? seconds : 0);
+  const pad = (value: number) => String(value).padStart(2, "0");
+  const hours = Math.floor(total / 3600);
+  const minutes = Math.floor((total % 3600) / 60);
+  return hours
+    ? `${hours}:${pad(minutes)}:${pad(total % 60)}`
+    : `${minutes}:${pad(total % 60)}`;
+};
+const timeLabel = computed(
+  () => `${formatTime(props.currentTime)} / ${formatTime(props.duration)}`,
+);
+const playKey = computed(() =>
+  props.playing ? "media-viewer.pause" : "media-viewer.play",
+);
+const muteKey = computed(() =>
+  props.muted ? "media-viewer.unmute" : "media-viewer.mute",
+);
 
 const PLAYBACK_RATES = [0.5, 0.75, 1, 1.25, 1.5, 2];
 const speedLabel = computed(() => `${props.playbackRate}×`);
@@ -463,7 +611,116 @@ const canCrop = computed(() =>
 const { downloadMediafile, downloadLoading: downloadImageLoadingRef } =
   useMediafileDownload();
 
+const toolbarRef = ref<HTMLElement>();
+const viewerWidth = ref<number>();
+let resizeObserver: ResizeObserver | undefined;
+const TIER_WIDTHS_REM = { 2: 28, 3: 42 };
+const tier = computed(() => {
+  if (!props.floating || viewerWidth.value === undefined) return 3;
+  const rem =
+    parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
+  if (viewerWidth.value >= TIER_WIDTHS_REM[3] * rem) return 3;
+  if (viewerWidth.value >= TIER_WIDTHS_REM[2] * rem) return 2;
+  return 1;
+});
+const isInline = (priority: 2 | 3) => priority <= tier.value;
+
+const moreItems = computed(() =>
+  [
+    {
+      show: props.mode === "image",
+      priority: 3 as const,
+      labelKey: "media-viewer.rotate",
+      icon: Unicons.Redo.name,
+      run: () => emit("rotate"),
+    },
+    {
+      show: props.mode === "image",
+      priority: 3 as const,
+      labelKey: "iiif-operations-modal.title",
+      icon: Unicons.ImageResizeLandscape.name,
+      run: () => openIiifOperationsModal(),
+    },
+    {
+      show: Boolean(props.mediafileId),
+      priority: 2 as const,
+      labelKey: "media-viewer.download",
+      icon: Unicons.Download.name,
+      run: () => downloadImage(),
+    },
+    {
+      show: Boolean(props.canRecrop),
+      priority: 2 as const,
+      labelKey: "tooltip.media-viewer.recrop",
+      icon: Unicons.Crop.name,
+      run: () => emit("open-recrop-modal"),
+    },
+  ].filter((item) => item.show && !isInline(item.priority)),
+);
+
+const menu = ref(new ContextMenuHandler());
+const isMenuOpen = computed(
+  () => menu.value.getContextMenu()?.isVisible ?? false,
+);
+const openMenu = (event: Event) =>
+  menu.value.openContextMenu(
+    { x: 0, y: 0 },
+    event.currentTarget as HTMLElement,
+  );
+const toggleMenu = (event: Event) => {
+  if (isMenuOpen.value) menu.value.closeContextMenu();
+  else openMenu(event);
+};
+const runFromMenu = (run: () => void) => {
+  menu.value.closeContextMenu();
+  run();
+};
+
+const IDLE_DELAY = 3000;
+const idle = ref(false);
+const pointerOn = ref(false);
+const focusIn = ref(false);
+let idleTimer: ReturnType<typeof setTimeout> | undefined;
+const wake = () => {
+  idle.value = false;
+  clearTimeout(idleTimer);
+  idleTimer = setTimeout(() => (idle.value = true), IDLE_DELAY);
+};
+const shown = computed(
+  () =>
+    !idle.value ||
+    pointerOn.value ||
+    focusIn.value ||
+    isMenuOpen.value ||
+    props.keepVisible,
+);
+watch(
+  () => props.mediafileId,
+  () => props.floating && wake(),
+);
+
+let stage: HTMLElement | undefined;
+onBeforeUnmount(() => {
+  resizeObserver?.disconnect();
+  clearTimeout(idleTimer);
+  stage?.removeEventListener("pointermove", wake, true);
+  stage?.removeEventListener("pointerdown", wake, true);
+});
+
 onMounted(() => {
+  const viewer = toolbarRef.value?.parentElement;
+  if (props.floating && viewer) {
+    stage = viewer;
+    stage.addEventListener("pointermove", wake, true);
+    stage.addEventListener("pointerdown", wake, true);
+    wake();
+  }
+  if (props.floating && viewer && typeof ResizeObserver !== "undefined") {
+    resizeObserver = new ResizeObserver(([entry]) => {
+      viewerWidth.value = entry.contentRect.width;
+    });
+    resizeObserver.observe(viewer);
+  }
   emit("update:zoomIn", zoomInRef.value);
   emit("update:zoomOut", zoomOutRef.value);
   emit("update:fullPage", fullPageRef.value);

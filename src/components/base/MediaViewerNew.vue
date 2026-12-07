@@ -1,5 +1,8 @@
 <template>
-  <div class="flex h-full checkboard select-none">
+  <div
+    class="flex h-full select-none"
+    :class="canBeTransparent ? 'checkboard' : 'bg-surface-muted'"
+  >
     <div
       v-if="
         !loading &&
@@ -103,6 +106,7 @@
           mediafileSelectionState[mediafileViewerContext].selectedMediafile
         "
         media-type="Audio"
+        :hide-filename="hideFilename"
       />
       <PDFViewer
         v-if="viewerType === ElodyViewers.Pdf"
@@ -241,6 +245,7 @@ const props = defineProps<{
   refetchEntities?: () => Promise<void>;
   // The host has its own way between the files (the preview's thumbnail strip).
   hideNavigation?: boolean;
+  hideFilename?: boolean;
 }>();
 
 const emit = defineEmits<{
@@ -388,6 +393,17 @@ const displayProcessingImage = computed<boolean>(() => {
   );
   return hasTranscodeFilename ? false : true;
 });
+
+const TRANSPARENT_MIMETYPES = [
+  "image/png",
+  "image/gif",
+  "image/webp",
+  "image/svg+xml",
+  "image/tiff",
+];
+const canBeTransparent = computed(() =>
+  TRANSPARENT_MIMETYPES.includes(mimetype.value),
+);
 
 const viewerType = computed<ElodyViewers | undefined>(() =>
   getViewerForMimetype(mimetype.value),

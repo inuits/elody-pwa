@@ -733,6 +733,17 @@ describe("ListItem", () => {
       );
     });
 
+    it("reserves the marker's width on every row, so opening one doesn't shift it", () => {
+      const closed = row(shallowMount(ListItem, { props: rowProps })).classes();
+      expect(closed).toEqual(
+        expect.arrayContaining([
+          "border-l-(length:--list-row-preview-border)",
+          "border-l-transparent",
+        ]),
+      );
+      expect(closed).not.toContain("border-l-accent");
+    });
+
     it("marks the previewed row with an accent left border and no wash", () => {
       const wrapper = shallowMount(ListItem, {
         props: { ...rowProps, previewComponentCurrentActive: true },

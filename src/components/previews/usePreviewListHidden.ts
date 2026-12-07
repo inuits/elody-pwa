@@ -1,11 +1,10 @@
 import { ref, watch } from "vue";
 
-const STORAGE_KEY = "elody-preview-list-hidden";
+const persistedFlag = (storageKey: string) => {
+  const flag = ref<boolean>(localStorage.getItem(storageKey) === "true");
+  watch(flag, (value) => localStorage.setItem(storageKey, String(value)));
+  return flag;
+};
 
-export const previewListHidden = ref<boolean>(
-  localStorage.getItem(STORAGE_KEY) === "true",
-);
-
-watch(previewListHidden, (hidden) =>
-  localStorage.setItem(STORAGE_KEY, String(hidden)),
-);
+export const previewListHidden = persistedFlag("elody-preview-list-hidden");
+export const previewInfoHidden = persistedFlag("elody-preview-info-hidden");

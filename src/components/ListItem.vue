@@ -719,12 +719,23 @@ const wrapperClasses = computed(() => {
         ? "border-accent"
         : "border-border-subtle"
       : "",
-    {
-      "border-l-(length:--list-row-preview-border) border-l-accent":
-        !isGridMode.value && isActiveListItem.value,
-    },
+    !isGridMode.value && (reservesMarker.value || isActiveListItem.value)
+      ? "border-l-(length:--list-row-preview-border)"
+      : "",
+    !isGridMode.value && isActiveListItem.value
+      ? "border-l-accent"
+      : reservesMarker.value
+        ? "border-l-transparent"
+        : "",
   ];
 });
+
+const reservesMarker = computed<boolean>(
+  () =>
+    !isGridMode.value &&
+    !props.isPreview &&
+    props.previewComponentFeatureEnabled,
+);
 
 const isActiveListItem = computed<boolean>(() => {
   if (

@@ -180,12 +180,13 @@ describe("TextViewer - toolbar and warning", () => {
   };
   const ViewerToolbarStub = {
     name: "ViewerToolbar",
-    props: ["mode", "mediafileId", "originalFilename", "floating"],
-    emits: ["zoom-in", "zoom-out"],
+    props: ["mode", "mediafileId", "originalFilename", "floating", "zoomLevel"],
+    emits: ["zoom-in", "zoom-out", "reset"],
     template:
       "<div>" +
       '<button data-testid="zoom-in" @click="$emit(\'zoom-in\')" />' +
       '<button data-testid="zoom-out" @click="$emit(\'zoom-out\')" />' +
+      '<button data-testid="reset" @click="$emit(\'reset\')" />' +
       "</div>",
   };
   const getWrapper = async (text = "Hello") => {
@@ -237,6 +238,16 @@ describe("TextViewer - toolbar and warning", () => {
     await wrapper.find("[data-testid='zoom-out']").trigger("click");
     await wrapper.find("[data-testid='zoom-out']").trigger("click");
     expect(contentSize(wrapper)).toBe("75%");
+  });
+
+  it("shows its zoom in the toolbar and goes back to 100% on reset", async () => {
+    const wrapper = await getWrapper();
+    const toolbar = () => wrapper.findComponent(ViewerToolbarStub);
+    expect(toolbar().props("zoomLevel")).toBe(100);
+    await wrapper.find("[data-testid='zoom-in']").trigger("click");
+    expect(toolbar().props("zoomLevel")).toBe(125);
+    await wrapper.find("[data-testid='reset']").trigger("click");
+    expect(contentSize(wrapper)).toBe("100%");
   });
 
   it("keeps the zoom between half and triple size", async () => {

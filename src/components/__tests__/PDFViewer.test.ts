@@ -25,10 +25,13 @@ const ViewerToolbarStub = {
     "mediafileId",
     "originalFilename",
     "floating",
+    "zoomLevel",
   ],
-  emits: ["fullscreen"],
+  emits: ["fullscreen", "zoom-in", "reset"],
   template:
-    '<button data-testid="fullscreen" @click="$emit(\'fullscreen\')" />',
+    '<div><button data-testid="fullscreen" @click="$emit(\'fullscreen\')" />' +
+    '<button data-testid="zoom-in" @click="$emit(\'zoom-in\')" />' +
+    '<button data-testid="reset" @click="$emit(\'reset\')" /></div>',
 };
 
 const getWrapper = () =>
@@ -49,6 +52,17 @@ describe("PDFViewer - toolbar", () => {
     await flushPromises();
     const toolbar = wrapper.findComponent(ViewerToolbarStub);
     expect(toolbar.props("mode")).toBe("pdf");
+  });
+
+  it("shows its zoom in the toolbar and goes back to 100% on reset", async () => {
+    const wrapper = getWrapper();
+    await flushPromises();
+    const toolbar = () => wrapper.findComponent(ViewerToolbarStub);
+    expect(toolbar().props("zoomLevel")).toBe(100);
+    await wrapper.find('[data-testid="zoom-in"]').trigger("click");
+    expect(toolbar().props("zoomLevel")).toBe(120);
+    await wrapper.find('[data-testid="reset"]').trigger("click");
+    expect(toolbar().props("zoomLevel")).toBe(100);
   });
 
   it("floats the toolbar over the page, like the image viewer", async () => {

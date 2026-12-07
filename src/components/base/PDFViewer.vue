@@ -19,8 +19,10 @@
       :page-count="numPages"
       :mediafile-id="props.source?.id"
       :original-filename="props.source?.intialValues?.original_filename"
+      :zoom-level="Math.round(scale * 100)"
       @zoom-in="zoomIn"
       @zoom-out="zoomOut"
+      @reset="resetZoom"
       @fullscreen="toggleFullscreen"
       @change-page="onChangePage"
     />
@@ -230,6 +232,10 @@ function zoomIn(): void {
 }
 function zoomOut(): void {
   scale.value = Math.max(MIN_SCALE, +(scale.value - 0.2).toFixed(2));
+  queueRenderPage(pageNum.value);
+}
+function resetZoom(): void {
+  scale.value = 1;
   queueRenderPage(pageNum.value);
 }
 
