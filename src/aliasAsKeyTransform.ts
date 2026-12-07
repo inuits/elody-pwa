@@ -13,7 +13,9 @@ const keyArgument = (value: string): ArgumentNode => ({
 const findSelection = (field: FieldNode, name: string) =>
   field.selectionSet?.selections.find(
     (selection): selection is FieldNode =>
-      selection.kind === Kind.FIELD && !selection.alias && selection.name.value === name,
+      selection.kind === Kind.FIELD &&
+      !selection.alias &&
+      selection.name.value === name,
   );
 
 const inputArgument = (value: string): ArgumentNode => ({
@@ -30,7 +32,11 @@ const explicitKey = (field: FieldNode) => {
 };
 
 // A bare selection (no input) gets the default too; Apollo caches sibling metaData by field name + arguments.
-const withDefaultInput = (field: FieldNode, name: string, value: string): FieldNode => {
+const withDefaultInput = (
+  field: FieldNode,
+  name: string,
+  value: string,
+): FieldNode => {
   if (!field.selectionSet) return field;
   const existing = findSelection(field, name);
   if (existing?.arguments?.length) return field;
@@ -51,19 +57,26 @@ const addPanelMetadataDefaults = (field: FieldNode): FieldNode => {
   const alias = field.alias?.value;
   const withKey = alias ? withDefaultInput(field, "key", alias) : field;
   const key = explicitKey(withKey);
-  return key ? withDefaultInput(withKey, "label", `metadata.labels.${key}`) : withKey;
+  return key
+    ? withDefaultInput(withKey, "label", `metadata.labels.${key}`)
+    : withKey;
 };
 
 // The key argument must reach the cache too: Apollo stores fields by name + arguments, not by alias.
 const addKeyArgument = (field: FieldNode, alias: string): FieldNode => {
-  if (field.arguments?.some((argument) => argument.name.value === "key")) return field;
-  return { ...field, arguments: [...(field.arguments ?? []), keyArgument(alias)] };
+  if (field.arguments?.some((argument) => argument.name.value === "key"))
+    return field;
+  return {
+    ...field,
+    arguments: [...(field.arguments ?? []), keyArgument(alias)],
+  };
 };
 
 export const aliasAsKeyTransform = new DocumentTransform((document) =>
   visit(document, {
     Field(field) {
-      if (PANEL_METADATA_FIELDS.has(field.name.value)) return addPanelMetadataDefaults(field);
+      if (PANEL_METADATA_FIELDS.has(field.name.value))
+        return addPanelMetadataDefaults(field);
       if (!field.alias) return;
       if (field.name.value === "keyValue")
         return addKeyArgument(field, field.alias.value);
@@ -101,4 +114,3 @@ export const panelMetadataTypePolicies: TypePolicies = Object.fromEntries(
     },
   ]),
 );
-

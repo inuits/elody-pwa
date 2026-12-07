@@ -14,7 +14,9 @@ const normalize = (query: string) => print(gql(query));
 describe("aliasAsKeyTransform", () => {
   it("adds the alias as key when an aliased metaData has none", () => {
     expect(
-      transform(`query Q { panel { premiere_date: metaData { label(input: "x") } } }`),
+      transform(
+        `query Q { panel { premiere_date: metaData { label(input: "x") } } }`,
+      ),
     ).toBe(
       normalize(
         `query Q { panel { premiere_date: metaData { label(input: "x") key(input: "premiere_date") } } }`,
@@ -45,9 +47,7 @@ describe("aliasAsKeyTransform", () => {
   });
 
   it("adds the key inside fragments", () => {
-    expect(
-      transform(`fragment F on Panel { title: metaData { label } }`),
-    ).toBe(
+    expect(transform(`fragment F on Panel { title: metaData { label } }`)).toBe(
       normalize(
         `fragment F on Panel { title: metaData { label(input: "metadata.labels.title") key(input: "title") } }`,
       ),
@@ -56,7 +56,9 @@ describe("aliasAsKeyTransform", () => {
 
   it("adds the alias as key argument when an aliased keyValue has none", () => {
     expect(
-      transform(`query Q { intialValues { premiere_date: keyValue(source: metadata) } }`),
+      transform(
+        `query Q { intialValues { premiere_date: keyValue(source: metadata) } }`,
+      ),
     ).toBe(
       normalize(
         `query Q { intialValues { premiere_date: keyValue(source: metadata, key: "premiere_date") } }`,
@@ -76,7 +78,9 @@ describe("aliasAsKeyTransform", () => {
 
   it("defaults the label to metadata.labels.<key>", () => {
     expect(
-      transform(`query Q { panel { title: metaData { inputField { type } } } }`),
+      transform(
+        `query Q { panel { title: metaData { inputField { type } } } }`,
+      ),
     ).toBe(
       normalize(
         `query Q { panel { title: metaData { inputField { type } key(input: "title") label(input: "metadata.labels.title") } } }`,
@@ -86,7 +90,9 @@ describe("aliasAsKeyTransform", () => {
 
   it("derives the default label from an explicit key", () => {
     expect(
-      transform(`query Q { panel { owner: metaData { key(input: "person") } } }`),
+      transform(
+        `query Q { panel { owner: metaData { key(input: "person") } } }`,
+      ),
     ).toBe(
       normalize(
         `query Q { panel { owner: metaData { key(input: "person") label(input: "metadata.labels.person") } } }`,
@@ -111,7 +117,9 @@ describe("aliasAsKeyTransform", () => {
 
   it("ignores aliased label and key siblings", () => {
     expect(
-      transform(`query Q { panel { title: metaData { other: label(input: "x") alt: key(input: "y") } } }`),
+      transform(
+        `query Q { panel { title: metaData { other: label(input: "x") alt: key(input: "y") } } }`,
+      ),
     ).toBe(
       normalize(
         `query Q { panel { title: metaData { other: label(input: "x") alt: key(input: "y") key(input: "title") label(input: "metadata.labels.title") } } }`,
@@ -128,8 +136,12 @@ describe("aliasAsKeyTransform", () => {
   });
 
   it("caches aliased metaData siblings separately", () => {
-    const cache = new InMemoryCache({ typePolicies: panelMetadataTypePolicies });
-    const query = gql(`query Q { form { first_name: metaData { inputField(type: text) { validation { value } } } email: metaData { inputField(type: text) { validation { value } } } } }`);
+    const cache = new InMemoryCache({
+      typePolicies: panelMetadataTypePolicies,
+    });
+    const query = gql(
+      `query Q { form { first_name: metaData { inputField(type: text) { validation { value } } } email: metaData { inputField(type: text) { validation { value } } } } }`,
+    );
     const field = (value: string[]) => ({
       __typename: "PanelMetaData",
       inputField: {
@@ -149,6 +161,9 @@ describe("aliasAsKeyTransform", () => {
     });
     const form = cache.readQuery<any>({ query }).form;
     expect(form.first_name.inputField.validation.value).toEqual(["required"]);
-    expect(form.email.inputField.validation.value).toEqual(["required", "email"]);
+    expect(form.email.inputField.validation.value).toEqual([
+      "required",
+      "email",
+    ]);
   });
 });
