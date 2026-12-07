@@ -327,12 +327,16 @@ const {
   togglePreviewForListItem,
 );
 
-// "Open detail page" in the preview header, for lists that navigate.
 const previewDetailPath = computed(() => {
   const entity = refEntities.value.find(
     (entity) => entity.id === previewForEntity.value,
   );
-  if (!entity || props.actionOnClick !== ActionOnClick.Navigate) return;
+  if (
+    !entity ||
+    (props.actionOnClick !== ActionOnClick.Navigate &&
+      props.actionOnClick !== ActionOnClick.OpenPreview)
+  )
+    return;
   return getLinkSettings(entity, props.listItemRouteName, true).path;
 });
 

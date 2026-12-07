@@ -2,6 +2,7 @@ import { describe, it, expect, vi } from "vitest";
 import { flushPromises, mount } from "@vue/test-utils";
 import ViewModesTable from "../ViewModesTable.vue";
 import {
+  ActionOnClick,
   type Entity,
   ListItemCoverageTypes,
   PreviewTypes,
@@ -47,7 +48,10 @@ vi.mock(
   "@/components/library/view-modes/composables/useEntityListHelpers",
   () => ({
     useEntityListHelpers: () => ({
-      getLinkSettings: () => ({ tag: "div", path: undefined }),
+      getLinkSettings: (entity: { id: string }) => ({
+        tag: "div",
+        path: `/user/${entity.id}`,
+      }),
       isEntityDisabled: () => false,
       entityWrapperHandler,
       getButtons: () => ({ contextMenu: { delete: { label: "delete" } } }),
@@ -343,6 +347,17 @@ describe("ViewModesTable rows while the preview beside them is open", () => {
         entityType: "user",
       }),
     );
+  });
+
+  it.each([
+    [ActionOnClick.Navigate, "/user/u1"],
+    [ActionOnClick.OpenPreview, "/user/u1"],
+    [ActionOnClick.OpenInModal, undefined],
+  ])("links the preview title to the detail page when rows %s", async (actionOnClick, path) => {
+    const wrapper = await mountWithOpenPreview({ actionOnClick });
+    expect(
+      wrapper.findComponent({ name: "PreviewWrapper" }).props("detailPath"),
+    ).toBe(path);
   });
 
   it("gives the preview all the room when the list is hidden", async () => {
