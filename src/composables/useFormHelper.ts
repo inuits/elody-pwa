@@ -15,6 +15,7 @@ import { useInheritedRelations } from "./useInheritedRelations";
 
 const forms = ref<{ [key: string]: FormContext<any> }>({});
 const editableFields = ref<{ [key: string]: string[] }>({});
+const repeatableFields = ref<{ [formId: string]: string[] }>({});
 const bulkEditRelationModes = ref<{ [formId: string]: BulkEditModes }>({});
 const bulkEditClearedFields = ref<{ [formId: string]: string[] }>({});
 const teaserMetadataSaved = ref<{ [key: string]: object }>({});
@@ -173,6 +174,13 @@ const useFormHelper = () => {
     const newKeys = keys.filter((k) => !currentKeys.includes(k));
     if (newKeys.length === 0) return;
     editableFields.value[formId] = [...currentKeys, ...newKeys];
+  };
+
+  const addRepeatableMetadataKeys = (keys: string[], formId: string): void => {
+    const currentKeys = repeatableFields.value[formId] || [];
+    const newKeys = keys.filter((k) => !currentKeys.includes(k));
+    if (newKeys.length === 0) return;
+    repeatableFields.value[formId] = [...currentKeys, ...newKeys];
   };
 
   const route = useRoute();
@@ -521,22 +529,40 @@ const useFormHelper = () => {
     return relations;
   };
 
+  const loadedRepetitions = (
+    repetitions: unknown,
+  ): Record<string, unknown>[] => {
+    if (!repetitions || typeof repetitions !== "object") return [];
+    return Object.values(repetitions).filter(
+      (repetition): repetition is Record<string, unknown> =>
+        !!repetition &&
+        typeof repetition === "object" &&
+        Object.values(repetition).some(
+          (value) => value !== undefined && value !== null,
+        ),
+    );
+  };
+
   const parseMetadataWithRepeatableValues = (
     metadata: MetadataValuesInput[],
     repeatableMetadataValues: any,
+    formId: string,
   ): MetadataValuesInput[] => {
-    Object.keys(repeatableMetadataValues).forEach((panelKey: string) => {
-      const associatedMetadataItemIndex: number = metadata.findIndex(
-        (metadataItem: MetadataValuesInput) => metadataItem.key === panelKey,
-      );
-      if (!associatedMetadataItemIndex || associatedMetadataItemIndex === -1)
-        return;
-      metadata[associatedMetadataItemIndex].value = [
-        ...Object.values(repeatableMetadataValues[panelKey]),
-      ];
-    });
+    const repeatableKeys = new Set([
+      ...(repeatableFields.value[formId] ?? []),
+      ...Object.keys(repeatableMetadataValues ?? {}),
+    ]);
 
-    return metadata;
+    return metadata.flatMap((metadataItem: MetadataValuesInput) => {
+      if (!repeatableKeys.has(metadataItem.key)) return [metadataItem];
+
+      const repetitions = loadedRepetitions(
+        repeatableMetadataValues?.[metadataItem.key],
+      );
+      if (repetitions.length === 0) return [];
+
+      return [{ ...metadataItem, value: repetitions }];
+    });
   };
 
   const extractMainValuesFromEntityValues = (
@@ -596,10 +622,11 @@ const useFormHelper = () => {
         uuid,
       );
 
-    if (repeatableMetadataValues && metadata)
+    if (metadata)
       metadata = parseMetadataWithRepeatableValues(
         metadata,
         repeatableMetadataValues,
+        uuid,
       );
 
     return { metadata, relations, updateOnlyRelations };
@@ -793,6 +820,7 @@ const useFormHelper = () => {
     getEditableMetadataKeys,
     getKeyBasedOnInputField,
     addEditableMetadataKeys,
+    addRepeatableMetadataKeys,
     editableFields,
     createEntityValues,
     formContainsValues,

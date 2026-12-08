@@ -23,6 +23,7 @@ import { useFieldValidation } from "@/components/metadata/useFieldValidation";
 import { getTranslatedMessage } from "@/helpers";
 import { useFormHelper } from "@/composables/useFormHelper";
 import { useFieldLock } from "@/composables/useFieldLock";
+import { seedRepeatableFieldValue } from "@/composables/useRepeatableFields";
 import {
   getMultilingualProvideKey,
   type MultilingualFieldProvide,
@@ -252,6 +253,8 @@ export const useMetadataWrapper = (
       `${ValidationFields.RelationValues}.`,
     );
     if (!isRelationValuesBound) fieldValueProxy.value = newValue;
+    if (props.repeatablePanelConfig?.isRepeatable)
+      seedRepeatableFieldValue(field, field.value.value);
     determineFieldPermissions();
   });
 

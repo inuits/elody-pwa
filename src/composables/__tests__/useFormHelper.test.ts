@@ -231,10 +231,17 @@ describe("useFormHelper", () => {
 });
 
 describe("useFormHelper - getEditableMetadataKeys", () => {
-  const makePanelMetaData = (key: string, relationType?: string, isMetadataField?: boolean) => ({
+  const makePanelMetaData = (
+    key: string,
+    relationType?: string,
+    isMetadataField?: boolean,
+  ) => ({
     __typename: "PanelMetaData" as const,
     key,
-    inputField: { relationType: relationType ?? null, isMetadataField: isMetadataField ?? null },
+    inputField: {
+      relationType: relationType ?? null,
+      isMetadataField: isMetadataField ?? null,
+    },
   });
 
   it("excludes relation fields from editable metadata keys", () => {
@@ -249,9 +256,16 @@ describe("useFormHelper - getEditableMetadataKeys", () => {
 
   it("includes relation field when isMetadataField is true", () => {
     const columnList = {
-      ref_booking_agency: makePanelMetaData("ref_booking_agency", "refBookingAgency", true),
+      ref_booking_agency: makePanelMetaData(
+        "ref_booking_agency",
+        "refBookingAgency",
+        true,
+      ),
     };
-    const keys = getEditableMetadataKeys(columnList, "test-include-metadata-relation");
+    const keys = getEditableMetadataKeys(
+      columnList,
+      "test-include-metadata-relation",
+    );
     expect(keys).toContain("ref_booking_agency");
   });
 
@@ -671,5 +685,115 @@ describe("parseRelationMetadataForFormSubmit", () => {
 
     expect(relations[0].metadata).toEqual([{ key: "past", value: true }]);
     expect(relations[1].metadata).toEqual([{ key: "past", value: true }]);
+  });
+});
+
+describe("useFormHelper - repeatable groups in form submit", () => {
+  const { parseFormValuesToFormInput, addRepeatableMetadataKeys } =
+    useFormHelper();
+
+  const submitMetadata = (
+    formId: string,
+    intialValues: Record<string, unknown>,
+    repeatablePanels?: Record<string, unknown>,
+  ) => {
+    const editableKeys = Object.keys(intialValues);
+    addEditableMetadataKeys(editableKeys, formId);
+    addRepeatableMetadataKeys(
+      editableKeys.filter((key) => key.endsWith("_group")),
+      formId,
+    );
+    const values = {
+      intialValues: {
+        ...intialValues,
+        ...(repeatablePanels ? { "repeatable-panels": repeatablePanels } : {}),
+      },
+      relationValues: {},
+    } as any;
+    return parseFormValuesToFormInput(formId, values).metadata;
+  };
+
+  it("submits a loaded group even when unchanged", () => {
+    const metadata = submitMetadata(
+      "repeatable-unchanged",
+      { title: "Title", isbn_group: [{ isbn: "90-6213-281-2" }] },
+      { isbn_group: [{ isbn: "90-6213-281-2", invalid_isbn: [] }] },
+    );
+
+    expect(metadata).toEqual([
+      { key: "title", value: "Title" },
+      {
+        key: "isbn_group",
+        value: [{ isbn: "90-6213-281-2", invalid_isbn: [] }],
+      },
+    ]);
+  });
+
+  it("does not submit groups whose panel values are not loaded", () => {
+    const metadata = submitMetadata(
+      "repeatable-not-loaded",
+      {
+        title: "Title",
+        isbn_group: [{ isbn: "90-6213-281-2" }],
+        biblioprint_group: [{ label_type: "VF 2*4" }],
+      },
+      {
+        isbn_group: [{ isbn: undefined, invalid_isbn: undefined }],
+        biblioprint_group: [undefined],
+      },
+    );
+
+    expect(metadata).toEqual([{ key: "title", value: "Title" }]);
+  });
+
+  it("does not submit empty groups as an empty string when the panels were reset", () => {
+    const metadata = submitMetadata("repeatable-reset", {
+      title: "Title",
+      isbn_group: [{ isbn: "90-6213-281-2" }],
+      ean_group: "",
+    });
+
+    expect(metadata).toEqual([{ key: "title", value: "Title" }]);
+  });
+
+  it("submits a group the user changed", () => {
+    const metadata = submitMetadata(
+      "repeatable-changed",
+      { title: "Title", isbn_group: [{ isbn: "90-6213-281-2" }] },
+      {
+        isbn_group: [{ isbn: "90-6213-281-2" }, { isbn: "978-90-6213-281-9" }],
+      },
+    );
+
+    expect(metadata).toEqual([
+      { key: "title", value: "Title" },
+      {
+        key: "isbn_group",
+        value: [{ isbn: "90-6213-281-2" }, { isbn: "978-90-6213-281-9" }],
+      },
+    ]);
+  });
+
+  it("submits a group the user emptied", () => {
+    const metadata = submitMetadata(
+      "repeatable-emptied",
+      { isbn_group: [{ isbn: "90-6213-281-2" }] },
+      { isbn_group: [{ isbn: "" }] },
+    );
+
+    expect(metadata).toEqual([{ key: "isbn_group", value: [{ isbn: "" }] }]);
+  });
+
+  it("submits a changed group that is the first editable key", () => {
+    const metadata = submitMetadata(
+      "repeatable-first-key",
+      { ean_group: "", title: "Title" },
+      { ean_group: [{ ean: "5410000000000" }] },
+    );
+
+    expect(metadata).toEqual([
+      { key: "ean_group", value: [{ ean: "5410000000000" }] },
+      { key: "title", value: "Title" },
+    ]);
   });
 });
