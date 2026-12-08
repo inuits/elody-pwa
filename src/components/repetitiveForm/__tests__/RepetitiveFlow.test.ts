@@ -58,6 +58,18 @@ vi.mock("@/composables/useBaseNotification", () => ({
     displayErrorNotification: notificationMocks.displayErrorNotification,
   }),
 }));
+const errorCodeMocks = vi.hoisted(() => ({
+  getMessageAndCodeFromErrorString: vi.fn(async (error: string) => ({
+    code: undefined,
+    message: error,
+  })),
+}));
+vi.mock("@/composables/useErrorCodes", () => ({
+  useErrorCodes: () => ({
+    getMessageAndCodeFromErrorString:
+      errorCodeMocks.getMessageAndCodeFromErrorString,
+  }),
+}));
 vi.mock("@/components/repetitiveForm/RepetitiveStepModal.vue", () => ({
   default: {
     name: "RepetitiveStepModal",
@@ -965,6 +977,7 @@ describe("RepetitiveFlow — metadataOnly step", () => {
     await finish(wrapper);
     await flushPromises();
     expect(manageMocks.addRelations).toHaveBeenCalledWith({
+      context: { skipGlobalErrorHandling: true },
       entityId: "org-1",
       relations: [
         {
@@ -1013,12 +1026,14 @@ describe("RepetitiveFlow — metadataOnly step", () => {
     const metadata = [{ key: "roles", value: ["booker_admin"] }];
     expect(manageMocks.addRelations).toHaveBeenCalledTimes(2);
     expect(manageMocks.addRelations).toHaveBeenNthCalledWith(1, {
+      context: { skipGlobalErrorHandling: true },
       entityId: "org-1",
       relations: [
         { key: "user-1", type: "refUsers", editStatus: "new", metadata },
       ],
     });
     expect(manageMocks.addRelations).toHaveBeenNthCalledWith(2, {
+      context: { skipGlobalErrorHandling: true },
       entityId: "org-1",
       relations: [
         { key: "user-2", type: "refUsers", editStatus: "new", metadata },
@@ -1098,6 +1113,51 @@ describe("RepetitiveFlow — metadataOnly step", () => {
     // the overview stays open so the staged branches survive a retry
     expect(overview(wrapper).exists()).toBe(true);
   });
+
+  it("shows an error code's translation instead of the raw code string", async () => {
+    const raw = "W5011 | message:Not allowed - Not allowed";
+    errorCodeMocks.getMessageAndCodeFromErrorString.mockResolvedValueOnce({
+      code: "W5011",
+      message: "Validation failed: Not allowed",
+    });
+    manageMocks.addRelations.mockRejectedValue({
+      graphQLErrors: [
+        { extensions: { response: { status: 400, body: { message: raw } } } },
+      ],
+    });
+    const wrapper = getMetadataOnlyWrapper();
+    await pickUserAndSubmitRole(wrapper);
+    await finish(wrapper);
+    await flushPromises();
+
+    expect(
+      errorCodeMocks.getMessageAndCodeFromErrorString,
+    ).toHaveBeenCalledWith(raw);
+    expect(notificationMocks.displayErrorNotification).toHaveBeenCalledTimes(1);
+    expect(notificationMocks.displayErrorNotification).toHaveBeenCalledWith(
+      "repetitiveForm.finish-failed-title",
+      "Validation failed: Not allowed",
+    );
+  });
+
+  // the global error interceptor always reports these, whatever the context
+  it.each([401, 500])(
+    "leaves a %i to the global error handling",
+    async (status) => {
+      manageMocks.addRelations.mockRejectedValue({
+        graphQLErrors: [
+          { extensions: { response: { status, body: { message: "boom" } } } },
+        ],
+      });
+      const wrapper = getMetadataOnlyWrapper();
+      await pickUserAndSubmitRole(wrapper);
+      await finish(wrapper);
+      await flushPromises();
+
+      expect(notificationMocks.displayErrorNotification).not.toHaveBeenCalled();
+      expect(overview(wrapper).exists()).toBe(true);
+    },
+  );
 
   it("does not commit to an empty host id when the host entity cannot be resolved", async () => {
     routeMocks.id = undefined;

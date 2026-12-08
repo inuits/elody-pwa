@@ -415,6 +415,8 @@ export const useRepetitiveForm = () => {
               ...(metadata.length ? { metadata } : {}),
             },
           ],
+          // RepetitiveFlow reports a failed commit itself
+          context: { skipGlobalErrorHandling: true },
         });
       }
     }

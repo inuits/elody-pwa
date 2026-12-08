@@ -183,6 +183,7 @@ import useEntitySingle from "@/composables/useEntitySingle";
 import { useModalActions } from "@/composables/useModalActions";
 import { useConfirmModal } from "@/composables/useConfirmModal";
 import { useBaseNotification } from "@/composables/useBaseNotification";
+import { useErrorCodes } from "@/composables/useErrorCodes";
 import { asString } from "@/helpers";
 import { useAsyncAction } from "@/composables/useAsyncAction";
 import { useBlockingLoader } from "@/composables/useBlockingLoader";
@@ -223,6 +224,7 @@ const { getEntityUuid } = useEntitySingle();
 const { getCallbackFunctions } = useModalActions();
 const { confirm } = useConfirmModal();
 const { displayErrorNotification } = useBaseNotification();
+const { getMessageAndCodeFromErrorString } = useErrorCodes();
 const { run } = useAsyncAction();
 const { deleteEntity } = useManageEntities();
 const { startBlocking, stopBlocking } = useBlockingLoader();
@@ -473,6 +475,13 @@ const commitFailureText = (error: any): string =>
   error?.message ||
   "repetitiveForm.finish-failed-description";
 
+// the global error interceptor reports these whatever the request's context
+const isReportedGlobally = (error: any): boolean => {
+  const extensions = error?.graphQLErrors?.[0]?.extensions;
+  const status = Number(extensions?.response?.status ?? extensions?.statusCode);
+  return status === 401 || status >= 500;
+};
+
 const onFinish = async () => {
   if (isCommitting.value) return;
   // a flow opened from the menu has no host; it only needs one to link to
@@ -491,11 +500,12 @@ const onFinish = async () => {
     if (hostEntityId.value)
       await store.commitPendingHostRelations(hostEntityId.value);
   } catch (error: any) {
-    displayErrorNotification(
-      "repetitiveForm.finish-failed-title",
+    isCommitting.value = false;
+    if (isReportedGlobally(error)) return;
+    const { message } = await getMessageAndCodeFromErrorString(
       commitFailureText(error),
     );
-    isCommitting.value = false;
+    displayErrorNotification("repetitiveForm.finish-failed-title", message);
     return;
   }
   isCommitting.value = false;

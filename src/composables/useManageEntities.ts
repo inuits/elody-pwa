@@ -19,6 +19,7 @@ type CreateEntityParams = {
 type AddRelationsParams = {
   entityId: string;
   relations: BaseRelationValuesInput[];
+  context?: Record<string, unknown>;
 };
 
 export const useManageEntities = () => {
@@ -62,6 +63,7 @@ export const useManageEntities = () => {
   const addRelations = async ({
     entityId,
     relations,
+    context,
   }: AddRelationsParams): Promise<void> => {
     if (relations.length === 0) return;
     const mutation = await loadDocument("AddEntityRelations");
@@ -72,6 +74,7 @@ export const useManageEntities = () => {
         relations,
         collection: Collection.Entities,
       },
+      context,
     });
   };
 

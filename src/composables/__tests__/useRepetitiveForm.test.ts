@@ -761,6 +761,7 @@ describe("useRepetitiveForm", () => {
     store.completeMetadataOnlyStep();
     await store.commitPendingHostRelations("org-1");
     expect(mocks.addRelations).toHaveBeenCalledWith({
+      context: { skipGlobalErrorHandling: true },
       entityId: "org-1",
       relations: [
         {
@@ -788,6 +789,7 @@ describe("useRepetitiveForm", () => {
     store.completeMetadataOnlyStep(); // finishes the branch (pushes to branches)
     await store.commitPendingHostRelations("org-1");
     expect(mocks.addRelations).toHaveBeenCalledWith({
+      context: { skipGlobalErrorHandling: true },
       entityId: "org-1",
       relations: [
         {
@@ -803,6 +805,23 @@ describe("useRepetitiveForm", () => {
     });
   });
 
+  // RepetitiveFlow reports a failed commit itself; the global error toast
+  // on top of it showed the same failure twice
+  it("commitPendingHostRelations opts out of the global error handling", async () => {
+    const store = useRepetitiveForm();
+    store.initFlow(configWithMetadataOnlyStep());
+    store.pickExisting([{ id: "user-1" }]);
+    store.completeStep(); // role step
+    store.stagePendingHostRelation(store.activeStep()!, {});
+    store.completeMetadataOnlyStep();
+    await store.commitPendingHostRelations("org-1");
+    expect(mocks.addRelations).toHaveBeenCalledWith(
+      expect.objectContaining({
+        context: { skipGlobalErrorHandling: true },
+      }),
+    );
+  });
+
   it("commitPendingHostRelations omits metadata when no field values are given", async () => {
     const store = useRepetitiveForm();
     store.initFlow(configWithMetadataOnlyStep());
@@ -812,6 +831,7 @@ describe("useRepetitiveForm", () => {
     store.completeMetadataOnlyStep();
     await store.commitPendingHostRelations("org-1");
     expect(mocks.addRelations).toHaveBeenCalledWith({
+      context: { skipGlobalErrorHandling: true },
       entityId: "org-1",
       relations: [{ key: "user-1", type: "refUsers", editStatus: "new" }],
     });
@@ -853,6 +873,7 @@ describe("useRepetitiveForm", () => {
     await store.commitPendingHostRelations("user-1");
     expect(mocks.addRelations).toHaveBeenCalledTimes(1);
     expect(mocks.addRelations).toHaveBeenCalledWith({
+      context: { skipGlobalErrorHandling: true },
       entityId: "user-1",
       relations: [
         {
@@ -949,12 +970,14 @@ describe("useRepetitiveForm", () => {
     ];
     expect(mocks.addRelations).toHaveBeenCalledTimes(2);
     expect(mocks.addRelations).toHaveBeenNthCalledWith(1, {
+      context: { skipGlobalErrorHandling: true },
       entityId: "org-1",
       relations: [
         { key: "user-1", type: "refUsers", editStatus: "new", metadata },
       ],
     });
     expect(mocks.addRelations).toHaveBeenNthCalledWith(2, {
+      context: { skipGlobalErrorHandling: true },
       entityId: "org-1",
       relations: [
         { key: "user-2", type: "refUsers", editStatus: "new", metadata },
@@ -975,6 +998,7 @@ describe("useRepetitiveForm", () => {
     await store.commitPendingHostRelations("org-1");
     expect(mocks.addRelations).toHaveBeenCalledTimes(1);
     expect(mocks.addRelations).toHaveBeenCalledWith({
+      context: { skipGlobalErrorHandling: true },
       entityId: "org-1",
       relations: [
         {
