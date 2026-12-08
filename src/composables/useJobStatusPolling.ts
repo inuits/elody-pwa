@@ -51,7 +51,13 @@ export const useJobStatusPolling = (options: {
   watch(
     () => result.value?.jobStatusForEntity,
     async (jobPollResult) => {
-      if (!jobPollResult?.hasJob) return;
+      if (!jobPollResult) return;
+      if (!jobPollResult.hasJob) {
+        // The transcoder links the job to its entity only once it picks the
+        // job up, so "no job yet" means it had not finished either.
+        hasObservedInProgress.value = true;
+        return;
+      }
 
       if (!TERMINAL_STATUSES.includes(jobPollResult.status ?? "")) {
         hasObservedInProgress.value = true;

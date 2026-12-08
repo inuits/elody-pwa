@@ -180,6 +180,25 @@ describe("useJobStatusPolling", () => {
     expect(stop).toHaveBeenCalledOnce();
   });
 
+  it("reports a job that finished between polls once it was seen without a job yet", async () => {
+    const { result, options } = setup();
+    result.value = {
+      jobStatusForEntity: { hasJob: false, jobId: null, status: null },
+    };
+    await nextTick();
+
+    result.value = {
+      jobStatusForEntity: { hasJob: true, jobId: "job-1", status: "finished" },
+    };
+    await nextTick();
+
+    expect(mocks.displaySuccessNotification).toHaveBeenCalledWith(
+      "job-status-polling.finished-title",
+      "job-status-polling.finished-description",
+    );
+    expect(options.onJobCompleted).toHaveBeenCalledOnce();
+  });
+
   it("stays silent when a warning was already terminal on the very first check", async () => {
     const { result, options } = setup();
     result.value = {
