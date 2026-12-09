@@ -1,5 +1,5 @@
 <template>
-  <div>
+  <div data-virtual-keyboard>
     <BaseTooltip position="top-end" :tooltip-offset="8">
       <template #activator="{ on, describedBy }">
         <div

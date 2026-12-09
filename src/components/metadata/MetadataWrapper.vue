@@ -46,11 +46,17 @@
         >{{ editingLocaleLabel }}</span
       >
       <BaseVirtualKeyboard
-        v-if="isEdit && virtualKeyboardLayouts"
-        :input="keyboardInput"
+        v-if="(isEdit || isEditingInPlace) && virtualKeyboardLayouts"
+        :input="
+          isEditingInPlace ? String(latestDraft ?? '') : keyboardInput
+        "
         :layouts="virtualKeyboardLayouts"
         :keyboard-class="safeKeyboardClass"
-        @on-change="handleKeyboardChange"
+        @on-change="
+          isEditingInPlace
+            ? inlineEditorRef?.setDraft($event)
+            : handleKeyboardChange($event)
+        "
         @is-open="handleKeyboardOpenState"
       />
     </div>
@@ -112,6 +118,7 @@
     </div>
     <InlineFieldEditor
       v-if="isEditingInPlace"
+      ref="inlineEditorRef"
       :type="fieldType ?? ''"
       :model-value="valueBeforeEditing"
       :label="t(metadata.label ?? '')"
@@ -879,6 +886,9 @@ const savedCheck = useSavedFlash();
 const flashPanel = useParentSavedFlash();
 const valueBeforeEditing = ref<unknown>(undefined);
 const latestDraft = ref<unknown>(undefined);
+const inlineEditorRef = ref<{ setDraft: (value: unknown) => void } | null>(
+  null,
+);
 const fieldValueRef = ref<HTMLElement | null>(null);
 // From EntityForm; onSaved hands a saved entity back to the page, as the
 // whole-form save did, so everything rendered from the entity is current.
