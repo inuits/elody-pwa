@@ -42,10 +42,10 @@ describe("ResultCountChip", () => {
     expect(getWrapper({ count: 1 }).text()).toBe("1 result");
   });
 
-  it("is a white chip in accent ink on the results band", () => {
+  it("is a muted chip like the breadcrumbs, in accent ink", () => {
     expect(getWrapper().find('[data-cy="list-count-chip"]').classes()).toEqual(
       expect.arrayContaining([
-        "bg-surface",
+        "bg-surface-muted",
         "text-text-panel-header",
         "rounded-chip",
         "text-chip",
