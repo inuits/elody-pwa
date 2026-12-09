@@ -199,6 +199,103 @@ describe("useJobStatusPolling", () => {
     expect(options.onJobCompleted).toHaveBeenCalledOnce();
   });
 
+  it("starts over for the next entity when the page is reused", async () => {
+    const { result, options } = setup();
+    result.value = { jobStatusForEntity: { hasJob: true, jobId: "job-1", status: "running" } };
+    await nextTick();
+    result.value = { jobStatusForEntity: { hasJob: true, jobId: "job-1", status: "finished" } };
+    await nextTick();
+
+    options.entityId.value = "DL-2";
+    await nextTick();
+    vi.spyOn(Date, "now").mockReturnValue(43);
+    result.value = { jobStatusForEntity: { hasJob: true, jobId: "job-2", status: "running" } };
+    await nextTick();
+
+    const [, , optionsFn] = mocks.useQuery.mock.calls[0];
+    expect(optionsFn().enabled).toBe(true);
+    expect(mocks.displayPersistentNotification).toHaveBeenLastCalledWith(
+      43,
+      "job-status-polling.in-progress-title",
+      "job-status-polling.in-progress-description",
+      "warn",
+    );
+  });
+
+  it("always asks the network, so a revisited entity never replays a stale status", () => {
+    setup();
+
+    const [, , optionsFn] = mocks.useQuery.mock.calls[0];
+    expect(optionsFn().fetchPolicy).toBe("network-only");
+  });
+
+  it("gives up when no job shows up for the entity", async () => {
+    vi.useFakeTimers();
+    try {
+      const { result } = setup();
+      result.value = { jobStatusForEntity: { hasJob: false, jobId: null, status: null } };
+      await nextTick();
+
+      vi.advanceTimersByTime(120000);
+      await nextTick();
+
+      const [, , optionsFn] = mocks.useQuery.mock.calls[0];
+      expect(optionsFn().enabled).toBe(false);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("keeps polling a job that showed up before the no-job timeout", async () => {
+    vi.useFakeTimers();
+    try {
+      const { result } = setup();
+      result.value = { jobStatusForEntity: { hasJob: true, jobId: "job-1", status: "running" } };
+      await nextTick();
+
+      vi.advanceTimersByTime(120000);
+      await nextTick();
+
+      const [, , optionsFn] = mocks.useQuery.mock.calls[0];
+      expect(optionsFn().enabled).toBe(true);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("drops the outcome of the previous entity when the page moved on meanwhile", async () => {
+    let resolveMessage: (value: { code: string; message: string }) => void = () => {};
+    mocks.getMessageAndCodeFromErrorString.mockImplementation(
+      () => new Promise((resolve) => (resolveMessage = resolve)),
+    );
+    const { result, options } = setup();
+    result.value = { jobStatusForEntity: { hasJob: true, jobId: "job-1", status: "running" } };
+    await nextTick();
+    result.value = {
+      jobStatusForEntity: { hasJob: true, jobId: "job-1", status: "failed", info: "W4012 - x" },
+    };
+    await nextTick();
+
+    options.entityId.value = "DL-2";
+    await nextTick();
+    resolveMessage({ code: "W4012", message: "translated" });
+    await flush();
+
+    expect(mocks.displayErrorNotification).not.toHaveBeenCalled();
+    expect(options.onJobCompleted).not.toHaveBeenCalled();
+  });
+
+  it("closes the in-progress toast of the previous entity when the page is reused", async () => {
+    const { result, options } = setup();
+    result.value = { jobStatusForEntity: { hasJob: true, jobId: "job-1", status: "running" } };
+    await nextTick();
+
+    options.entityId.value = "DL-2";
+    await nextTick();
+
+    expect(mocks.closeNotification).toHaveBeenCalledWith(42);
+  });
+
   it("stays silent when a warning was already terminal on the very first check", async () => {
     const { result, options } = setup();
     result.value = {

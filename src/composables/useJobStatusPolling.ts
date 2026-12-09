@@ -1,5 +1,5 @@
 import { useQuery } from "@vue/apollo-composable";
-import { computed, ref, watch, type Ref } from "vue";
+import { computed, onScopeDispose, ref, watch, type Ref } from "vue";
 import {
   JobStatusForEntityDocument,
   type JobStatusForEntityQuery,
@@ -8,6 +8,8 @@ import { useBaseNotification } from "@/composables/useBaseNotification";
 import { useErrorCodes } from "@/composables/useErrorCodes";
 
 const POLL_INTERVAL_MS = 10000;
+// ponytail: fixed cutoff; a zip still queued after this many ms loses its toast
+const NO_JOB_TIMEOUT_MS = 120000;
 const TERMINAL_STATUSES = ["finished", "warning", "failed"];
 
 export const useJobStatusPolling = (options: {
@@ -28,6 +30,19 @@ export const useJobStatusPolling = (options: {
   const isPollingActive = ref(true);
   const notificationId = ref<number>();
   const hasObservedInProgress = ref(false);
+  const hasSeenJob = ref(false);
+  let noJobTimer: ReturnType<typeof setTimeout> | undefined;
+
+  // Entities without a job (old downloads, a lost job_created event) would
+  // otherwise poll forever.
+  const startNoJobTimer = () => {
+    clearTimeout(noJobTimer);
+    noJobTimer = setTimeout(() => {
+      if (!hasSeenJob.value) isPollingActive.value = false;
+    }, NO_JOB_TIMEOUT_MS);
+  };
+  startNoJobTimer();
+  onScopeDispose(() => clearTimeout(noJobTimer));
 
   const shouldPoll = computed(
     () => options.enabled.value && isPollingActive.value,
@@ -36,8 +51,25 @@ export const useJobStatusPolling = (options: {
   const { result, stop } = useQuery<JobStatusForEntityQuery>(
     JobStatusForEntityDocument,
     () => ({ id: options.entityId.value, type: options.entityType.value }),
-    () => ({ pollInterval: POLL_INTERVAL_MS, enabled: shouldPoll.value }),
+    () => ({
+      pollInterval: POLL_INTERVAL_MS,
+      enabled: shouldPoll.value,
+      fetchPolicy: "network-only",
+    }),
   );
+
+  // EntitySingle is reused across entities (e.g. a production navigating to
+  // the download it just created), so every entity starts a fresh watch.
+  watch(options.entityId, () => {
+    if (notificationId.value !== undefined) {
+      closeNotification(notificationId.value);
+    }
+    notificationId.value = undefined;
+    hasObservedInProgress.value = false;
+    hasSeenJob.value = false;
+    isPollingActive.value = true;
+    startNoJobTimer();
+  });
 
   const describeOutcome = async (
     info: string | null | undefined,
@@ -53,11 +85,12 @@ export const useJobStatusPolling = (options: {
     async (jobPollResult) => {
       if (!jobPollResult) return;
       if (!jobPollResult.hasJob) {
-        // The transcoder links the job to its entity only once it picks the
-        // job up, so "no job yet" means it had not finished either.
+        // Zips queued before the transcoder linked jobs at creation get
+        // their link only once picked up, so "no job yet" is not finished.
         hasObservedInProgress.value = true;
         return;
       }
+      hasSeenJob.value = true;
 
       if (!TERMINAL_STATUSES.includes(jobPollResult.status ?? "")) {
         hasObservedInProgress.value = true;
@@ -94,23 +127,25 @@ export const useJobStatusPolling = (options: {
           "job-status-polling.finished-description",
         );
         options.onJobCompleted();
-      } else if (jobPollResult.status === "warning") {
-        displayWarningNotification(
-          "job-status-polling.warning-title",
-          await describeOutcome(
-            jobPollResult.info,
-            "job-status-polling.warning-description",
-          ),
+      } else {
+        const isWarning = jobPollResult.status === "warning";
+        const polledEntityId = options.entityId.value;
+        const description = await describeOutcome(
+          jobPollResult.info,
+          `job-status-polling.${isWarning ? "warning" : "failed"}-description`,
         );
-        options.onJobCompleted();
-      } else if (jobPollResult.status === "failed") {
-        displayErrorNotification(
-          "job-status-polling.failed-title",
-          await describeOutcome(
-            jobPollResult.info,
-            "job-status-polling.failed-description",
-          ),
-        );
+        if (options.entityId.value !== polledEntityId) return;
+        if (isWarning) {
+          displayWarningNotification(
+            "job-status-polling.warning-title",
+            description,
+          );
+        } else {
+          displayErrorNotification(
+            "job-status-polling.failed-title",
+            description,
+          );
+        }
         options.onJobCompleted();
       }
     },
