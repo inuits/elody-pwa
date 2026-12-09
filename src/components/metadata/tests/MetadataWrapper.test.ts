@@ -207,6 +207,7 @@ const mountWrapper = async (
             "dirty",
           ],
           emits: ["save", "cancel", "dirty-change", "draft-change"],
+          methods: { setDraft: inlineSetDraft },
           template:
             "<div data-cy='inline-editor-stub'><slot name='input' /></div>",
         },
@@ -678,6 +679,8 @@ describe("MetadataWrapper — in-place editing affordance", () => {
   });
 });
 
+const inlineSetDraft = vi.fn();
+
 describe("MetadataWrapper — inline editing", () => {
   const props = () => {
     const p = buildProps("year", false);
@@ -707,6 +710,43 @@ describe("MetadataWrapper — inline editing", () => {
     expect(inlineEditor(wrapper).props("modelValue")).toBe("hello");
     expect(inlineEditor(wrapper).props("type")).toBe(InputFieldTypes.Text);
     expect(wrapper.find('[data-cy="field-value"]').exists()).toBe(false);
+  });
+
+  describe("virtual keyboard by the label", () => {
+    const layouts = { Semitic: { default: ["ā"], shift: ["Ā"] } };
+    const openWithKeyboard = async () => {
+      const p = props();
+      (p.metadata.inputField as any).virtualKeyboardConfig = { layouts };
+      const wrapper = await mountWrapper(p);
+      await wrapper.find('[data-cy="field-value"]').trigger("click");
+      return wrapper;
+    };
+    const keyboard = (wrapper: any) =>
+      wrapper.findComponent({ name: "BaseVirtualKeyboard" });
+
+    it("is offered while editing in place, on the inline draft", async () => {
+      const wrapper = await openWithKeyboard();
+      expect(keyboard(wrapper).exists()).toBe(true);
+      expect(keyboard(wrapper).props("layouts")).toEqual(layouts);
+      expect(keyboard(wrapper).props("input")).toBe("hello");
+      inlineEditor(wrapper).vm.$emit("draft-change", "hellō");
+      await nextTick();
+      expect(keyboard(wrapper).props("input")).toBe("hellō");
+    });
+
+    it("types into the inline editor's draft", async () => {
+      inlineSetDraft.mockReset();
+      const wrapper = await openWithKeyboard();
+      keyboard(wrapper).vm.$emit("onChange", "helloā");
+      expect(inlineSetDraft).toHaveBeenCalledWith("helloā");
+    });
+
+    it("is not offered while only reading", async () => {
+      const p = props();
+      (p.metadata.inputField as any).virtualKeyboardConfig = { layouts };
+      const wrapper = await mountWrapper(p);
+      expect(keyboard(wrapper).exists()).toBe(false);
+    });
   });
 
   it("saves only the edited key", async () => {

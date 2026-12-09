@@ -408,6 +408,29 @@ describe("InlineFieldEditor", () => {
       dialog.dispatchEvent(new MouseEvent("mousedown", { bubbles: true }));
       expect(wrapper.emitted("cancel")).toBeUndefined();
     });
+
+    it("treats clicks on the field's virtual keyboard (by its label) as inside", async () => {
+      const wrapper = editor();
+      await input(wrapper).setValue("1959");
+      const keyboard = document.createElement("div");
+      keyboard.setAttribute("data-virtual-keyboard", "");
+      const key = document.createElement("div");
+      keyboard.appendChild(key);
+      document.body.appendChild(keyboard);
+      key.dispatchEvent(new MouseEvent("mousedown", { bubbles: true }));
+      expect(wrapper.emitted("save")).toBeUndefined();
+      expect(wrapper.emitted("cancel")).toBeUndefined();
+    });
+  });
+
+  describe("draft set from outside (virtual keyboard)", () => {
+    it("saves a draft the parent set", async () => {
+      const wrapper = editor();
+      (wrapper.vm as any).setDraft("1958ā");
+      await nextTick();
+      await wrapper.find('[data-cy="button-commit"]').trigger("click");
+      expect(wrapper.emitted("save")).toEqual([["1958ā"]]);
+    });
   });
 
   describe("focus leaving (Tab)", () => {

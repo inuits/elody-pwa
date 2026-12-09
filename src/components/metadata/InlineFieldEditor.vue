@@ -241,8 +241,10 @@ const handleKeydown = (event: KeyboardEvent) => {
 // Leaving the editor (a click or Tab elsewhere) saves a changed value and
 // closes an unchanged one. Teleported menus and dialogs belong to the editor.
 const rootRef = ref<HTMLElement | null>(null);
+// [data-virtual-keyboard]: the field's keyboard sits by its label and types
+// into this draft (setDraft).
 const OVERLAY_SELECTOR =
-  "dialog, [role='dialog'], .menu, .multiselect-dropdown, [role='listbox'], .dp__menu, [role='tooltip']";
+  "dialog, [role='dialog'], .menu, .multiselect-dropdown, [role='listbox'], .dp__menu, [role='tooltip'], [data-virtual-keyboard]";
 const isOutside = (target: Element): boolean =>
   !rootRef.value?.contains(target) && !target.closest?.(OVERLAY_SELECTOR);
 const handleOutsideMousedown = (event: MouseEvent) => {
@@ -257,6 +259,8 @@ const handleFocusout = (event: FocusEvent) => {
   const next = event.relatedTarget as HTMLElement | null;
   if (next && isOutside(next) && !next.contains(rootRef.value)) commit();
 };
+
+defineExpose({ setDraft: (value: unknown) => (draft.value = value) });
 
 onMounted(async () => {
   document.addEventListener("mousedown", handleOutsideMousedown, true);
