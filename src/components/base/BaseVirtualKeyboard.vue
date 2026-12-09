@@ -78,6 +78,24 @@ watch(
   max-width: 50%;
   left: 50%;
   transform: translateX(-50%);
+  /* simple-keyboard ships light-only colors; theme tokens keep dark mode legible */
+  background-color: var(--color-surface-sunken);
+  border: 1px solid var(--color-border-default);
+  color: var(--color-text-strong);
+}
+
+.hg-theme-default .hg-button {
+  background: var(--color-surface);
+  border-bottom-color: var(--color-border-default);
+  color: var(--color-text-strong);
+}
+
+.hg-theme-default .hg-button:hover {
+  background: var(--color-surface-editable-hover);
+}
+
+.hg-theme-default .hg-button.hg-activeButton {
+  background: var(--color-surface-muted);
 }
 
 .hg-theme-default .hg-row:first-of-type {
