@@ -74,6 +74,7 @@ Kinds:
 | V19 | Open | client themes derive their accent roles | aicap sets only its accent, so `--color-accent-dark` (pager current page, current guided step) stays the platform blue next to its gold | add `accent-dark` to aicap's theme |
 | L30 | Deviation | — | band button bold, selects regular (catalogue Button vs mockup select) | — |
 | L31 | Deviation | em dash for an empty value in the preview (`preview-panel.md`) | "No value" (the handoff's foundations deprecate "-") | — |
+| L32 | Deviation | — (no pattern for long option lists) | a checkbox filter shows its first 30 options and a ghost sm "Show all (N)" / "Show fewer" toggle; it opens by itself when a selected option is past the first 30 | — |
 | DS 4 leftovers | Parked | — | detail-panel add pills; missing "Add entity-translations.inscription" label | pick up as a side task |
 
 ## DS 5: viewers and flows

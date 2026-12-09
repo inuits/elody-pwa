@@ -123,26 +123,50 @@ export const useFilterOptions = () => {
     return countMap;
   };
 
-  const loadOptionsAndFacetsInParallel = async (
+  const optionIdsWithFacetResults = (
+    counts: Map<string, number>,
+  ): string[] | undefined => {
+    if (filterOptionsMapping.value?.value) return undefined;
+    const idsWithResults = [...counts]
+      .filter(([, count]) => count > 0)
+      .map(([id]) => id);
+    return [...new Set([...idsWithResults, ...(selectedOptions.value ?? [])])];
+  };
+
+  const loadOptionsAndFacets = async (
     facetRequestFilters?: AdvancedFilterInput[],
     optionsOrderByKey?: string,
   ) => {
     const requestId = ++currentRequestId.value;
     isLoading.value = true;
 
-    const fetchOptionsTask = async (): Promise<BaseEntity[]> => {
-      const entityTypeToSet = optionsFiltersManager
-        .getNormalizedFiltersForApi()
-        .find((filter) => filter.type === AdvancedFilterTypes.Type)?.value;
+    const fetchOptionsTask = async (
+      onlyIds?: string[],
+    ): Promise<BaseEntity[]> => {
+      const filters = optionsFiltersManager.getNormalizedFiltersForApi();
+      const entityTypeToSet = filters.find(
+        (filter) => filter.type === AdvancedFilterTypes.Type,
+      )?.value;
 
       await optionsLibrary.setAdvancedFilters(
-        optionsFiltersManager.getNormalizedFiltersForApi(),
+        onlyIds
+          ? [
+              ...filters,
+              {
+                type: AdvancedFilterTypes.Selection,
+                key: "id",
+                value: onlyIds,
+                match_exact: true,
+              },
+            ]
+          : filters,
       );
       await optionsLibrary.setEntityType(
         entityTypeToSet || (entityType.value as Entitytyping),
       );
-      if (limitConfig.value?.optionsLimit !== undefined) {
-        await optionsLibrary.setLimit(limitConfig.value.optionsLimit);
+      const optionsLimit = onlyIds?.length ?? limitConfig.value?.optionsLimit;
+      if (optionsLimit !== undefined) {
+        await optionsLibrary.setLimit(optionsLimit);
       }
       optionsLibrary.setsearchInputType(SearchInputType.AdvancedInputType);
       if (optionsOrderByKey) {
@@ -188,14 +212,16 @@ export const useFilterOptions = () => {
     };
 
     try {
-      const [fetchedEntities, rawFacetData] = await Promise.all([
-        fetchOptionsTask(),
-        fetchFacetsTask(),
-      ]);
+      const counts = parseFacetsToCountMap(await fetchFacetsTask());
+      const onlyIds = facetRequestFilters
+        ? optionIdsWithFacetResults(counts)
+        : undefined;
+      const fetchedEntities =
+        onlyIds?.length === 0 ? [] : await fetchOptionsTask(onlyIds);
 
       if (requestId === currentRequestId.value) {
         optionsLibrary.entities.value = fetchedEntities;
-        facetCounts.value = parseFacetsToCountMap(rawFacetData);
+        facetCounts.value = counts;
         isLoading.value = false;
       }
     } catch (error: any) {
@@ -422,7 +448,7 @@ export const useFilterOptions = () => {
     setFilters,
     getOptions,
     getBaseOptions,
-    loadOptionsAndFacetsInParallel,
+    loadOptionsAndFacets,
     updateSelectedOptions,
     setPredefinedOptions,
     entities: optionsLibrary.entities,
