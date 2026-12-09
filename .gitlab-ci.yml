@@ -16,6 +16,8 @@ workflow:
 
 stages:
   - build
+  - sbom
+  - manifest
   - security
   - deliver
 
@@ -23,7 +25,7 @@ stages:
 # Includes
 # --------------------------------------------------------------
 include:
-  - component: $CI_SERVER_FQDN/components/Containers/build@v0.10.3
+  - component: $CI_SERVER_FQDN/components/Containers/build@v0.11.1
     inputs:
       image_name: inuits/dams-frontend
       image_tag: ${PWA_IMAGE_TAG}
@@ -33,8 +35,8 @@ include:
         - NPM_CONFIG_REGISTRY=${NPM_CONFIG_REGISTRY}
         - NPM_CONFIG__AUTH_TOKEN=${NPM_CONFIG__AUTH_TOKEN}
 
-  - component: $CI_SERVER_FQDN/rnd/inuits/dams/ci-components/gitleaks@v0.0.7
-  - component: $CI_SERVER_FQDN/components/Containers/deliver@v0.10.3
+  - component: $CI_SERVER_FQDN/rnd/inuits/dams/ci-components/gitleaks@v0.0.11
+  - component: $CI_SERVER_FQDN/components/Containers/deliver@v0.11.1
     inputs:
       rules:
         - if: "$CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH"
@@ -44,7 +46,7 @@ include:
       destination_registries:
         - ${HARBOR_URL}/elody-dams-dev
 
-  - component: $CI_SERVER_FQDN/components/Containers/deliver@v0.10.3
+  - component: $CI_SERVER_FQDN/components/Containers/deliver@v0.11.1
     inputs:
       job: deliver_beta
       rules:
