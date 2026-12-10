@@ -259,8 +259,8 @@ const { t, te } = useI18n();
 
 const editState = useEditMode(props.formId);
 const isCollapsed = ref<boolean>(props.panel.isCollapsed);
-const canBeMultipleColumns = ref<boolean>(
-  props.panel.canBeMultipleColumns || false,
+const canBeMultipleColumns = ref<boolean | undefined>(
+  props.panel.canBeMultipleColumns,
 );
 const repeatablePanel = ref<boolean>(!!props.panel.repetitionConfig);
 const panelId = computed(() => props.panel.repetitionConfig?.repetitionKey);

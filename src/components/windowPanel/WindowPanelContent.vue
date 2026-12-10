@@ -34,7 +34,7 @@
               'grid grid-cols-[minmax(0,max-content)_minmax(0,1fr)] gap-x-3.5 gap-y-1.5',
               {
                 '@xs/panel:grid-cols-[minmax(0,max-content)_minmax(0,1fr)_minmax(0,max-content)_minmax(0,1fr)]':
-                  !singleColumn,
+                  !singleColumn && canBeMultipleColumns !== false,
               },
             ]
           : {
@@ -159,7 +159,8 @@ defineProps<{
   panelType: PanelType;
   relationArray: PanelRelation[];
   metadatafields: MetadataField[];
-  canBeMultipleColumns: boolean;
+  // undefined = not set by the panel; only an explicit false forces one column in a preview
+  canBeMultipleColumns?: boolean;
   formId: string;
   isEdit: boolean;
   editState: any;
