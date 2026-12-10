@@ -15,6 +15,7 @@ import Maintenance from "@/views/errorViews/Maintenance.vue";
 import Unicon from "vue-unicons";
 import {
   uniArrowUpRight,
+  uniDesktop,
   uniExclamationCircle,
   uniLeftIndentAlt,
   uniLinkBroken,
@@ -105,6 +106,7 @@ const start = async (): Promise<void> => {
   Unicon.add([
     ...Object.values(Unicons),
     uniArrowUpRight,
+    uniDesktop,
     uniLeftIndentAlt,
     uniRightIndentAlt,
     uniLinkBroken,
