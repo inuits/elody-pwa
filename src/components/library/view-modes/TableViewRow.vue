@@ -28,18 +28,27 @@
 
     <div
       v-if="hasThumbnail"
-      class="w-10 h-10 shrink-0 flex items-center justify-center"
+      data-cy="table-row-thumbnail"
+      :class="[
+        'shrink-0 flex items-center',
+        mediaNativeSize ? 'w-52 justify-start' : 'w-10 h-10 justify-center',
+      ]"
     >
       <ImageViewer
         v-if="canShowMedia && media && !imageSrcError"
         :key="`${itemId}-image`"
-        class="object-cover self-center outline-none"
-        height-class="h-10"
-        width-class="w-10"
+        :class="[
+          'self-center outline-none',
+          { 'object-cover': !mediaNativeSize },
+        ]"
+        :height-class="mediaNativeSize ? nativeImageHeightClass : 'h-10'"
+        :width-class="mediaNativeSize ? nativeImageWidthClass : 'w-10'"
         :url="
           mediaIsLink
             ? media
-            : `/api/iiif/3/${media}/square/^100,/0/default.jpg`
+            : mediaNativeSize
+              ? mediafileImageUrl(media)
+              : `/api/iiif/3/${media}/square/^100,/0/default.jpg`
         "
         :mediaIsLink="mediaIsLink"
         @error="imageSrcError = true"
@@ -155,7 +164,12 @@ import ReadOnlyMetadataWrapper from "@/components/metadata/ReadOnlyMetadataWrapp
 import { hoveredListItem } from "@/composables/useListItemHelper";
 import { useEntityPageConfig } from "@/composables/useEntityPageConfig";
 import { useSeenState } from "@/composables/useSeenItems";
-import { stringIsUrl } from "@/helpers";
+import {
+  mediafileImageUrl,
+  nativeImageHeightClass,
+  nativeImageWidthClass,
+  stringIsUrl,
+} from "@/helpers";
 import { auth } from "@/main";
 import { computed, ref } from "vue";
 import { useI18n } from "vue-i18n";
@@ -170,6 +184,7 @@ const props = withDefaults(
     intialValues?: IntialValues;
     relationValues?: object;
     media?: string;
+    mediaNativeSize?: boolean;
     thumbIcon?: string;
     isMediaType?: boolean;
     isDisabled?: boolean;
@@ -198,6 +213,7 @@ const props = withDefaults(
     teaserMetadata: () => [],
     intialValues: undefined,
     media: "",
+    mediaNativeSize: false,
     thumbIcon: "",
     isMediaType: false,
     isDisabled: false,

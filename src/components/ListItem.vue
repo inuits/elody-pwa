@@ -117,13 +117,30 @@
       <ImageViewer
         v-if="canShowCopyRight() && media && !imageSrcError"
         :key="`${itemId}-image-${imageSize}`"
-        class="object-cover self-center outline-none"
-        :height-class="isListMode ? 'h-10' : '!h-48'"
-        :width-class="isListMode ? 'w-10' : '!w-48'"
+        :class="[
+          'self-center outline-none',
+          { 'object-cover': !mediaNativeSize },
+        ]"
+        :height-class="
+          mediaNativeSize
+            ? nativeImageHeightClass
+            : isListMode
+              ? 'h-10'
+              : '!h-48'
+        "
+        :width-class="
+          mediaNativeSize
+            ? nativeImageWidthClass
+            : isListMode
+              ? 'w-10'
+              : '!w-48'
+        "
         :url="
           mediaIsLink
             ? media
-            : `/api/iiif/3/${media}/square/^${imageSize},/0/default.jpg`
+            : mediaNativeSize
+              ? mediafileImageUrl(media)
+              : `/api/iiif/3/${media}/square/^${imageSize},/0/default.jpg`
         "
         :mediaIsLink="mediaIsLink"
         @error="setNoImage()"
@@ -353,7 +370,13 @@ import {
   type MetadataField,
   type WindowElementPanel,
 } from "@/generated-types/queries";
-import { stringIsUrl, asString } from "@/helpers";
+import {
+  stringIsUrl,
+  asString,
+  mediafileImageUrl,
+  nativeImageHeightClass,
+  nativeImageWidthClass,
+} from "@/helpers";
 import BaseInputCheckbox from "@/components/base/BaseInputCheckbox.vue";
 import BaseToggle from "@/components/base/BaseToggle.vue";
 import EntityElementWindowPanel from "@/components/windowPanel/EntityElementWindowPanel.vue";
@@ -388,6 +411,7 @@ const props = withDefaults(
     intialValues?: IntialValues | undefined;
     relationValues?: object;
     media?: string;
+    mediaNativeSize?: boolean;
     thumbIcon?: string;
     small?: boolean;
     isPreview?: boolean;
@@ -423,6 +447,7 @@ const props = withDefaults(
     teaserMetadata: () => [],
     intialValues: undefined,
     media: "",
+    mediaNativeSize: false,
     thumbIcon: "",
     small: false,
     isPreview: false,

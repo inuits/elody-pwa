@@ -115,4 +115,40 @@ describe("TableViewRow", () => {
       "left-1/2",
     );
   });
+
+  describe("media size", () => {
+    const mediaProps = { ...props, hasThumbnail: true, media: "abc-logo.jpg" };
+    const imageOf = (wrapper: ReturnType<typeof shallowMount>) =>
+      wrapper.findComponent({ name: "ImageViewer" });
+
+    it("shows a small square thumbnail by default", () => {
+      const wrapper = shallowMount(TableViewRow, { props: mediaProps });
+
+      expect(imageOf(wrapper).props()).toMatchObject({
+        url: "/api/iiif/3/abc-logo.jpg/square/^100,/0/default.jpg",
+        heightClass: "h-10",
+        widthClass: "w-10",
+      });
+      expect(imageOf(wrapper).classes()).toContain("object-cover");
+      expect(
+        wrapper.find("[data-cy='table-row-thumbnail']").classes(),
+      ).toEqual(expect.arrayContaining(["w-10", "h-10"]));
+    });
+
+    it("shows the image in its own size when asked", () => {
+      const wrapper = shallowMount(TableViewRow, {
+        props: { ...mediaProps, mediaNativeSize: true },
+      });
+
+      expect(imageOf(wrapper).props()).toMatchObject({
+        url: "/api/iiif/3/abc-logo.jpg/full/max/0/default.png",
+        heightClass: "h-auto max-h-24",
+        widthClass: "w-auto max-w-52",
+      });
+      expect(imageOf(wrapper).classes()).not.toContain("object-cover");
+      const cell = wrapper.find("[data-cy='table-row-thumbnail']").classes();
+      expect(cell).not.toContain("w-10");
+      expect(cell).toEqual(expect.arrayContaining(["w-52", "justify-start"]));
+    });
+  });
 });

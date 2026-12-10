@@ -31,6 +31,14 @@ const useListItemHelper = () => {
     return mediafile;
   };
 
+  const mediaHasNativeSize = (entity: BaseEntity): boolean => {
+    const metadata: { [key: string]: any } = entity.teaserMetadata || {};
+    return Object.values(metadata).some(
+      (item) =>
+        item?.__typename === "PanelThumbnail" && item.nativeSize === true,
+    );
+  };
+
   const getValueFromIntialValue = (key: string, entity: BaseEntity) => {
     const intialValues: { [key: string]: any } = entity.intialValues;
     return intialValues[key];
@@ -42,6 +50,7 @@ const useListItemHelper = () => {
 
   return {
     getMediaFilenameFromEntity,
+    mediaHasNativeSize,
     setHoveredListItem
   };
 };

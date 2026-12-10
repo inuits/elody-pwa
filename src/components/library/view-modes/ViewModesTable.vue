@@ -22,7 +22,14 @@
         >
           <div class="w-10 shrink-0" />
 
-          <div v-if="anyEntityHasThumbnail" class="w-10 shrink-0" />
+          <div
+            v-if="anyEntityHasThumbnail"
+            data-cy="table-header-thumbnail"
+            :class="[
+              'shrink-0',
+              anyEntityHasNativeSizeMedia ? 'w-52' : 'w-10',
+            ]"
+          />
 
           <div class="flex-1 flex items-center">
             <div
@@ -86,6 +93,7 @@
               :intialValues="entity.intialValues"
               :relationValues="entity.relationValues"
               :media="entity.media"
+              :media-native-size="entity.mediaNativeSize"
               :thumb-icon="entity.thumbIcon"
               :is-media-type="entity.isMediaType"
               :loading="entitiesLoading"
@@ -236,7 +244,7 @@ const emit = defineEmits<{
 }>();
 
 const { t } = useI18n();
-const { getMediaFilenameFromEntity } = useListItemHelper();
+const { getMediaFilenameFromEntity, mediaHasNativeSize } = useListItemHelper();
 const { getThumbnail } = useThumbnailHelper();
 const { findRelation } = useFormHelper();
 const { openModal } = useBaseModal();
@@ -280,6 +288,10 @@ const isRefetching = computed(
 // Whether any entity has a thumbnail — drives both header spacer and TableRow thumbnail cell
 const anyEntityHasThumbnail = computed(() =>
   processedEntities.value.some((e) => e.media || e.isMediaType),
+);
+
+const anyEntityHasNativeSizeMedia = computed(() =>
+  processedEntities.value.some((e) => e.mediaNativeSize),
 );
 
 // Header column definitions from first entity's metadata
@@ -407,6 +419,7 @@ const processedEntities = computed(() => {
       intialValues: entity.intialValues,
       relationValues: entity.relationValues,
       media: mediaFilename,
+      mediaNativeSize: mediaHasNativeSize(entity),
       thumbIcon: thumbnail,
       isMediaType: Object.values(MediaTypeEntities).includes(
         entity.type?.toLowerCase(),

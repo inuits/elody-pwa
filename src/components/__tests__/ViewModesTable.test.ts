@@ -190,4 +190,36 @@ describe("ViewModesTable", () => {
       expect(rowIsLoading()).toBe(false);
     });
   });
+
+  describe("native size media", () => {
+    const thumbnail = (nativeSize?: boolean) => ({
+      teaserMetadata: {
+        thumbnail: { __typename: "PanelThumbnail", key: "icon_filename", nativeSize },
+      },
+      intialValues: { icon_filename: "logo.png" },
+    });
+
+    it("keeps the small thumbnail column by default", async () => {
+      const wrapper = shallowMount(ViewModesTable, {
+        props: { entities: [{ id: "e1", ...thumbnail() }] } as any,
+      });
+      await flushPromises();
+
+      expect(wrapper.vm.processedEntities[0].mediaNativeSize).toBe(false);
+      expect(wrapper.vm.anyEntityHasNativeSizeMedia).toBe(false);
+    });
+
+    it("widens the thumbnail column when the thumbnail asks for its own size", async () => {
+      const wrapper = shallowMount(ViewModesTable, {
+        props: { entities: [{ id: "e1", ...thumbnail(true) }] } as any,
+      });
+      await flushPromises();
+
+      expect(wrapper.vm.processedEntities[0].mediaNativeSize).toBe(true);
+      expect(wrapper.vm.anyEntityHasNativeSizeMedia).toBe(true);
+      expect(
+        wrapper.findComponent({ name: "TableViewRow" }).props("mediaNativeSize"),
+      ).toBe(true);
+    });
+  });
 });

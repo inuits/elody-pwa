@@ -90,6 +90,7 @@
             :intialValues="entity.intialValues"
             :relationValues="entity.relationValues"
             :media="entity.media"
+            :media-native-size="entity.mediaNativeSize"
             :thumb-icon="entity.thumbIcon"
             :is-media-type="entity.isMediaType"
             :small="listItemRouteName === 'SingleMediafile'"
@@ -289,7 +290,7 @@ const multiLineColumns = computed(() => {
   const val = props.config?.find((c) => c.key === "multiLineColumns")?.value;
   return typeof val === "number" ? val : 5;
 });
-const { getMediaFilenameFromEntity } = useListItemHelper();
+const { getMediaFilenameFromEntity, mediaHasNativeSize } = useListItemHelper();
 const { getThumbnail } = useThumbnailHelper();
 const { getForm, findRelation, getTeaserMetadataInState } = useFormHelper();
 const relations = computed<BaseRelationValuesInput[]>(
@@ -363,6 +364,7 @@ const processedEntities = computed(() => {
       intialValues: entity.intialValues,
       relationValues: entity.relationValues,
       media: mediaFilename,
+      mediaNativeSize: mediaHasNativeSize(entity),
       thumbIcon: thumbnail,
       isMediaType: Object.values(MediaTypeEntities).includes(
         entity.type?.toLowerCase(),

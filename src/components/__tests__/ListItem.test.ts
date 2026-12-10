@@ -401,4 +401,55 @@ describe("ListItem", () => {
       );
     });
   });
+
+  describe("media size", () => {
+    const imageOf = (wrapper: ReturnType<typeof shallowMount>) =>
+      wrapper.findComponent({ name: "ImageViewer" });
+
+    it("shows a square thumbnail by default", () => {
+      const wrapper = shallowMount(ListItem, {
+        props: { ...defaultProps, media: "abc-logo.jpg" },
+      });
+
+      expect(imageOf(wrapper).props()).toMatchObject({
+        url: "/api/iiif/3/abc-logo.jpg/square/^100,/0/default.jpg",
+        heightClass: "h-10",
+        widthClass: "w-10",
+      });
+      expect(imageOf(wrapper).classes()).toContain("object-cover");
+    });
+
+    it("keeps the large square thumbnail in grid mode by default", () => {
+      const wrapper = shallowMount(ListItem, {
+        props: { ...defaultProps, viewMode: "grid", media: "abc-logo.jpg" },
+      });
+
+      expect(imageOf(wrapper).props()).toMatchObject({
+        url: "/api/iiif/3/abc-logo.jpg/square/^500,/0/default.jpg",
+        heightClass: "!h-48",
+        widthClass: "!w-48",
+      });
+    });
+
+    it.each(["list", "grid"] as const)(
+      "shows the image in its own size when asked in %s mode",
+      (viewMode) => {
+        const wrapper = shallowMount(ListItem, {
+          props: {
+            ...defaultProps,
+            viewMode,
+            media: "abc-logo.jpg",
+            mediaNativeSize: true,
+          },
+        });
+
+        expect(imageOf(wrapper).props()).toMatchObject({
+          url: "/api/iiif/3/abc-logo.jpg/full/max/0/default.png",
+          heightClass: "h-auto max-h-24",
+          widthClass: "w-auto max-w-52",
+        });
+        expect(imageOf(wrapper).classes()).not.toContain("object-cover");
+      },
+    );
+  });
 });
