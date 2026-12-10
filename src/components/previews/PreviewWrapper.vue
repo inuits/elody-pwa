@@ -289,8 +289,12 @@ const isPrimaryColumnListPreview = computed<boolean>(
     !!primaryPreviewElement.value,
 );
 
+const primaryPreviewEntityList = computed(
+  () => primaryPreviewElement.value?.column?.elements?.entityListElement,
+);
+
 const showHeaderCloseButton = computed<boolean>(
-  () => !isPrimaryColumnListPreview.value,
+  () => !isPrimaryColumnListPreview.value || !primaryPreviewEntityList.value,
 );
 
 const showChangesHeader = computed<boolean>(
@@ -318,10 +322,9 @@ onMounted(async () => {
 watch(
   () => primaryPreviewElement.value,
   () => {
-    if (primaryPreviewElement.value) {
+    if (primaryPreviewEntityList.value) {
       addMediafileSelectionStateContext(
-        primaryPreviewElement.value.column.elements.entityListElement
-          .customQueryFilters,
+        primaryPreviewEntityList.value.customQueryFilters,
       );
     }
   },

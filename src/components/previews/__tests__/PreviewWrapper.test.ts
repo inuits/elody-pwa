@@ -91,6 +91,20 @@ describe("PreviewWrapper close button (header)", () => {
     expect(wrapper.find(CLOSE_SELECTOR).exists()).toBe(false);
   });
 
+  it("renders the header close button for a primary ColumnList preview without an entity list", async () => {
+    vi.mocked(apolloClient.query).mockResolvedValueOnce({
+      data: {
+        PreviewElement: { column: { elements: { windowElement: {} } } },
+      },
+    });
+    const wrapper = getWrapper({
+      type: PreviewTypes.ColumnList,
+      previewQuery: "GetIconPreview",
+    });
+    await flushPromises();
+    expect(wrapper.find(CLOSE_SELECTOR).exists()).toBe(true);
+  });
+
   it("renders the header close button for metadata-only (ColumnList) previews", async () => {
     const wrapper = getWrapper({
       type: PreviewTypes.ColumnList,
