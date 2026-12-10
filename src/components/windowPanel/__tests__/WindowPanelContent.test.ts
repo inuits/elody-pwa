@@ -61,13 +61,17 @@ describe("WindowPanelContent — a row of a repeatable panel", () => {
 });
 
 describe("WindowPanelContent — compact preview", () => {
-  const mountFields = (compact: boolean, singleColumn = false) =>
+  const mountFields = (
+    compact: boolean,
+    singleColumn = false,
+    canBeMultipleColumns: boolean | undefined = true,
+  ) =>
     shallowMount(WindowPanelContent, {
       props: {
         panelType: "metadata",
         relationArray: [],
         metadatafields: [{ key: "type", __typename: "MetadataField" }],
-        canBeMultipleColumns: true,
+        canBeMultipleColumns,
         formId: "E-1",
         isEdit: false,
         editState: {},
@@ -111,6 +115,29 @@ describe("WindowPanelContent — compact preview", () => {
     );
     expect(grid.classes().some((name) => name.startsWith("@xs/panel:"))).toBe(
       false,
+    );
+  });
+
+  it("stays one column when the panel opts out of multiple columns", () => {
+    const grid = mountFields(true, false, false).find(
+      '[data-cy="preview-field-grid"]',
+    );
+
+    expect(grid.classes()).toContain(
+      "grid-cols-[minmax(0,max-content)_minmax(0,1fr)]",
+    );
+    expect(grid.classes().some((name) => name.startsWith("@xs/panel:"))).toBe(
+      false,
+    );
+  });
+
+  it("keeps two columns when the panel does not set the option", () => {
+    const grid = mountFields(true, false, undefined).find(
+      '[data-cy="preview-field-grid"]',
+    );
+
+    expect(grid.classes()).toContain(
+      "@xs/panel:grid-cols-[minmax(0,max-content)_minmax(0,1fr)_minmax(0,max-content)_minmax(0,1fr)]",
     );
   });
 
