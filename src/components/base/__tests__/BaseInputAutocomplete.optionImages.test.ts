@@ -46,7 +46,7 @@ vi.mock("@vueform/multiselect", () => ({
       });
       return {};
     },
-    template: `<div data-cy="multiselect"><slot /><template v-for="option in (modelValue || [])" :key="option.value"><slot name="tag" :option="option" :handleTagRemove="() => {}" :disabled="true" /></template><slot name="afterlist" /></div>`,
+    template: `<div data-cy="multiselect"><slot /><template v-for="option in options" :key="'option-' + option.value"><slot name="option" :option="option" :search="''" /></template><template v-for="option in (modelValue || [])" :key="option.value"><slot name="tag" :option="option" :handleTagRemove="() => {}" :disabled="true" /></template><slot name="afterlist" /></div>`,
   }),
 }));
 
@@ -76,7 +76,10 @@ const mountWithOptions = (options: Record<string, unknown>[]) => {
       autocomplete-style="default"
     />`,
   });
-  return mount(Parent, { attachTo: document.body });
+  return mount(Parent, {
+    attachTo: document.body,
+    global: { stubs: { ImageViewer: true } },
+  });
 };
 
 const dropdownClasses = (wrapper: ReturnType<typeof mount>) =>
@@ -165,6 +168,34 @@ describe("BaseInputAutocomplete — option images", () => {
       const rows = wrapper.findAll("[data-cy='autocomplete-tag-row']");
       expect(rows).toHaveLength(2);
       rows.forEach((row) => expect(row.classes()).toContain("basis-full"));
+    });
+
+    it("puts the image above the pill", () => {
+      const wrapper = mountWithSelected([
+        { label: "AVI 4", value: "AVI 4", image: "avi-4.png" },
+      ]);
+
+      expect(
+        wrapper.find("[data-cy='autocomplete-tag-row']").classes(),
+      ).toEqual(expect.arrayContaining(["flex", "flex-col", "items-start"]));
+    });
+
+    it("puts the image above the label of a dropdown option", () => {
+      const wrapper = mountWithSelected([
+        { label: "AVI 4", value: "AVI 4", image: "avi-4.png" },
+      ]);
+
+      expect(
+        wrapper.find("[data-cy='autocomplete-option']").classes(),
+      ).toEqual(expect.arrayContaining(["flex", "flex-col", "items-start"]));
+    });
+
+    it("keeps an option without image on one line", () => {
+      const wrapper = mountWithSelected([{ label: "Roman", value: "roman" }]);
+
+      expect(
+        wrapper.find("[data-cy='autocomplete-option']").classes(),
+      ).not.toContain("flex-col");
     });
 
     it("leaves the layout of a field without images untouched", () => {

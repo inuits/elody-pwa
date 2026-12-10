@@ -37,10 +37,12 @@
       </div>
       <div
         v-else
-        :class="[
-          'flex items-center gap-2',
-          { 'flex-wrap gap-y-1': option.image },
-        ]"
+        data-cy="autocomplete-option"
+        :class="
+          option.image
+            ? 'flex flex-col items-start gap-1'
+            : 'flex items-center gap-2'
+        "
       >
         <ImageViewer
           v-if="option.image && !failedImages.has(option.image)"
@@ -63,12 +65,16 @@
     <template v-slot:tag="{ option, handleTagRemove, disabled }">
       <div
         data-cy="autocomplete-tag-row"
-        :class="hasOptionImages ? 'flex items-center basis-full' : 'contents'"
+        :class="
+          hasOptionImages
+            ? 'flex flex-col items-start basis-full'
+            : 'contents'
+        "
       >
         <div
           v-if="option.image && !failedImages.has(option.image)"
           data-cy="autocomplete-tag-image"
-          class="flex items-center shrink-0 mr-1 mb-1"
+          class="flex items-center shrink-0 mb-1"
         >
           <ImageViewer
             :url="mediafileImageUrl(option.image)"
