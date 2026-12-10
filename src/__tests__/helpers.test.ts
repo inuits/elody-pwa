@@ -1,5 +1,6 @@
 import { describe, it, expect, vi } from "vitest";
 import {
+  mediafileImageUrl,
   getEntityPageRoute,
   goToEntityPage,
   getMappedSlug,
@@ -1059,5 +1060,19 @@ describe("tagMultilingualMetadata", () => {
   it("returns the metadata unchanged without multilingual fields", () => {
     const metadata = [{ key: "name", value: "Theme" }];
     expect(tagMultilingualMetadata(metadata, [], "en")).toEqual(metadata);
+  });
+});
+
+describe("mediafileImageUrl", () => {
+  it("asks the image server for the image of a mediafile in its own size", () => {
+    expect(mediafileImageUrl("abc-pegi-3.jpg")).toBe(
+      "/api/iiif/3/abc-pegi-3.jpg/full/max/0/default.png",
+    );
+  });
+
+  it("uses a link as it is", () => {
+    expect(mediafileImageUrl("https://example.org/logo.png")).toBe(
+      "https://example.org/logo.png",
+    );
   });
 });

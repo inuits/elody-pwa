@@ -113,6 +113,7 @@ const mountWrapper = async (
         ? { [copyFromParentContextKey as unknown as symbol]: copyContext }
         : {},
       stubs: {
+        ImageViewer: true,
         unicon: uniconStub,
         BaseTooltip: baseTooltipStub,
         "base-tooltip": baseTooltipStub,
@@ -358,5 +359,33 @@ describe("MetadataWrapper — color field view", () => {
     expect(wrapper.find('[data-cy="metadata-color-value"]').exists()).toBe(
       false,
     );
+  });
+});
+
+describe("MetadataWrapper — IIIF image view", () => {
+  const buildImageProps = (value: string) => ({
+    ...buildProps("icon_filename", false),
+    metadata: {
+      ...buildProps("icon_filename", false).metadata,
+      value,
+      unit: "IIIF_IMAGE",
+    },
+  });
+
+  it("shows the image of the mediafile in its own size", async () => {
+    const wrapper = await mountWrapper(buildImageProps("abc-pegi-3.jpg"));
+    const image = wrapper.findComponent({ name: "ImageViewer" });
+
+    expect(image.props()).toMatchObject({
+      url: "/api/iiif/3/abc-pegi-3.jpg/full/max/0/default.png",
+      heightClass: "h-auto",
+      widthClass: "w-auto max-w-none",
+    });
+  });
+
+  it("shows no image without a value", async () => {
+    const wrapper = await mountWrapper(buildImageProps(""));
+
+    expect(wrapper.findComponent({ name: "ImageViewer" }).exists()).toBe(false);
   });
 });

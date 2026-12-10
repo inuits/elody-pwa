@@ -222,6 +222,14 @@
                 data-testid="unit-image"
                 @error="imageLoadError = true"
               />
+              <ImageViewer
+                v-else-if="metadata.unit === Unit.IiifImage && fieldValueProxy"
+                class="py-2"
+                :url="mediafileImageUrl(fieldValueProxy)"
+                :media-is-link="stringIsUrl(fieldValueProxy)"
+                height-class="h-auto"
+                width-class="w-auto max-w-none"
+              />
               <span
                 v-else-if="fieldType === InputFieldTypes.Checkbox"
                 data-cy="metadata-checkbox-value"
@@ -308,6 +316,8 @@ import MetadataTruncatedText from "./MetadataTruncatedText.vue";
 import MetadataValueTooltip from "./MetadataValueTooltip.vue";
 import BaseTooltip from "@/components/base/BaseTooltip.vue";
 import MetadataMaskedValue from "@/components/metadata/MetadataMaskedValue.vue";
+import ImageViewer from "@/components/base/ImageViewer.vue";
+import { mediafileImageUrl, stringIsUrl } from "@/helpers";
 import { resolveValueTranslationKey } from "@/components/metadata/useValueTranslationKey";
 import {
   BaseLibraryModes,

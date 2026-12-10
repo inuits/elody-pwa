@@ -246,6 +246,12 @@ export const stringIsUrl = (value: unknown): boolean => {
   }
 };
 
+export const nativeImageWidthClass = "w-auto max-w-52";
+export const nativeImageHeightClass = "h-auto max-h-24";
+
+export const mediafileImageUrl = (image: string): string =>
+  stringIsUrl(image) ? image : `/api/iiif/3/${image}/full/max/0/default.png`;
+
 export const stringIsHtml = (value: unknown): boolean => {
   if (typeof value !== "string") return false;
   return /<\/?[a-z][\s\S]*>/i.test(value);
