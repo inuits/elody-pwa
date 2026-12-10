@@ -3,7 +3,7 @@
     <!-- Catalogue CheckboxListFilter: box + label, the count in a muted
          column on the right, hover wash. -->
     <div
-      v-for="option in filterOptions"
+      v-for="option in visibleOptions"
       :key="option.option.value"
       data-cy="checkbox-filter-option"
       class="flex items-center gap-2 rounded-input hover:bg-accent-wash"
@@ -28,12 +28,28 @@
         >{{ splitCount(option.option.label).count }}</span
       >
     </div>
+    <div v-if="filterOptions.length > OPTIONS_SHOWN" class="w-fit pt-1">
+      <BaseButtonNew
+        data-cy="checkbox-filter-show-all"
+        button-style="ghost"
+        button-size="sm"
+        :label="
+          showAll
+            ? t('filters.showFewerOptions')
+            : t('filters.showAllOptions', { count: filterOptions.length })
+        "
+        :aria-expanded="showAll"
+        @click="showAll = !showAll"
+      />
+    </div>
   </div>
 </template>
 
 <script lang="ts" setup>
-import { onMounted, watch, ref } from "vue";
+import { computed, onMounted, watch, ref } from "vue";
+import { useI18n } from "vue-i18n";
 import BaseInputCheckbox from "@/components/base/BaseInputCheckbox.vue";
+import BaseButtonNew from "@/components/base/BaseButtonNew.vue";
 import type { DropdownOption } from "@/generated-types/queries";
 import { type FilterListItem } from "@/composables/useStateManagement";
 
@@ -49,7 +65,16 @@ interface FilterOption {
   option: DropdownOption;
 }
 
+const OPTIONS_SHOWN = 30;
+
+const { t } = useI18n();
 const filterOptions = ref<FilterOption[]>([]);
+const showAll = ref(false);
+const visibleOptions = computed(() =>
+  showAll.value
+    ? filterOptions.value
+    : filterOptions.value.slice(0, OPTIONS_SHOWN),
+);
 
 // shortcut: the backend sends "Label (12)" as one string; DS 6 (filter
 // option counts) should send the count separately, then drop this split.
@@ -73,6 +98,8 @@ const normalizeOptions = (options: DropdownOption[]) => {
       props.filter.inputFromState?.value?.includes(option.value);
     filterOptions.value.push({ isSelected: isSelected, option });
   });
+  if (filterOptions.value.slice(OPTIONS_SHOWN).some((o) => o.isSelected))
+    showAll.value = true;
 };
 
 watch(

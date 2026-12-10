@@ -74,7 +74,7 @@ const {
   options,
   setFilters,
   getOptions,
-  loadOptionsAndFacetsInParallel,
+  loadOptionsAndFacets,
   init,
   updateSelectedOptions,
   setPredefinedOptions,
@@ -320,7 +320,7 @@ const isEnableOldWayToFetch = computed(() => {
 const getSelectionOptions = async (orderKey: string = "") => {
   return isEnableOldWayToFetch.value
     ? getOptions()
-    : loadOptionsAndFacetsInParallel(facetsFilters.value, orderKey);
+    : loadOptionsAndFacets(facetsFilters.value, orderKey);
 };
 
 watch(

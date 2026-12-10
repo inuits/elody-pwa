@@ -9,7 +9,7 @@ const mocks = vi.hoisted(() => ({
   init: vi.fn().mockResolvedValue(undefined),
   setFilters: vi.fn().mockResolvedValue(undefined),
   getOptions: vi.fn().mockResolvedValue([]),
-  loadOptionsAndFacetsInParallel: vi.fn().mockResolvedValue(undefined),
+  loadOptionsAndFacets: vi.fn().mockResolvedValue(undefined),
   setPredefinedOptions: vi.fn(),
   updateSelectedOptions: vi.fn(),
   options: { value: [] as any[] },
@@ -71,7 +71,7 @@ describe("ExactSelectionFilter with inline options", () => {
     expect(mocks.setPredefinedOptions).toHaveBeenCalledWith(
       filter.advancedFilter.options,
     );
-    expect(mocks.loadOptionsAndFacetsInParallel).not.toHaveBeenCalled();
+    expect(mocks.loadOptionsAndFacets).not.toHaveBeenCalled();
     expect(mocks.getOptions).not.toHaveBeenCalled();
   });
 
@@ -91,7 +91,7 @@ describe("ExactSelectionFilter with inline options", () => {
     await flushPromises();
 
     expect(mocks.setPredefinedOptions).not.toHaveBeenCalled();
-    expect(mocks.loadOptionsAndFacetsInParallel).toHaveBeenCalled();
+    expect(mocks.loadOptionsAndFacets).toHaveBeenCalled();
   });
 });
 
@@ -185,7 +185,7 @@ describe("ExactSelectionFilter resolveDefaultValueToOptionIds", () => {
     const wrapper = getWrapper(makeAutocompleteFilter(true), false);
     await flushPromises();
 
-    expect(mocks.loadOptionsAndFacetsInParallel).toHaveBeenCalled();
+    expect(mocks.loadOptionsAndFacets).toHaveBeenCalled();
     expect(wrapper.emitted("updateValue")![0]).toEqual([["entities/1"]]);
   });
 
@@ -194,7 +194,7 @@ describe("ExactSelectionFilter resolveDefaultValueToOptionIds", () => {
     const wrapper = getWrapper(makeAutocompleteFilter(false), false);
     await flushPromises();
 
-    expect(mocks.loadOptionsAndFacetsInParallel).not.toHaveBeenCalled();
+    expect(mocks.loadOptionsAndFacets).not.toHaveBeenCalled();
     expect(wrapper.emitted("updateValue")).toBeFalsy();
   });
 
@@ -375,7 +375,7 @@ describe("ExactSelectionFilter seed resolution ranking", () => {
   ];
 
   const respondWith = (exact: any[], contains: any[]) =>
-    mocks.loadOptionsAndFacetsInParallel.mockImplementation(async () => {
+    mocks.loadOptionsAndFacets.mockImplementation(async () => {
       const inputs = mocks.setFilters.mock.calls.at(-1)![0];
       mocks.options.value = inputs[0].match_exact ? exact : contains;
     });
@@ -406,8 +406,8 @@ describe("ExactSelectionFilter seed resolution ranking", () => {
   });
 
   afterEach(() => {
-    mocks.loadOptionsAndFacetsInParallel.mockReset();
-    mocks.loadOptionsAndFacetsInParallel.mockResolvedValue(undefined);
+    mocks.loadOptionsAndFacets.mockReset();
+    mocks.loadOptionsAndFacets.mockResolvedValue(undefined);
   });
 
   it("first searches the seed value as an exact match", async () => {
@@ -470,7 +470,7 @@ describe("ExactSelectionFilter while options load", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     mocks.options.value = [];
-    mocks.loadOptionsAndFacetsInParallel.mockReturnValue(new Promise(() => {}));
+    mocks.loadOptionsAndFacets.mockReturnValue(new Promise(() => {}));
   });
 
   it("shows three option-shaped skeleton rows (handoff), not a spinner", async () => {
@@ -499,7 +499,7 @@ describe("ExactSelectionFilter while options load", () => {
 describe("ExactSelectionFilter preferredOptionIds", () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    mocks.loadOptionsAndFacetsInParallel.mockResolvedValue(undefined);
+    mocks.loadOptionsAndFacets.mockResolvedValue(undefined);
     mocks.options.value = [
       { label: "Williams, John", value: "entities/1" },
       { label: "Williams, John", value: "entities/2" },

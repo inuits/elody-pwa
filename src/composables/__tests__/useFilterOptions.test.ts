@@ -439,52 +439,142 @@ describe("useFilterOptions - limitConfig", () => {
   ] as any;
 
   it("calls setLimit on the options library with the configured optionsLimit", async () => {
-    const { init, loadOptionsAndFacetsInParallel } = useFilterOptions();
+    const { init, loadOptionsAndFacets } = useFilterOptions();
     const [optionsLibrary] = baseLibraryMocks.instances;
 
     await init({
       entityType: "TEST_ENTITY",
       limitConfig: { optionsLimit: 5 },
     });
-    await loadOptionsAndFacetsInParallel();
+    await loadOptionsAndFacets();
 
     expect(optionsLibrary.setLimit).toHaveBeenCalledWith(5);
   });
 
   it("does not call setLimit on the options library when optionsLimit is not configured", async () => {
-    const { init, loadOptionsAndFacetsInParallel } = useFilterOptions();
+    const { init, loadOptionsAndFacets } = useFilterOptions();
     const [optionsLibrary] = baseLibraryMocks.instances;
 
     await init({ entityType: "TEST_ENTITY" });
-    await loadOptionsAndFacetsInParallel();
+    await loadOptionsAndFacets();
 
     expect(optionsLibrary.setLimit).not.toHaveBeenCalled();
   });
 
   it("calls setLimit on the facets library with the configured facetsLimit when facet filters are requested", async () => {
-    const { init, loadOptionsAndFacetsInParallel } = useFilterOptions();
+    const { init, loadOptionsAndFacets } = useFilterOptions();
     const [, facetsLibrary] = baseLibraryMocks.instances;
 
     await init({
       entityType: "TEST_ENTITY",
       limitConfig: { facetsLimit: 3 },
     });
-    await loadOptionsAndFacetsInParallel(facetRequestFilters);
+    await loadOptionsAndFacets(facetRequestFilters);
 
     expect(facetsLibrary.setLimit).toHaveBeenCalledWith(3);
   });
 
   it("does not call setLimit on the facets library when no facet filters are requested, even if facetsLimit is configured", async () => {
-    const { init, loadOptionsAndFacetsInParallel } = useFilterOptions();
+    const { init, loadOptionsAndFacets } = useFilterOptions();
     const [, facetsLibrary] = baseLibraryMocks.instances;
 
     await init({
       entityType: "TEST_ENTITY",
       limitConfig: { facetsLimit: 3 },
     });
-    await loadOptionsAndFacetsInParallel();
+    await loadOptionsAndFacets();
 
     expect(facetsLibrary.setLimit).not.toHaveBeenCalled();
+  });
+});
+
+describe("useFilterOptions - options restricted to facet results", () => {
+  const facetRequestFilters = [
+    { type: AdvancedFilterTypes.Type, value: "inscription" },
+  ] as any;
+  const facetBuckets = (entries: { _id: string | null; count: number }[]) => [
+    { lookup__ref__id: entries },
+  ];
+  const idFilterOf = (library: any) =>
+    library.setAdvancedFilters.mock.calls
+      .at(-1)?.[0]
+      ?.find((filter: any) => filter.key === "id");
+
+  it("fetches exactly the options that have facet results, beyond the default page size", async () => {
+    const { init, loadOptionsAndFacets } = useFilterOptions();
+    const [optionsLibrary, facetsLibrary] = baseLibraryMocks.instances;
+    const ids = Array.from({ length: 30 }, (_, index) => `T-${index}`);
+    facetsLibrary.facets.value = facetBuckets([
+      ...ids.map((id) => ({ _id: id, count: 1 })),
+      { _id: "T-unused", count: 0 },
+      { _id: null, count: 82 },
+    ]);
+
+    await init({ entityType: "typology", selectedOptions: [] });
+    await loadOptionsAndFacets(facetRequestFilters);
+
+    expect(idFilterOf(optionsLibrary)).toMatchObject({
+      type: AdvancedFilterTypes.Selection,
+      value: ids,
+      match_exact: true,
+    });
+    expect(optionsLibrary.setLimit).toHaveBeenCalledWith(30);
+  });
+
+  it("keeps selected options in the fetch even when they have no facet results", async () => {
+    const { init, loadOptionsAndFacets } = useFilterOptions();
+    const [optionsLibrary, facetsLibrary] = baseLibraryMocks.instances;
+    facetsLibrary.facets.value = facetBuckets([{ _id: "T-1", count: 4 }]);
+
+    await init({ entityType: "typology", selectedOptions: ["T-9"] });
+    await loadOptionsAndFacets(facetRequestFilters);
+
+    expect(idFilterOf(optionsLibrary).value).toEqual(["T-1", "T-9"]);
+  });
+
+  it("fetches the facets before the options", async () => {
+    const { init, loadOptionsAndFacets } = useFilterOptions();
+    const [optionsLibrary, facetsLibrary] = baseLibraryMocks.instances;
+    facetsLibrary.facets.value = facetBuckets([{ _id: "T-1", count: 1 }]);
+
+    await init({ entityType: "typology" });
+    await loadOptionsAndFacets(facetRequestFilters);
+
+    expect(facetsLibrary.getEntities.mock.invocationCallOrder[0]).toBeLessThan(
+      optionsLibrary.getEntities.mock.invocationCallOrder[0],
+    );
+  });
+
+  it("does not fetch options when no facet has results and nothing is selected", async () => {
+    const { init, loadOptionsAndFacets, options } =
+      useFilterOptions();
+    const [optionsLibrary, facetsLibrary] = baseLibraryMocks.instances;
+    facetsLibrary.facets.value = facetBuckets([{ _id: "T-1", count: 0 }]);
+    optionsLibrary.entities.value = [{ id: "T-stale" }];
+
+    await init({ entityType: "typology" });
+    await loadOptionsAndFacets(facetRequestFilters);
+
+    expect(optionsLibrary.getEntities).not.toHaveBeenCalled();
+    expect(options.value).toEqual([]);
+  });
+
+  it("does not restrict by id when the option value is mapped to a field", async () => {
+    const { init, loadOptionsAndFacets } = useFilterOptions();
+    const [optionsLibrary, facetsLibrary] = baseLibraryMocks.instances;
+    facetsLibrary.facets.value = facetBuckets([{ _id: "High", count: 3 }]);
+
+    await init({
+      entityType: "inscription",
+      filterOptionsMapping: {
+        label: "intialValues.significance",
+        value: "intialValues.significance",
+      },
+    });
+    await loadOptionsAndFacets(facetRequestFilters);
+
+    expect(idFilterOf(optionsLibrary)).toBeUndefined();
+    expect(optionsLibrary.getEntities).toHaveBeenCalled();
   });
 });
 
