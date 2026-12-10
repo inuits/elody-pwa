@@ -69,7 +69,13 @@ const inputValue = computed<DropdownOption[] | undefined>({
   get() {
     return mapModelValueToDropdownOptions(props.modelValue).map((option) => {
       const match = dropdownOptions.value.find((o) => o.value === option.value);
-      return match ? { ...option, label: match.label } : option;
+      return match
+        ? {
+            ...option,
+            label: match.label,
+            ...(match.image ? { image: match.image } : {}),
+          }
+        : option;
     });
   },
   set(value) {

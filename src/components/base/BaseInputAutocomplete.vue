@@ -35,7 +35,22 @@
       >
         {{ t(createOptionConfig.createPromptTranslationKey, [option.label]) }}
       </div>
-      <div v-else class="flex items-baseline gap-2">
+      <div
+        v-else
+        :class="[
+          'flex items-center gap-2',
+          { 'flex-wrap gap-y-1': option.image },
+        ]"
+      >
+        <ImageViewer
+          v-if="option.image && !failedImages.has(option.image)"
+          class="shrink-0"
+          :url="mediafileImageUrl(option.image)"
+          :media-is-link="stringIsUrl(option.image)"
+          :height-class="nativeImageHeightClass"
+          :width-class="nativeImageWidthClass"
+          @error="failedImages.add(option.image)"
+        />
         <SanitizedHtml
           :mode="SanitizeMode.Html"
           :content="option.label"
@@ -47,54 +62,74 @@
     </template>
     <template v-slot:tag="{ option, handleTagRemove, disabled }">
       <div
-        data-cy="autocomplete-tag"
-        :class="[
-          classes.tag,
-          isTagEditable(option) ? 'cursor-text' : 'cursor-default',
-          { 'pr-2': !isEdit },
-          {
-            'hover:!bg-background-normal hover:!text-accent-accent transition-colors duration-300 !cursor-pointer':
-              !isEdit &&
-              relationType &&
-              props.autocompleteStyle !== 'readOnlyAsPlainText',
-          },
-        ]"
-        @click.stop="() => handleTagClick(option)"
+        data-cy="autocomplete-tag-row"
+        :class="hasOptionImages ? 'flex items-center basis-full' : 'contents'"
       >
-        {{ stripHighlightTags(option.label) }}
-        <span v-if="option.secondaryLabel" class="opacity-70">
-          · {{ option.secondaryLabel }}
-        </span>
         <div
-          v-if="displayInputForTag"
-          @click.stop
-          @mousedown.stop
-          @keydown.stop
+          v-if="option.image && !failedImages.has(option.image)"
+          data-cy="autocomplete-tag-image"
+          class="flex items-center shrink-0 mr-1 mb-1"
         >
-          <BaseInputTextNumberDatetime
-            v-if="!isPlainText"
-            class="h-[26px] ml-2 py-[2px]"
-            :style="{ width: `${Math.max(Math.ceil(getTagInputValue(option.value).length * 1.2) + 4, 6)}ch` }"
-            :model-value="getTagInputValue(option.value)"
-            @update:model-value="
-              setTagInputValue(option.value, $event as string)
-            "
-            :input-style="isPlainText ? 'plainText' : 'default'"
-            type="text"
-            :disabled="disabled"
+          <ImageViewer
+            :url="mediafileImageUrl(option.image)"
+            :media-is-link="stringIsUrl(option.image)"
+            :height-class="nativeImageHeightClass"
+            :width-class="nativeImageWidthClass"
+            @error="failedImages.add(option.image)"
           />
-          <div v-else class="pl-0 text-sm !text-[#000000] w-max">
-            {{ getReadOnlyInputValue(option) }}
-          </div>
         </div>
-        <span
-          v-if="!disabled"
-          class="multiselect-tag-remove !cursor-pointer"
-          @mousedown.stop
-          @click.prevent.stop="handleTagRemove(option, $event)"
+        <div
+          data-cy="autocomplete-tag"
+          :class="[
+            classes.tag,
+            isTagEditable(option) ? 'cursor-text' : 'cursor-default',
+            { 'pr-2': !isEdit },
+            {
+              'hover:!bg-background-normal hover:!text-accent-accent transition-colors duration-300 !cursor-pointer':
+                !isEdit &&
+                relationType &&
+                props.autocompleteStyle !== 'readOnlyAsPlainText',
+            },
+          ]"
+          @click.stop="() => handleTagClick(option)"
         >
-          <span class="multiselect-tag-remove-icon"></span>
-        </span>
+          {{ stripHighlightTags(option.label) }}
+          <span v-if="option.secondaryLabel" class="opacity-70">
+            · {{ option.secondaryLabel }}
+          </span>
+          <div
+            v-if="displayInputForTag"
+            @click.stop
+            @mousedown.stop
+            @keydown.stop
+          >
+            <BaseInputTextNumberDatetime
+              v-if="!isPlainText"
+              class="h-[26px] ml-2 py-[2px]"
+              :style="{
+                width: `${Math.max(Math.ceil(getTagInputValue(option.value).length * 1.2) + 4, 6)}ch`,
+              }"
+              :model-value="getTagInputValue(option.value)"
+              @update:model-value="
+                setTagInputValue(option.value, $event as string)
+              "
+              :input-style="isPlainText ? 'plainText' : 'default'"
+              type="text"
+              :disabled="disabled"
+            />
+            <div v-else class="pl-0 text-sm !text-[#000000] w-max">
+              {{ getReadOnlyInputValue(option) }}
+            </div>
+          </div>
+          <span
+            v-if="!disabled"
+            class="multiselect-tag-remove !cursor-pointer"
+            @mousedown.stop
+            @click.prevent.stop="handleTagRemove(option, $event)"
+          >
+            <span class="multiselect-tag-remove-icon"></span>
+          </span>
+        </div>
       </div>
     </template>
     <template v-slot:afterlist>
@@ -106,13 +141,20 @@
 </template>
 
 <script lang="ts" setup>
+import ImageViewer from "@/components/base/ImageViewer.vue";
 import { SanitizeMode, type DropdownOption } from "@/generated-types/queries";
 import Multiselect from "@vueform/multiselect";
 import SanitizedHtml from "@/components/SanitizedHtml.vue";
-import { stripHighlightTags } from "@/helpers";
+import {
+  mediafileImageUrl,
+  nativeImageHeightClass,
+  nativeImageWidthClass,
+  stringIsUrl,
+  stripHighlightTags,
+} from "@/helpers";
 import useEntitySingle from "@/composables/useEntitySingle";
 import BaseInputTextNumberDatetime from "@/components/base/BaseInputTextNumberDatetime.vue";
-import { computed, inject, nextTick, ref, watch } from "vue";
+import { computed, inject, nextTick, reactive, ref, watch } from "vue";
 import { useBaseModal } from "@/composables/useBaseModal";
 import { useEditMode } from "@/composables/useEdit";
 import { useI18n } from "vue-i18n";
@@ -164,6 +206,8 @@ const props = withDefaults(
   },
 );
 
+const failedImages = reactive(new Set<string>());
+
 const emit = defineEmits<{
   (event: "addOption", option: DropdownOption[]): void;
   (event: "handleTagClick", option: DropdownOption[]): void;
@@ -178,7 +222,10 @@ const { t } = useI18n();
 const searchValue = ref<string>();
 const isReplacing = ref(false);
 const multiselectRef = ref();
-const virtualKeyboardContext = inject<VirtualKeyboardContext | null>("virtualKeyboardContext", null);
+const virtualKeyboardContext = inject<VirtualKeyboardContext | null>(
+  "virtualKeyboardContext",
+  null,
+);
 
 watch(
   () => virtualKeyboardContext?.isOpen.value,
@@ -285,6 +332,10 @@ const shouldShowTypingHint = computed(() => {
   return isReachedOptionsLimit && isSearchValueEmpty;
 });
 
+const hasOptionImages = computed(() =>
+  (props.options || []).some((option) => option?.image),
+);
+
 const classes = computed(() => {
   const isEmpty =
     !inputValue.value ||
@@ -297,7 +348,9 @@ const classes = computed(() => {
     containerActive: "outline-1 outline-accent-normal outline-offset-0",
     tagsSearch: "multiselect-tags-search !border-none focus:ring-0 p-0",
     tag: "multiselect-tag !bg-accent-accent !opacity-100",
-    dropdown: "multiselect-dropdown -bottom-px",
+    dropdown: hasOptionImages.value
+      ? "multiselect-dropdown -bottom-px !max-h-96"
+      : "multiselect-dropdown -bottom-px",
     ...(isEmpty ? { tags: "multiselect-tags multiselect-tags-margin" } : {}),
   };
 
@@ -399,7 +452,11 @@ const handleTagClick = async (option: DropdownOption) => {
 
 const handleSearchChange = (value: string) => {
   searchValue.value = value;
-  if (!props.disableVirtualKeyboardContext && virtualKeyboardContext && virtualKeyboardContext.searchQuery.value !== value) {
+  if (
+    !props.disableVirtualKeyboardContext &&
+    virtualKeyboardContext &&
+    virtualKeyboardContext.searchQuery.value !== value
+  ) {
     // Should refactor keyboard to support multiple fields in 1 metadatawrapper parent
     virtualKeyboardContext.searchQuery.value = value;
   }

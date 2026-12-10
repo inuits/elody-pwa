@@ -121,3 +121,29 @@ describe("ViewModesAutocompleteMetadata — free-text behaviour", () => {
     });
   });
 });
+
+describe("ViewModesAutocompleteMetadata — option images", () => {
+  it("shows a selected value with the image of its option", () => {
+    const wrapper = mount(ViewModesAutocompleteMetadata, {
+      props: {
+        modelValue: ["venue_admin"],
+        metadataDropdownOptions: [
+          { ...baseOptions[0], image: "admin.jpeg" },
+          baseOptions[1],
+        ],
+        mode: "view",
+      },
+      global: { stubs: { BaseInputAutocomplete: true } },
+    });
+
+    expect(
+      wrapper.findComponent({ name: "BaseInputAutocomplete" }).props("modelValue"),
+    ).toEqual([
+      expect.objectContaining({
+        value: "venue_admin",
+        label: "Admin",
+        image: "admin.jpeg",
+      }),
+    ]);
+  });
+});
