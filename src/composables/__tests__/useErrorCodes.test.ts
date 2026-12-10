@@ -58,6 +58,8 @@ vi.mock("@/helpers", () => ({
           "{prefix}Property {property} can only have one of the following values: {values}",
         "error-codes.A9999": "File {filename} is empty.",
         "error-codes.A4011": "Ignoring empty file {filename}",
+        "error-codes.R8002":
+          "{service} is currently unavailable, please try again later.",
         "notifications.graphql-errors.forbidden.title": "Forbidden",
         "notifications.graphql-errors.forbidden.description":
           "You do not have permission.",
@@ -409,6 +411,25 @@ describe("useErrorCodes", () => {
       expect(sharedMocks.setPageStatus).toHaveBeenCalledWith(
         PageStatus.Unauthorized,
       );
+    });
+
+    it("shows a read code that comes with a server error, translated with its variables", async () => {
+      const error = createMockGraphQLError(
+        "R8002 | service:Boekenbank - Boekenbank is currently unavailable, please try again later.",
+        503,
+      );
+
+      const result = await errorCodes.handleGraphqlError(error);
+
+      expect(result).toBe(
+        "Boekenbank is currently unavailable, please try again later.",
+      );
+      expect(sharedMocks.displayErrorNotification).toHaveBeenCalledTimes(1);
+      expect(sharedMocks.displayErrorNotification).toHaveBeenCalledWith(
+        "Error",
+        "Boekenbank is currently unavailable, please try again later.",
+      );
+      expect(sharedMocks.setPageStatus).not.toHaveBeenCalled();
     });
 
     it("keeps an unconfigured read code silent when its status has no dedicated handler", async () => {
