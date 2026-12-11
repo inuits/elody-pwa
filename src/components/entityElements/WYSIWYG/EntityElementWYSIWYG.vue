@@ -568,6 +568,10 @@ if (multilingual) {
   @apply block m-0;
   unicode-bidi: plaintext;
 }
+
+.tiptap img.ProseMirror-separator {
+  display: none !important;
+}
 </style>
 
 <style scoped>
