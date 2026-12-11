@@ -35,6 +35,7 @@
 </template>
 
 <script lang="ts" setup>
+import { isQueryOnlyRouteUpdate } from "@/routeUpdates";
 import {
   GetEntityByIdDocument,
   type ColumnList,
@@ -209,7 +210,8 @@ router.beforeEach(() => {
   if (useEditHelper.value.isEdit) useEditHelper.value.disableEdit();
 });
 
-onBeforeRouteUpdate(async (to: any) => {
+onBeforeRouteUpdate(async (to: any, from: any) => {
+  if (isQueryOnlyRouteUpdate(to, from)) return;
   queryVariables.id = to.params.id;
   queryVariables.type = entityType.value;
   columnList.value = "no-values";
