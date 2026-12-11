@@ -22,6 +22,21 @@ describe("callEntityEndpoint", () => {
     expect(result).toBe(response);
   });
 
+  it("sends the given body as JSON", async () => {
+    const fetchMock = vi.fn(() => Promise.resolve({ ok: true }));
+    vi.stubGlobal("fetch", fetchMock);
+
+    await callEntityEndpoint("api/inscriptions/export", "POST", "", {
+      ids: ["I-1"],
+    });
+
+    expect(fetchMock).toHaveBeenCalledWith("/api/inscriptions/export", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ ids: ["I-1"] }),
+    });
+  });
+
   it("defaults to GET", async () => {
     const fetchMock = vi.fn(() => Promise.resolve({ ok: true }));
     vi.stubGlobal("fetch", fetchMock);

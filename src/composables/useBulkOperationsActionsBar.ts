@@ -37,13 +37,19 @@ import {
   BulkOperationTypes,
   type DropdownOption,
   type EndpointInformation,
+  EndpointResponseActions,
   Entitytyping,
   ModalStyle,
   RouteNames,
   TypeModals,
   type Entity,
 } from "@/generated-types/queries";
-import { getValueForPanelMetadata, goToEntityPage } from "@/helpers";
+import {
+  downloadFile,
+  getValueForPanelMetadata,
+  goToEntityPage,
+  goToEntityPageById,
+} from "@/helpers";
 import { apolloClient } from "@/main";
 
 export interface BulkOperationsActionsBarProps {
@@ -134,8 +140,12 @@ export const useBulkOperationsActionsBar = (
   const { trackSeen } = useEntityPageConfig();
   const { markManyAsSeen, unmarkManyAsSeen } = useSeenItems();
   const { exportEntitiesToXlsx } = useExportXlsx();
-  const { displaySuccessNotification, displayErrorNotification } =
-    useBaseNotification();
+  const {
+    displaySuccessNotification,
+    displayErrorNotification,
+    displayPersistentNotification,
+    closeNotification,
+  } = useBaseNotification();
 
   const subDropdownOptions = ref<DropdownOption[]>([]);
   const refetchEnabled = ref<boolean>(false);
@@ -322,15 +332,72 @@ export const useBulkOperationsActionsBar = (
     setCallbackFunctions(getRefetchCallbacks());
   };
 
-  const callOperationEndpoint = async (
+  const downloadOperationEndpointResponse = async (
     endpointInformation: EndpointInformation,
   ) => {
+    const notificationId = Date.now();
+    displayPersistentNotification(
+      notificationId,
+      "bulk-operations.xlsx-export.in-progress-title",
+      "bulk-operations.xlsx-export.in-progress-description",
+      "warn",
+    );
     try {
-      await callEntityEndpoint(
+      const response = await callEntityEndpoint(
         endpointInformation.endpointName ?? "",
         endpointInformation.method,
         props.parentEntityId ?? "",
       );
+      const filename =
+        response.headers
+          .get("content-disposition")
+          ?.match(/filename="?([^";]+)"?/)?.[1] ?? "export";
+      downloadFile(filename, await response.blob());
+      displaySuccessNotification(
+        "bulk-operations.xlsx-export.success-title",
+        "bulk-operations.export-file-downloaded",
+      );
+    } catch {
+      displayErrorNotification("bulk-operations.xlsx-export.error.title", "");
+    } finally {
+      closeNotification(notificationId);
+    }
+  };
+
+  const callOperationEndpoint = async (
+    endpointInformation: EndpointInformation,
+  ) => {
+    if (
+      endpointInformation.responseAction ===
+      EndpointResponseActions.DownloadResponse
+    )
+      return downloadOperationEndpointResponse(endpointInformation);
+
+    const body = endpointInformation.variables?.includes("ids")
+      ? {
+          ids: getEnqueuedItems(props.context).map(
+            (item: InBulkProcessableItem) => item.id,
+          ),
+        }
+      : undefined;
+    try {
+      const response = await callEntityEndpoint(
+        endpointInformation.endpointName ?? "",
+        endpointInformation.method,
+        props.parentEntityId ?? "",
+        body,
+      );
+      const jobId = await response.json().then(
+        (data) => data?.job_id,
+        () => undefined,
+      );
+      if (jobId)
+        goToEntityPageById(
+          jobId,
+          { type: "job", __typename: "job" },
+          RouteNames.SingleEntity,
+          router,
+        );
       displaySuccessNotification(
         t("notifications.success.action-started.title"),
         t("notifications.success.action-started.description"),

@@ -93,8 +93,8 @@ const fetchAllHierarchy = async () => {
     for (const [index, relation] of hierarchyList.entries()) {
       const entityId =
         index === 0
-          ? entityForm.values.relationValues[relation.key][0].key
-          : entities[index - 1].relationValues[relation.key][0].key;
+          ? entityForm.values.relationValues?.[relation.key]?.[0]?.key
+          : entities[index - 1].relationValues?.[relation.key]?.[0]?.key;
 
       if (!entityId) break;
 

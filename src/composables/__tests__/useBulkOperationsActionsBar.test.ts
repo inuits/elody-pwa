@@ -124,6 +124,15 @@ const mockNotification = vi.hoisted(() => ({
   displaySuccessNotification: vi.fn(),
   displayWarningNotification: vi.fn(),
   displayErrorNotification: vi.fn(),
+  displayPersistentNotification: vi.fn(),
+  closeNotification: vi.fn(),
+}));
+
+const mockDownloadFile = vi.hoisted(() => vi.fn());
+
+vi.mock("@/helpers", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/helpers")>()),
+  downloadFile: mockDownloadFile,
 }));
 
 vi.mock("@/composables/useBaseNotification", () => ({
@@ -760,7 +769,9 @@ describe("useBulkOperationsActionsBar", () => {
     });
 
     it("calls the operation's endpoint for the parent entity without a modal", async () => {
-      const fetchMock = vi.fn(() => Promise.resolve({ ok: true }));
+      const fetchMock = vi.fn(() =>
+        Promise.resolve({ ok: true, json: () => Promise.resolve({}) }),
+      );
       vi.stubGlobal("fetch", fetchMock);
       const { handleSelectedBulkOperation, selectedBulkOperation } =
         useBulkOperationsActionsBar(
@@ -791,8 +802,124 @@ describe("useBulkOperationsActionsBar", () => {
       vi.unstubAllGlobals();
     });
 
+    it("sends the selected ids and opens the job the endpoint returns", async () => {
+      const fetchMock = vi.fn(() =>
+        Promise.resolve({
+          ok: true,
+          json: () => Promise.resolve({ job_id: "job-1" }),
+        }),
+      );
+      vi.stubGlobal("fetch", fetchMock);
+      const { handleSelectedBulkOperation, selectedBulkOperation } =
+        useBulkOperationsActionsBar(createMockProps(), createMockEmit());
+
+      selectedBulkOperation.value = {
+        value: "exportSelectedToWord",
+        endpointInformation: {
+          endpointName: "api/inscriptions/export",
+          method: "POST",
+          variables: ["ids"],
+        },
+      } as any;
+      handleSelectedBulkOperation();
+      await flushPromises();
+
+      expect(fetchMock).toHaveBeenCalledWith("/api/inscriptions/export", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ ids: ["1", "2", "3"] }),
+      });
+      expect(mockRouter.push).toHaveBeenCalledWith(
+        expect.objectContaining({
+          name: "SingleEntity",
+          params: expect.objectContaining({ id: "job-1" }),
+        }),
+      );
+      vi.unstubAllGlobals();
+    });
+
+    it("downloads the file the endpoint returns while warning not to leave the tab", async () => {
+      const blob = new Blob(["docx"]);
+      const fetchMock = vi.fn(() =>
+        Promise.resolve({
+          ok: true,
+          headers: new Headers({
+            "content-disposition": 'attachment; filename="glossary.docx"',
+          }),
+          blob: () => Promise.resolve(blob),
+        }),
+      );
+      vi.stubGlobal("fetch", fetchMock);
+      const { handleSelectedBulkOperation, selectedBulkOperation } =
+        useBulkOperationsActionsBar(createMockProps(), createMockEmit());
+
+      selectedBulkOperation.value = {
+        value: "exportGlossaryToWord",
+        endpointInformation: {
+          endpointName: "api/glossary/export",
+          method: "GET",
+          responseAction: "downloadResponse",
+        },
+      } as any;
+      handleSelectedBulkOperation();
+
+      expect(
+        mockNotification.displayPersistentNotification,
+      ).toHaveBeenCalledWith(
+        expect.any(Number),
+        "bulk-operations.xlsx-export.in-progress-title",
+        "bulk-operations.xlsx-export.in-progress-description",
+        "warn",
+      );
+      await flushPromises();
+
+      expect(fetchMock).toHaveBeenCalledWith("/api/glossary/export", {
+        method: "GET",
+        headers: { "Content-Type": "application/json" },
+      });
+      expect(mockNotification.closeNotification).toHaveBeenCalled();
+      expect(mockDownloadFile).toHaveBeenCalledWith("glossary.docx", blob);
+      expect(mockNotification.displaySuccessNotification).toHaveBeenCalledWith(
+        "bulk-operations.xlsx-export.success-title",
+        "bulk-operations.export-file-downloaded",
+      );
+      expect(mockRouter.push).not.toHaveBeenCalled();
+      vi.unstubAllGlobals();
+    });
+
+    it("closes the progress warning and shows an error when the download fails", async () => {
+      vi.stubGlobal(
+        "fetch",
+        vi.fn(() => Promise.resolve({ ok: false })),
+      );
+      const { handleSelectedBulkOperation, selectedBulkOperation } =
+        useBulkOperationsActionsBar(createMockProps(), createMockEmit());
+
+      selectedBulkOperation.value = {
+        value: "exportGlossaryToWord",
+        endpointInformation: {
+          endpointName: "api/glossary/export",
+          method: "GET",
+          responseAction: "downloadResponse",
+        },
+      } as any;
+      handleSelectedBulkOperation();
+      await flushPromises();
+
+      expect(mockNotification.closeNotification).toHaveBeenCalled();
+      expect(mockDownloadFile).not.toHaveBeenCalled();
+      expect(mockNotification.displayErrorNotification).toHaveBeenCalledWith(
+        "bulk-operations.xlsx-export.error.title",
+        "",
+      );
+      vi.unstubAllGlobals();
+    });
+
     it("shows an error when the operation's endpoint fails", async () => {
-      vi.stubGlobal("fetch", vi.fn(() => Promise.resolve({ ok: false })));
+      vi.stubGlobal(
+        "fetch",
+        vi.fn(() => Promise.resolve({ ok: false })),
+      );
       const { handleSelectedBulkOperation, selectedBulkOperation } =
         useBulkOperationsActionsBar(
           createMockProps({ parentEntityId: "A-1" }),
@@ -809,7 +936,9 @@ describe("useBulkOperationsActionsBar", () => {
       handleSelectedBulkOperation();
       await flushPromises();
 
-      expect(mockNotification.displaySuccessNotification).not.toHaveBeenCalled();
+      expect(
+        mockNotification.displaySuccessNotification,
+      ).not.toHaveBeenCalled();
       expect(mockNotification.displayErrorNotification).toHaveBeenCalled();
       vi.unstubAllGlobals();
     });
