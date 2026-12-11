@@ -28,8 +28,15 @@ vi.mock("@/composables/useComments", () => ({
   }),
 }));
 
+const openModal = vi.fn();
 vi.mock("@/composables/useBaseModal", () => ({
-  useBaseModal: () => ({ openModal: vi.fn() }),
+  useBaseModal: () => ({ openModal }),
+}));
+
+const useCommentThreadDeepLink = vi.fn();
+vi.mock("@/composables/useCommentThreadDeepLink", () => ({
+  useCommentThreadDeepLink: (...args: any[]) =>
+    useCommentThreadDeepLink(...args),
 }));
 
 vi.mock("@/composables/useEntityPageConfig", () => ({
@@ -44,7 +51,7 @@ vi.mock("@/generated-types/queries", () => ({
   DamsIcons: {},
   Entitytyping: { Comment: "comment" },
   ModalStyle: {},
-  TypeModals: {},
+  TypeModals: { CommentThread: "CommentThread" },
 }));
 
 vi.mock("@/components/base/BaseButtonNew.vue", () => ({
@@ -89,5 +96,32 @@ describe("EntityElementComments", () => {
       "CMT-3",
     ]);
     expect(items[2].props("status")).toBe("archived");
+  });
+
+  it("opens a thread linked from the url in the thread modal", () => {
+    mount(EntityElementComments, {
+      props: {
+        element: { label: "comments", readOnly: true } as any,
+        id: "M-1",
+      },
+    });
+
+    const [entityId, threadIds, isLoading, openThread] =
+      useCommentThreadDeepLink.mock.lastCall!;
+    expect(entityId).toBe("M-1");
+    expect(threadIds.value).toEqual(["CMT-1", "CMT-2", "CMT-3"]);
+    expect(isLoading.value).toBe(false);
+
+    openThread("CMT-2");
+
+    expect(openModal).toHaveBeenCalledWith(
+      "CommentThread",
+      undefined,
+      undefined,
+      undefined,
+      false,
+      undefined,
+      expect.objectContaining({ subjectId: "CMT-2", parentEntityId: "M-1" }),
+    );
   });
 });

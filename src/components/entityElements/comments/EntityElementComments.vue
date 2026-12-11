@@ -75,6 +75,7 @@ import CommentItem from "@/components/entityElements/comments/CommentItem.vue";
 import CommentComposer from "@/components/entityElements/comments/CommentComposer.vue";
 import { createFieldsOf, useComments } from "@/composables/useComments";
 import { useBaseModal } from "@/composables/useBaseModal";
+import { useCommentThreadDeepLink } from "@/composables/useCommentThreadDeepLink";
 import { useEntityPageConfig } from "@/composables/useEntityPageConfig";
 import { useSeenState } from "@/composables/useSeenItems";
 import {
@@ -169,6 +170,13 @@ watch(
     await load(entityId, props.element.parentEntityFilterKey);
   },
   { immediate: true },
+);
+
+useCommentThreadDeepLink(
+  props.id,
+  computed(() => threads.value.map((thread) => thread.subject.id)),
+  isLoading,
+  openThread,
 );
 </script>
 
