@@ -760,7 +760,9 @@ describe("useBulkOperationsActionsBar", () => {
     });
 
     it("calls the operation's endpoint for the parent entity without a modal", async () => {
-      const fetchMock = vi.fn(() => Promise.resolve({ ok: true }));
+      const fetchMock = vi.fn(() =>
+        Promise.resolve({ ok: true, json: () => Promise.resolve({}) }),
+      );
       vi.stubGlobal("fetch", fetchMock);
       const { handleSelectedBulkOperation, selectedBulkOperation } =
         useBulkOperationsActionsBar(
@@ -787,6 +789,42 @@ describe("useBulkOperationsActionsBar", () => {
       expect(mockNotification.displaySuccessNotification).toHaveBeenCalledWith(
         "notifications.success.action-started.title",
         "notifications.success.action-started.description",
+      );
+      vi.unstubAllGlobals();
+    });
+
+    it("sends the selected ids and opens the job the endpoint returns", async () => {
+      const fetchMock = vi.fn(() =>
+        Promise.resolve({
+          ok: true,
+          json: () => Promise.resolve({ job_id: "job-1" }),
+        }),
+      );
+      vi.stubGlobal("fetch", fetchMock);
+      const { handleSelectedBulkOperation, selectedBulkOperation } =
+        useBulkOperationsActionsBar(createMockProps(), createMockEmit());
+
+      selectedBulkOperation.value = {
+        value: "exportSelectedToWord",
+        endpointInformation: {
+          endpointName: "api/inscriptions/export",
+          method: "POST",
+          variables: ["ids"],
+        },
+      } as any;
+      handleSelectedBulkOperation();
+      await flushPromises();
+
+      expect(fetchMock).toHaveBeenCalledWith("/api/inscriptions/export", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ ids: ["1", "2", "3"] }),
+      });
+      expect(mockRouter.push).toHaveBeenCalledWith(
+        expect.objectContaining({
+          name: "SingleEntity",
+          params: expect.objectContaining({ id: "job-1" }),
+        }),
       );
       vi.unstubAllGlobals();
     });

@@ -43,7 +43,11 @@ import {
   TypeModals,
   type Entity,
 } from "@/generated-types/queries";
-import { getValueForPanelMetadata, goToEntityPage } from "@/helpers";
+import {
+  getValueForPanelMetadata,
+  goToEntityPage,
+  goToEntityPageById,
+} from "@/helpers";
 import { apolloClient } from "@/main";
 
 export interface BulkOperationsActionsBarProps {
@@ -325,12 +329,31 @@ export const useBulkOperationsActionsBar = (
   const callOperationEndpoint = async (
     endpointInformation: EndpointInformation,
   ) => {
+    const body = endpointInformation.variables?.includes("ids")
+      ? {
+          ids: getEnqueuedItems(props.context).map(
+            (item: InBulkProcessableItem) => item.id,
+          ),
+        }
+      : undefined;
     try {
-      await callEntityEndpoint(
+      const response = await callEntityEndpoint(
         endpointInformation.endpointName ?? "",
         endpointInformation.method,
         props.parentEntityId ?? "",
+        body,
       );
+      const jobId = await response.json().then(
+        (data) => data?.job_id,
+        () => undefined,
+      );
+      if (jobId)
+        goToEntityPageById(
+          jobId,
+          { type: "job", __typename: "job" },
+          RouteNames.SingleEntity,
+          router,
+        );
       displaySuccessNotification(
         t("notifications.success.action-started.title"),
         t("notifications.success.action-started.description"),
