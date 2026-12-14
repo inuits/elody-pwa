@@ -243,4 +243,32 @@ describe("BaseInputTextNumberDatetime", () => {
       expect(textarea.classes()).toContain("resize-y");
     });
   });
+
+  describe("input mask", () => {
+    const typeInto = async (wrapper: any, value: string) => {
+      const input = wrapper.find('[data-cy="base-input-text"]');
+      (input.element as HTMLInputElement).value = value;
+      await input.trigger("input");
+      return wrapper.emitted("update:modelValue")?.at(-1)?.[0];
+    };
+
+    it("formats a pasted value to the mask", async () => {
+      const wrapper = mountComponent({ type: "text", mask: "####.###.###" });
+      expect(await typeInto(wrapper, "BE 0123 456 789")).toBe("0123.456.789");
+    });
+
+    it("inserts the separator while typing", async () => {
+      const wrapper = mountComponent({
+        type: "text",
+        mask: "####:X",
+        maskTokens: "X:[A-Za-z0-9.-]:multiple",
+      });
+      expect(await typeInto(wrapper, "02080123")).toBe("0208:0123");
+    });
+
+    it("leaves an input without a mask alone", async () => {
+      const wrapper = mountComponent({ type: "text" });
+      expect(await typeInto(wrapper, "BE 0123")).toBe("BE 0123");
+    });
+  });
 });

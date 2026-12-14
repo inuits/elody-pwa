@@ -126,6 +126,8 @@
       :required="isFieldRequired"
       :saving="inlineSaving"
       :error-message="inlineError"
+      :mask="metadata.inputField?.validation?.mask"
+      :mask-tokens="metadata.inputField?.validation?.maskTokens"
       :dirty="savesAsRelations ? relationDirty : undefined"
       @save="saveInline"
       @cancel="cancelInline"
@@ -1128,7 +1130,10 @@ const saveInline = singleFlight(async (value: unknown) => {
     return { valid: result.valid, errors: result.errors };
   }, [fieldKey.value]);
   if (!valid) {
-    inlineError.value = Object.values(errors)[0]?.[0];
+    // The field's own message says what is expected, like the edit form.
+    const message =
+      props.metadata.inputField?.validation?.fastValidationMessage;
+    inlineError.value = message ? t(message) : Object.values(errors)[0]?.[0];
     return;
   }
   inlineSaving.value = true;

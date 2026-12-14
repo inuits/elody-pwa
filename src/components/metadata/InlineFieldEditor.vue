@@ -64,6 +64,8 @@
           :invalid="!!errorMessage"
           :described-by="errorMessage ? errorId : undefined"
           :disabled="saving"
+          :mask="mask"
+          :mask-tokens="maskTokens"
         />
       </div>
       <div class="flex shrink-0 items-center gap-1">
@@ -138,6 +140,8 @@ const props = withDefaults(
     required?: boolean;
     saving?: boolean;
     errorMessage?: string;
+    mask?: string | null;
+    maskTokens?: string | null;
     // Set by a parent that owns the draft (custom input); otherwise the
     // editor compares its own draft with the value it opened with.
     dirty?: boolean;
@@ -148,6 +152,8 @@ const props = withDefaults(
     required: false,
     saving: false,
     errorMessage: undefined,
+    mask: undefined,
+    maskTokens: undefined,
   },
 );
 

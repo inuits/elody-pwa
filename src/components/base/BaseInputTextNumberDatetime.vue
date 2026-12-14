@@ -21,6 +21,9 @@
         { 'w-10 h-6 mt-2': type === 'color' },
       ]"
       v-bind="a11yAttrs"
+      v-mask="mask"
+      :data-maska="mask"
+      :data-maska-tokens="maskTokens"
       v-model="inputValue"
       :type="type"
       :step="step"
@@ -75,7 +78,8 @@
 </template>
 
 <script lang="ts" setup>
-import { computed, useId } from "vue";
+import { computed, useId, type DirectiveBinding } from "vue";
+import { vMaska } from "maska/vue";
 import BaseDatePicker from "./BaseDatePicker.vue";
 import BaseResizableTextarea from "./BaseResizableTextarea.vue";
 
@@ -155,6 +159,10 @@ const props = withDefaults(
     placeholder?: string;
     // "compact" fits inside a chip (a value on a relation, e.g. a page number).
     size?: "default" | "compact";
+    // Maska mask and extra tokens: shapes typed and pasted text, e.g.
+    // "####.###.###" turns "BE 0123 456 789" into "0123.456.789".
+    mask?: string | null;
+    maskTokens?: string | null;
   }>(),
   {
     size: "default",
@@ -186,6 +194,12 @@ const inputValue = computed<string | number | boolean | undefined>({
     if (props.isValidPredicate(value)) emit("update:modelValue", value);
   },
 });
+
+// Maska only on a masked input: it reads the mask and tokens from the
+// data-maska attributes.
+const vMask = (el: HTMLElement, binding: DirectiveBinding<string | null>) => {
+  if (binding.value) vMaska(el, binding as any);
+};
 
 const selectedInputStyle = computed<Input>(() => inputStyles[props.inputStyle]);
 

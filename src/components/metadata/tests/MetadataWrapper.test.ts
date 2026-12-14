@@ -205,6 +205,8 @@ const mountWrapper = async (
             "required",
             "saving",
             "errorMessage",
+            "mask",
+            "maskTokens",
             "dirty",
           ],
           emits: ["save", "cancel", "dirty-change", "draft-change"],
@@ -905,6 +907,39 @@ describe("MetadataWrapper — inline editing", () => {
     expect(scopedSave.saveScope).not.toHaveBeenCalled();
     expect(inlineEditor(wrapper).exists()).toBe(true);
     expect(inlineEditor(wrapper).props("errorMessage")).toBeTruthy();
+  });
+
+  it("shows the field's own validation message instead of the generic one", async () => {
+    defineRule(
+      "regex",
+      (value: string, [pattern]: string[]) =>
+        new RegExp(pattern).test(value ?? "") || "Invalid format",
+    );
+    const p = props();
+    (p.metadata.inputField as any).validation = {
+      value: ["regex:/^[0-9]{4}$/"],
+      fastValidationMessage: "metadata.validation.year",
+    };
+    const wrapper = await mountWrapper(p);
+    await wrapper.find('[data-cy="field-value"]').trigger("click");
+    inlineEditor(wrapper).vm.$emit("save", "123456");
+    await flushPromises();
+    expect(inlineEditor(wrapper).props("errorMessage")).toBe(
+      "metadata.validation.year",
+    );
+  });
+
+  it("hands the field's input mask to the inline editor", async () => {
+    const p = props();
+    (p.metadata.inputField as any).validation = {
+      value: [],
+      mask: "####:X",
+      maskTokens: "X:[0-9]:multiple",
+    };
+    const wrapper = await mountWrapper(p);
+    await wrapper.find('[data-cy="field-value"]').trigger("click");
+    expect(inlineEditor(wrapper).props("mask")).toBe("####:X");
+    expect(inlineEditor(wrapper).props("maskTokens")).toBe("X:[0-9]:multiple");
   });
 
   it("closes without saving on cancel", async () => {

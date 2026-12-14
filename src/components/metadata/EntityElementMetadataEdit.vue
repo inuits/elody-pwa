@@ -99,6 +99,8 @@
       :labelled-by="labelledBy"
       :invalid="hasError"
       :described-by="hasError ? errorId : undefined"
+      :mask="field.validation?.mask"
+      :mask-tokens="field.validation?.maskTokens"
     />
     <p
       v-if="hasError"
