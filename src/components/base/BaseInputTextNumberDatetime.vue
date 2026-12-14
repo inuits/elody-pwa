@@ -163,6 +163,8 @@ const props = withDefaults(
     // "####.###.###" turns "BE 0123 456 789" into "0123.456.789".
     mask?: string | null;
     maskTokens?: string | null;
+    // A web address: "www.example.be" becomes "https://www.example.be".
+    addsUrlScheme?: boolean;
   }>(),
   {
     size: "default",
@@ -191,6 +193,8 @@ const inputValue = computed<string | number | boolean | undefined>({
   },
   set(value) {
     if (typeof value === "string") value = value?.trim();
+    if (props.addsUrlScheme && typeof value === "string" && /^www\./i.test(value))
+      value = `https://${value}`;
     if (props.isValidPredicate(value)) emit("update:modelValue", value);
   },
 });

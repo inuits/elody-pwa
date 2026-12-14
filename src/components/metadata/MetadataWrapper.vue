@@ -128,6 +128,9 @@
       :error-message="inlineError"
       :mask="metadata.inputField?.validation?.mask"
       :mask-tokens="metadata.inputField?.validation?.maskTokens"
+      :adds-url-scheme="
+        hasValidationRule(metadata.inputField?.validation, ValidationRules.Url)
+      "
       :dirty="savesAsRelations ? relationDirty : undefined"
       @save="saveInline"
       @cancel="cancelInline"
@@ -565,7 +568,10 @@ import {
   type RelationValue,
 } from "@/composables/useScopedSave";
 import { useFormHelper } from "@/composables/useFormHelper";
-import { useFieldValidation } from "@/components/metadata/useFieldValidation";
+import {
+  hasValidationRule,
+  useFieldValidation,
+} from "@/components/metadata/useFieldValidation";
 
 export type MetadataWrapperProps = {
   isEdit: boolean;

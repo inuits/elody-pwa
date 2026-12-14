@@ -66,6 +66,7 @@
           :disabled="saving"
           :mask="mask"
           :mask-tokens="maskTokens"
+          :adds-url-scheme="addsUrlScheme"
         />
       </div>
       <div class="flex shrink-0 items-center gap-1">
@@ -142,6 +143,7 @@ const props = withDefaults(
     errorMessage?: string;
     mask?: string | null;
     maskTokens?: string | null;
+    addsUrlScheme?: boolean;
     // Set by a parent that owns the draft (custom input); otherwise the
     // editor compares its own draft with the value it opened with.
     dirty?: boolean;
@@ -154,6 +156,7 @@ const props = withDefaults(
     errorMessage: undefined,
     mask: undefined,
     maskTokens: undefined,
+    addsUrlScheme: false,
   },
 );
 

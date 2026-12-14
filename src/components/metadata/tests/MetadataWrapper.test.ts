@@ -207,6 +207,7 @@ const mountWrapper = async (
             "errorMessage",
             "mask",
             "maskTokens",
+            "addsUrlScheme",
             "dirty",
           ],
           emits: ["save", "cancel", "dirty-change", "draft-change"],
@@ -940,6 +941,14 @@ describe("MetadataWrapper — inline editing", () => {
     await wrapper.find('[data-cy="field-value"]').trigger("click");
     expect(inlineEditor(wrapper).props("mask")).toBe("####:X");
     expect(inlineEditor(wrapper).props("maskTokens")).toBe("X:[0-9]:multiple");
+  });
+
+  it("lets the inline editor add https:// to a field with the url rule", async () => {
+    const p = props();
+    (p.metadata.inputField as any).validation = { value: ["url"] };
+    const wrapper = await mountWrapper(p);
+    await wrapper.find('[data-cy="field-value"]').trigger("click");
+    expect(inlineEditor(wrapper).props("addsUrlScheme")).toBe(true);
   });
 
   it("closes without saving on cancel", async () => {

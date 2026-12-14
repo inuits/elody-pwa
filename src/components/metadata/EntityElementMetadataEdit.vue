@@ -101,6 +101,7 @@
       :described-by="hasError ? errorId : undefined"
       :mask="field.validation?.mask"
       :mask-tokens="field.validation?.maskTokens"
+      :adds-url-scheme="hasValidationRule(field.validation, ValidationRules.Url)"
     />
     <p
       v-if="hasError"
@@ -122,7 +123,9 @@ import {
   type BaseRelationValuesInput,
   type InputField as InputFieldType,
   InputFieldTypes,
+  ValidationRules,
 } from "@/generated-types/queries";
+import { hasValidationRule } from "@/components/metadata/useFieldValidation";
 import { useDefaultValue } from "@/components/metadata/useDefaultValue";
 import BaseInputTextNumberDatetime from "@/components/base/BaseInputTextNumberDatetime.vue";
 import BaseInputColor from "@/components/base/BaseInputColor.vue";

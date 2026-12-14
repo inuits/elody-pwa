@@ -271,4 +271,32 @@ describe("BaseInputTextNumberDatetime", () => {
       expect(await typeInto(wrapper, "BE 0123")).toBe("BE 0123");
     });
   });
+
+  describe("web address", () => {
+    const typeInto = async (wrapper: any, value: string) => {
+      const input = wrapper.find('[data-cy="base-input-text"]');
+      (input.element as HTMLInputElement).value = value;
+      await input.trigger("input");
+      return wrapper.emitted("update:modelValue")?.at(-1)?.[0];
+    };
+
+    it("adds https:// to an address that starts with www.", async () => {
+      const wrapper = mountComponent({ type: "text", addsUrlScheme: true });
+      expect(await typeInto(wrapper, "WWW.example.be")).toBe(
+        "https://WWW.example.be",
+      );
+    });
+
+    it("keeps an address that already has its scheme", async () => {
+      const wrapper = mountComponent({ type: "text", addsUrlScheme: true });
+      expect(await typeInto(wrapper, "http://www.example.be")).toBe(
+        "http://www.example.be",
+      );
+    });
+
+    it("leaves www. alone on other fields", async () => {
+      const wrapper = mountComponent({ type: "text" });
+      expect(await typeInto(wrapper, "www.example.be")).toBe("www.example.be");
+    });
+  });
 });
