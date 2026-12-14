@@ -25,8 +25,23 @@
     >
       <unicon :name="Unicons.AngleLeft.name" height="16" />
     </button>
-    <span v-if="compact" data-cy="pager-position" class="px-1">
-      {{ $t("pagination.page") }} {{ currentPage }} / {{ lastPageLabel }}
+    <span
+      v-if="compact"
+      data-cy="pager-position"
+      class="inline-flex items-center gap-1 px-1"
+    >
+      <span>{{ $t("pagination.page") }}</span>
+      <BaseInputTextNumberDatetime
+        v-model="localPage"
+        class="w-(--pager-input-width) text-center font-bold"
+        type="number"
+        size="compact"
+        input-style="defaultWithBorder"
+        :aria-label="$t('pagination.page-number')"
+        @keyup.enter="updatePage"
+        @focusout="updatePage"
+      />
+      <span>/ {{ lastPageLabel }}</span>
     </span>
     <template v-else>
     <span class="px-1">{{ $t("pagination.page") }}</span>

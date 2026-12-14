@@ -103,12 +103,14 @@ describe("BasePagination", () => {
       expect(button(wrapper, "next").exists()).toBe(true);
     });
 
-    it("reads 'page n / N' without an input", () => {
-      const { wrapper } = compact();
-      expect(wrapper.find("input").exists()).toBe(false);
-      expect(wrapper.find('[data-cy="pager-position"]').text()).toBe(
-        "pagination.page 3 / 5",
-      );
+    it("reads 'page [n] / N' with a page box", async () => {
+      const { wrapper, store } = compact();
+      const position = wrapper.find('[data-cy="pager-position"]');
+      expect(position.find("input").element.value).toBe("3");
+      expect(position.text()).toContain("/ 5");
+      await position.find("input").setValue("5");
+      await position.find("input").trigger("keyup.enter");
+      expect(store.currentPage.value).toBe(5);
     });
 
     it("still turns the page", async () => {

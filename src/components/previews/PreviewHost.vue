@@ -22,8 +22,9 @@ import { isCompact } from "@/composables/useNavMenu";
 // PreviewWrapper handles Escape and focus in both.
 const previewHostClasses = computed(() => {
   const styles = {
-    fullScreen: "fixed inset-0 z-overlay overflow-y-auto overscroll-contain bg-surface",
-    inline: "my-2 h-fit max-h-[80vh] overflow-y-auto overscroll-contain rounded-card",
+    fullScreen:
+      "fixed inset-0 z-overlay overflow-y-auto overscroll-contain bg-surface",
+    inline: "my-2 h-fit max-h-[80vh] overflow-y-auto rounded-card",
   };
   return isCompact.value ? styles.fullScreen : styles.inline;
 });
