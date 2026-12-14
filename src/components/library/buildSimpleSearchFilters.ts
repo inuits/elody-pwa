@@ -77,9 +77,6 @@ export const buildSimpleSearchFilters = ({
 
   const lookupFilters: AdvancedFilterInput[] = lookupKeys.map(
     ({ key, lookup, distinctBy }) => ({
-      // filters_v2 only parses a schema prefix ("podiumnet:1|") on a list key.
-      // The lookup key needs the same prefix as `keys`: an $or from another
-      // schema group overwrites the own-key $or instead of joining it.
       key: [key],
       lookup,
       value: searchTerm,
