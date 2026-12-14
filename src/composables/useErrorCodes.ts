@@ -197,9 +197,16 @@ export const useErrorCodes = (): {
     writeHandlers[code]();
   };
 
-  const handleReadTypeError = (code: string): void => {
-    if (!Object.keys(readHandlers).includes(code)) return;
-    readHandlers[code]();
+  const handleReadTypeError = (
+    code: string,
+    message: string,
+    statusCode?: string | number,
+  ): void => {
+    if (Object.keys(readHandlers).includes(code)) {
+      readHandlers[code]();
+      return;
+    }
+    if (Number(statusCode) >= 500) showNotification(message);
   };
 
   const handleErrorByCodeType = async (
@@ -233,7 +240,8 @@ export const useErrorCodes = (): {
 
     if (Object.keys(authHandlers).includes(genericCodePart))
       handleAuthCodes(genericCodePart, errorCodeType);
-    else if (errorCodeType === ErrorCodeType.Read) handleReadTypeError(code);
+    else if (errorCodeType === ErrorCodeType.Read)
+      handleReadTypeError(code, message, statusCode);
     else if (errorCodeType === ErrorCodeType.Write)
       handleWriteTypeError(code, message);
   };

@@ -86,14 +86,18 @@
       <ImageViewer
         v-if="canShowCopyRight() && media && !imageSrcError"
         :key="`${itemId}-image-${imageSize}`"
-        class="absolute inset-0"
-        height-class="h-full"
-        width-class="w-full object-cover"
+        :class="{ 'absolute inset-0': !mediaNativeSize }"
+        :height-class="mediaNativeSize ? nativeImageHeightClass : 'h-full'"
+        :width-class="
+          mediaNativeSize ? nativeImageWidthClass : 'w-full object-cover'
+        "
         :alt="rowTitle"
         :url="
           mediaIsLink
             ? media
-            : `/api/iiif/3/${media}/full/^${imageSize},/0/default.jpg`
+            : mediaNativeSize
+              ? mediafileImageUrl(media)
+              : `/api/iiif/3/${media}/full/^${imageSize},/0/default.jpg`
         "
         :mediaIsLink="mediaIsLink"
         @error="setNoImage()"
@@ -129,13 +133,18 @@
     >
       <ImageViewer
         :key="`${itemId}-image-${imageSize}`"
-        class="object-cover self-center outline-none"
-        height-class="h-10"
-        width-class="w-10"
+        :class="[
+          'self-center outline-none',
+          { 'object-cover': !mediaNativeSize },
+        ]"
+        :height-class="mediaNativeSize ? nativeImageHeightClass : 'h-10'"
+        :width-class="mediaNativeSize ? nativeImageWidthClass : 'w-10'"
         :url="
           mediaIsLink
             ? media
-            : `/api/iiif/3/${media}/square/^${imageSize},/0/default.jpg`
+            : mediaNativeSize
+              ? mediafileImageUrl(media)
+              : `/api/iiif/3/${media}/square/^${imageSize},/0/default.jpg`
         "
         :mediaIsLink="mediaIsLink"
         @error="setNoImage()"
@@ -440,7 +449,13 @@ import {
   type MetadataField,
   type WindowElementPanel,
 } from "@/generated-types/queries";
-import { stringIsUrl, asString } from "@/helpers";
+import {
+  stringIsUrl,
+  asString,
+  mediafileImageUrl,
+  nativeImageHeightClass,
+  nativeImageWidthClass,
+} from "@/helpers";
 import { Unicons } from "@/types";
 import BaseInputCheckbox from "@/components/base/BaseInputCheckbox.vue";
 import BaseToggle from "@/components/base/BaseToggle.vue";
@@ -483,6 +498,7 @@ const props = withDefaults(
     intialValues?: IntialValues | undefined;
     relationValues?: object;
     media?: string;
+    mediaNativeSize?: boolean;
     thumbIcon?: string;
     small?: boolean;
     isPreview?: boolean;
@@ -526,6 +542,7 @@ const props = withDefaults(
     teaserMetadata: () => [],
     intialValues: undefined,
     media: "",
+    mediaNativeSize: false,
     thumbIcon: "",
     small: false,
     isPreview: false,

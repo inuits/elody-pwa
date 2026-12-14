@@ -3732,6 +3732,7 @@ export enum Unit {
   DatetimeMdy24 = 'DATETIME_MDY24',
   DateDefault = 'DATE_DEFAULT',
   Html = 'HTML',
+  IiifImage = 'IIIF_IMAGE',
   ListDefault = 'LIST_DEFAULT',
   Percent = 'PERCENT',
   SecondsDefault = 'SECONDS_DEFAULT',

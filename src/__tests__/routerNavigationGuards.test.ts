@@ -2,12 +2,22 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 
 const mocks = vi.hoisted(() => ({
   user: { value: undefined as { role?: string } | undefined },
+  isAuthenticated: { value: true },
+  requiresAuth: { value: false },
+  rememberPostLoginRoute: vi.fn(),
 }));
 
 vi.mock("@/main", () => ({
   get auth() {
-    return { isAuthenticated: { value: true }, user: mocks.user.value };
+    return {
+      isAuthenticated: mocks.isAuthenticated,
+      user: mocks.user.value,
+      changeRedirectRoute: vi.fn(),
+    };
   },
+}));
+vi.mock("@/postLoginRoute", () => ({
+  rememberPostLoginRoute: mocks.rememberPostLoginRoute,
 }));
 vi.mock("@/composables/useTenant", () => ({
   default: () => ({
@@ -27,7 +37,7 @@ vi.mock("@/composables/usePageStatus", () => ({
 vi.mock("@/helpers", () => ({
   getFromExpressEndpoint: vi.fn().mockResolvedValue(undefined),
   getChildrenOfHomeRoutes: () => [],
-  requiresAuthForEntity: () => false,
+  requiresAuthForEntity: () => mocks.requiresAuth.value,
 }));
 
 import { addRouterNavigationGuards } from "../routerNavigationGuards";
@@ -234,5 +244,79 @@ describe("addRouterNavigationGuards landing route", () => {
     );
 
     expect(next).toHaveBeenCalledWith();
+  });
+});
+
+describe("addRouterNavigationGuards post-login route", () => {
+  beforeEach(() => {
+    mocks.user.value = undefined;
+    mocks.isAuthenticated.value = false;
+    mocks.requiresAuth.value = false;
+    mocks.rememberPostLoginRoute.mockClear();
+  });
+
+  const entityRoute = {
+    name: "SingleEntity",
+    fullPath: "/work_word/W-1?commentThread=CMT-1",
+    path: "/work_word/W-1",
+    params: { type: "work_word", id: "W-1" },
+    query: { commentThread: "CMT-1" },
+    matched: [{ name: "SingleEntity", path: "/:type/:id", meta: {} }],
+  };
+
+  const guardsFor = () => {
+    let beforeEach: any;
+    let afterEach: any;
+    const router = {
+      afterEach: (fn: any) => (afterEach = fn),
+      beforeEach: (fn: any) => (beforeEach = fn),
+      currentRoute: { value: { meta: {}, fullPath: "/" } },
+      push: vi.fn(),
+    } as any;
+    addRouterNavigationGuards(router, { routerConfig: [] });
+    return { router, beforeEach, afterEach };
+  };
+
+  it("remembers an entity page that needs a login before sending to /unauthorized", async () => {
+    mocks.requiresAuth.value = true;
+    const { beforeEach } = guardsFor();
+    const next = vi.fn();
+
+    await beforeEach(entityRoute, {}, next);
+
+    expect(next).toHaveBeenCalledWith("/unauthorized");
+    expect(mocks.rememberPostLoginRoute).toHaveBeenCalledWith(
+      "/work_word/W-1?commentThread=CMT-1",
+    );
+  });
+
+  it("remembers a route that requires auth when it lands on it logged out", () => {
+    const { router, afterEach } = guardsFor();
+    router.currentRoute.value = {
+      ...entityRoute,
+      meta: { requiresAuth: true },
+    };
+
+    afterEach();
+
+    expect(router.push).toHaveBeenCalledWith("/unauthorized");
+    expect(mocks.rememberPostLoginRoute).toHaveBeenCalledWith(
+      "/work_word/W-1?commentThread=CMT-1",
+    );
+  });
+
+  it("remembers nothing when the user is logged in", async () => {
+    mocks.isAuthenticated.value = true;
+    const { router, beforeEach, afterEach } = guardsFor();
+    router.currentRoute.value = {
+      ...entityRoute,
+      meta: { requiresAuth: true },
+    };
+
+    await beforeEach(entityRoute, {}, vi.fn());
+    afterEach();
+
+    expect(router.push).not.toHaveBeenCalled();
+    expect(mocks.rememberPostLoginRoute).not.toHaveBeenCalled();
   });
 });

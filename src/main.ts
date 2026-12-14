@@ -27,6 +27,7 @@ import {
 import { addComponentToRoutes } from "./views/router";
 import { createApp } from "vue";
 import { createHead } from "@vueuse/head";
+import { takePostLoginRoute } from "@/postLoginRoute";
 import { createRouter, createWebHistory, type Router } from "vue-router";
 import { DefaultApolloClient } from "@vue/apollo-composable";
 import {
@@ -169,10 +170,12 @@ const start = async (): Promise<void> => {
 
   auth.authCode = authCode;
 
+  let postLoginRoute: string | undefined;
   if (authCode) {
     await auth.processAuthCode(authCode);
     if (!config.allowAnonymousUsers && !auth.isAuthenticated.value)
       await auth.redirectToLogin();
+    else if (auth.isAuthenticated.value) postLoginRoute = takePostLoginRoute();
     config = (await getApplicationDetails()).config;
   } else {
     await serverAuthVerified;
@@ -292,5 +295,6 @@ const start = async (): Promise<void> => {
     apolloClient,
     [entity, labels].filter((document) => !!document),
   );
+  if (postLoginRoute) router.replace(postLoginRoute);
 };
 start();

@@ -36,7 +36,24 @@
       >
         {{ t(createOptionConfig.createPromptTranslationKey, [option.label]) }}
       </div>
-      <div v-else class="flex items-baseline gap-2">
+      <div
+        v-else
+        data-cy="autocomplete-option"
+        :class="
+          option.image
+            ? 'flex flex-col items-start gap-1'
+            : 'flex items-center gap-2'
+        "
+      >
+        <ImageViewer
+          v-if="option.image && !failedImages.has(option.image)"
+          class="shrink-0"
+          :url="mediafileImageUrl(option.image)"
+          :media-is-link="stringIsUrl(option.image)"
+          :height-class="nativeImageHeightClass"
+          :width-class="nativeImageWidthClass"
+          @error="failedImages.add(option.image)"
+        />
         <SanitizedHtml
           :mode="SanitizeMode.Html"
           :content="option.label"
@@ -48,65 +65,87 @@
     </template>
     <template v-slot:tag="{ option, handleTagRemove, disabled }">
       <div
-        data-cy="autocomplete-tag"
-        :class="[
-          classes.tag,
-          isTagEditable(option) ? 'cursor-text' : 'cursor-default',
-          { 'pr-2': !isEdit },
-          {
-            'hover:!bg-background-normal hover:!text-accent-accent !cursor-pointer':
-              tagIsLink,
-          },
-        ]"
-        :data-tag-link="tagIsLink || undefined"
-        @click.stop="() => handleTagClick(option)"
+        data-cy="autocomplete-tag-row"
+        :class="
+          hasOptionImages
+            ? 'flex flex-col items-start basis-full'
+            : 'contents'
+        "
       >
-        {{ stripHighlightTags(option.label) }}
-        <span v-if="option.secondaryLabel" class="opacity-70">
-          · {{ option.secondaryLabel }}
-        </span>
-        <!-- data-tag-input: the chip's value box (e.g. a page number). At
-             rest the disabled input lets clicks through to this box, so a
-             field row can open its editor from it. -->
         <div
-          v-if="displayInputForTag"
-          data-tag-input
-          @click.stop
-          @mousedown.stop
-          @keydown.stop
+          v-if="option.image && !failedImages.has(option.image)"
+          data-cy="autocomplete-tag-image"
+          class="flex items-center shrink-0 mb-1"
         >
-          <BaseInputTextNumberDatetime
-            v-if="!isPlainText"
-            class="ml-2"
-            :class="{ 'pointer-events-none': props.disabled }"
-            size="compact"
-            :style="{
-              width: `${Math.max(Math.ceil(getTagInputValue(option.value).length * 1.2) + 4, 6)}ch`,
-            }"
-            :model-value="getTagInputValue(option.value)"
-            @update:model-value="
-              setTagInputValue(option.value, $event as string)
-            "
-            :input-style="isPlainText ? 'plainText' : 'default'"
-            type="text"
-            :disabled="disabled"
+          <ImageViewer
+            :url="mediafileImageUrl(option.image)"
+            :media-is-link="stringIsUrl(option.image)"
+            :height-class="nativeImageHeightClass"
+            :width-class="nativeImageWidthClass"
+            @error="failedImages.add(option.image)"
           />
-          <div v-else class="pl-0 text-value !text-text-body w-max">
-            {{ getReadOnlyInputValue(option) }}
-          </div>
         </div>
-        <span
-          v-if="!disabled"
-          role="button"
-          tabindex="0"
-          :aria-label="`${removeChipLabel} ${option.label}`"
-          class="multiselect-tag-remove !cursor-pointer"
-          @mousedown.stop
-          @click.prevent.stop="handleTagRemove(option, $event)"
-          @keydown.enter.prevent.stop="handleTagRemove(option, $event)"
+        <div
+          data-cy="autocomplete-tag"
+          :class="[
+            classes.tag,
+            isTagEditable(option) ? 'cursor-text' : 'cursor-default',
+            { 'pr-2': !isEdit },
+            {
+              'hover:!bg-background-normal hover:!text-accent-accent !cursor-pointer':
+                tagIsLink,
+            },
+          ]"
+          :data-tag-link="tagIsLink || undefined"
+          @click.stop="() => handleTagClick(option)"
         >
-          <span class="multiselect-tag-remove-icon"></span>
-        </span>
+          {{ stripHighlightTags(option.label) }}
+          <span v-if="option.secondaryLabel" class="opacity-70">
+            · {{ option.secondaryLabel }}
+          </span>
+          <!-- data-tag-input: the chip's value box (e.g. a page number). At
+               rest the disabled input lets clicks through to this box, so a
+               field row can open its editor from it. -->
+          <div
+            v-if="displayInputForTag"
+            data-tag-input
+            @click.stop
+            @mousedown.stop
+            @keydown.stop
+          >
+            <BaseInputTextNumberDatetime
+              v-if="!isPlainText"
+              class="ml-2"
+              :class="{ 'pointer-events-none': props.disabled }"
+              size="compact"
+              :style="{
+                width: `${Math.max(Math.ceil(getTagInputValue(option.value).length * 1.2) + 4, 6)}ch`,
+              }"
+              :model-value="getTagInputValue(option.value)"
+              @update:model-value="
+                setTagInputValue(option.value, $event as string)
+              "
+              :input-style="isPlainText ? 'plainText' : 'default'"
+              type="text"
+              :disabled="disabled"
+            />
+            <div v-else class="pl-0 text-value !text-text-body w-max">
+              {{ getReadOnlyInputValue(option) }}
+            </div>
+          </div>
+          <span
+            v-if="!disabled"
+            role="button"
+            tabindex="0"
+            :aria-label="`${removeChipLabel} ${option.label}`"
+            class="multiselect-tag-remove !cursor-pointer"
+            @mousedown.stop
+            @click.prevent.stop="handleTagRemove(option, $event)"
+            @keydown.enter.prevent.stop="handleTagRemove(option, $event)"
+          >
+            <span class="multiselect-tag-remove-icon"></span>
+          </span>
+        </div>
       </div>
     </template>
     <template v-slot:afterlist>
@@ -118,13 +157,20 @@
 </template>
 
 <script lang="ts" setup>
+import ImageViewer from "@/components/base/ImageViewer.vue";
 import { SanitizeMode, type DropdownOption } from "@/generated-types/queries";
 import Multiselect from "@vueform/multiselect";
 import SanitizedHtml from "@/components/SanitizedHtml.vue";
-import { stripHighlightTags } from "@/helpers";
+import {
+  mediafileImageUrl,
+  nativeImageHeightClass,
+  nativeImageWidthClass,
+  stringIsUrl,
+  stripHighlightTags,
+} from "@/helpers";
 import useEntitySingle from "@/composables/useEntitySingle";
 import BaseInputTextNumberDatetime from "@/components/base/BaseInputTextNumberDatetime.vue";
-import { computed, inject, nextTick, ref, unref, watch } from "vue";
+import { computed, inject, nextTick, reactive, ref, unref, watch } from "vue";
 import { useBaseModal } from "@/composables/useBaseModal";
 import { useEditMode } from "@/composables/useEdit";
 import { useI18n } from "vue-i18n";
@@ -178,6 +224,8 @@ const props = withDefaults(
     replaceOnTagClick: false,
   },
 );
+
+const failedImages = reactive(new Set<string>());
 
 const emit = defineEmits<{
   (event: "addOption", option: DropdownOption[]): void;
@@ -312,6 +360,10 @@ const shouldShowTypingHint = computed(() => {
   return isReachedOptionsLimit && isSearchValueEmpty;
 });
 
+const hasOptionImages = computed(() =>
+  (props.options || []).some((option) => option?.image),
+);
+
 const classes = computed(() => {
   const isEmpty =
     !inputValue.value ||
@@ -328,7 +380,9 @@ const classes = computed(() => {
     tag: props.relationType
       ? "multiselect-tag !bg-chip-relation-bg !text-chip-relation-text !rounded-chip !font-bold !opacity-100"
       : "multiselect-tag !bg-chip-value-bg !text-chip-value-text !rounded-chip !font-bold !opacity-100",
-    dropdown: "multiselect-dropdown -bottom-px",
+    dropdown: hasOptionImages.value
+      ? "multiselect-dropdown -bottom-px !max-h-96"
+      : "multiselect-dropdown -bottom-px",
     // Edit controls share one height (--control-height, minus the border).
     spacer: "multiselect-spacer !h-(--multiselect-spacer-height) !py-0",
     ...(isEmpty ? { tags: "multiselect-tags multiselect-tags-margin" } : {}),

@@ -11,6 +11,7 @@ import { useServiceVersionManager } from "@/composables/useServiceVersionManager
 import { getChildrenOfHomeRoutes, requiresAuthForEntity } from "@/helpers";
 import type { OpenIdConnectClient } from "session-vue-3-oidc-library";
 import { usePageStatus } from "@/composables/usePageStatus";
+import { rememberPostLoginRoute } from "@/postLoginRoute";
 
 type RouteVerdicts = { [routeKey: string]: boolean };
 
@@ -96,6 +97,7 @@ const checkRequiresAuthFromOverview = (
   if (!type) return null;
 
   if (requiresAuthForEntity(type, metaOfChildRoutes)) {
+    rememberPostLoginRoute(to.fullPath);
     return "/unauthorized";
   }
 
@@ -156,6 +158,7 @@ const handleRequiredAuthentication = (router: Router) => {
     router.currentRoute.value.meta.requiresAuth &&
     !authManager.isAuthenticated.value
   ) {
+    rememberPostLoginRoute(router.currentRoute.value.fullPath);
     router.push("/unauthorized");
   }
 };
