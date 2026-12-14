@@ -1,5 +1,9 @@
 import { computed, type ComputedRef, ref, type Ref } from "vue";
-import { type FieldEntry, useFieldArray } from "vee-validate";
+import {
+  type FieldContext,
+  type FieldEntry,
+  useFieldArray,
+} from "vee-validate";
 import { useFormHelper } from "@/composables/useFormHelper";
 
 export type PanelRepetitionProps = {
@@ -34,6 +38,13 @@ export type UseRepeatableFields = {
 
 type Row = Record<string, unknown>;
 
+export const seedRepeatableFieldValue = (
+  field: Pick<FieldContext, "resetField">,
+  value: unknown,
+): void => {
+  field.resetField({ value });
+};
+
 export const useRepeatableFields = (
   fieldKey: string,
   formId: string,
@@ -45,7 +56,8 @@ export const useRepeatableFields = (
     undefined,
   );
 
-  const { getForm, addEditableMetadataKeys } = useFormHelper();
+  const { getForm, addEditableMetadataKeys, addRepeatableMetadataKeys } =
+    useFormHelper();
 
   const setInitRepeatAmount = (): void => {
     const form = getForm(formId);
@@ -61,6 +73,7 @@ export const useRepeatableFields = (
     initialized.value = true;
     setInitRepeatAmount();
     addEditableMetadataKeys([fieldKey], formId);
+    addRepeatableMetadataKeys([fieldKey], formId);
 
     fieldArray.value = useFieldArray(
       `intialValues.repeatable-panels.${fieldKey}`,

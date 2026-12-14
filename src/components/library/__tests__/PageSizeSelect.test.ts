@@ -138,3 +138,45 @@ describe("PageSizeSelect in the small-screen sort sheet", () => {
     expect(setLimit).toHaveBeenLastCalledWith(50, true);
   });
 });
+
+describe("PageSizeSelect default limit", () => {
+  const defaultOptions = mocks.options;
+
+  beforeEach(() => {
+    mocks.state = undefined;
+    mocks.cached = null;
+  });
+
+  afterEach(() => {
+    mocks.options = defaultOptions;
+  });
+
+  it("uses the primary option when no limit is in state", async () => {
+    mocks.options = [
+      { label: "10", value: 10 },
+      { label: "20", value: 20, primary: true },
+      { label: "50", value: 50 },
+    ] as any;
+    const { setLimit } = await getWrapper();
+    expect(setLimit).toHaveBeenCalledWith(20);
+  });
+
+  it("falls back to the first option when none is primary", async () => {
+    mocks.options = [
+      { label: "10", value: 10 },
+      { label: "20", value: 20 },
+    ];
+    const { setLimit } = await getWrapper();
+    expect(setLimit).toHaveBeenCalledWith(10);
+  });
+
+  it("keeps the limit from state over the primary option", async () => {
+    mocks.state = { queryVariables: { limit: 10 } };
+    mocks.options = [
+      { label: "10", value: 10 },
+      { label: "20", value: 20, primary: true },
+    ] as any;
+    const { setLimit } = await getWrapper();
+    expect(setLimit).toHaveBeenCalledWith(10);
+  });
+});

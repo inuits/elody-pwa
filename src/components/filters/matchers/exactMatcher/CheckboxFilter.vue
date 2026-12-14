@@ -11,10 +11,10 @@
       <BaseInputCheckbox
         v-model="option.isSelected"
         class="flex-1 min-w-0"
-        :label="splitCount(option.option.label).name"
+        :label="checkboxLabel(option.option)"
         :aria-label="
           splitCount(option.option.label).count
-            ? `${splitCount(option.option.label).name}, ${splitCount(option.option.label).count}`
+            ? `${checkboxLabel(option.option)}, ${splitCount(option.option.label).count}`
             : undefined
         "
         :item="{ id: option.option.value }"
@@ -82,6 +82,11 @@ const splitCount = (label: string): { name: string; count?: string } => {
   const match = /^(.*\S)\s+\((\d+)\)$/.exec(label ?? "");
   return match ? { name: match[1], count: match[2] } : { name: label };
 };
+
+const checkboxLabel = (option: DropdownOption): string =>
+  option.secondaryLabel
+    ? `${splitCount(option.label).name} · ${option.secondaryLabel}`
+    : splitCount(option.label).name;
 
 onMounted(async () => {
   normalizeOptions(props.options);

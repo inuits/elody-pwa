@@ -489,6 +489,9 @@ const hasViewerAbove = computed<boolean>(
     (props.previewComponent.type === PreviewTypes.ColumnList &&
       !!primaryPreviewElement.value),
 );
+const primaryPreviewEntityList = computed(
+  () => primaryPreviewElement.value?.column?.elements?.entityListElement,
+);
 const hasInfo = computed<boolean>(
   () =>
     hasViewerAbove.value &&
@@ -563,10 +566,9 @@ onMounted(async () => {
 watch(
   () => primaryPreviewElement.value,
   () => {
-    if (primaryPreviewElement.value) {
+    if (primaryPreviewEntityList.value) {
       addMediafileSelectionStateContext(
-        primaryPreviewElement.value.column.elements.entityListElement
-          .customQueryFilters,
+        primaryPreviewEntityList.value.customQueryFilters,
       );
     }
   },

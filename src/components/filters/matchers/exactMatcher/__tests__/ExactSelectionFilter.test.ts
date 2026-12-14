@@ -364,6 +364,62 @@ describe("ExactSelectionFilter search on a seeded text input", () => {
   });
 });
 
+describe("ExactSelectionFilter search next to a fixed text input", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mocks.options.value = [];
+  });
+
+  const makeFilterWithFixedInput = () =>
+    makeFilter({
+      selectionOption: AutocompleteSelectionOptions.Autocomplete,
+      options: [],
+      advancedFilterInputForRetrievingOptions: [
+        {
+          type: AdvancedFilterTypes.Text,
+          key: ["vlacc:1|properties.title.value"],
+          value: "*",
+          match_exact: false,
+        },
+        {
+          type: AdvancedFilterTypes.Text,
+          key: ["vlacc:1|properties.genre_type.value"],
+          value: "etiketgenre",
+          match_exact: true,
+        },
+      ],
+    });
+
+  const search = async (wrapper: any, value: string) => {
+    wrapper
+      .findComponent({ name: "AutocompleteFilter" })
+      .vm.$emit("searchOptions", value);
+    await flushPromises();
+    return mocks.setFilters.mock.calls.at(-1)![0];
+  };
+
+  it("keeps the configured exact match on a fixed text input", async () => {
+    const wrapper = getWrapper(makeFilterWithFixedInput());
+    await flushPromises();
+
+    const filters = await search(wrapper, "thri");
+
+    expect(filters[1]).toMatchObject({
+      value: "etiketgenre",
+      match_exact: true,
+    });
+  });
+
+  it("searches the typed text as a contains match", async () => {
+    const wrapper = getWrapper(makeFilterWithFixedInput());
+    await flushPromises();
+
+    const filters = await search(wrapper, "thri");
+
+    expect(filters[0]).toMatchObject({ value: "thri", match_exact: false });
+  });
+});
+
 describe("ExactSelectionFilter seed resolution ranking", () => {
   const exactHits = [
     { label: "Nix, Garth", value: "entities/1" },
@@ -546,23 +602,36 @@ describe("ExactSelectionFilter preferredOptionIds", () => {
     expect(wrapper.emitted("updateValue")![0]).toEqual([["entities/2"]]);
   });
 
-  it("falls back to all seed options when no preferred id is among them", async () => {
+  it("fills nothing when no preferred id is among the seed options", async () => {
     const wrapper = mountWithParent({
       intialValues: { primary_author_ids: ["entities/9"] },
     });
     await flushPromises();
 
-    expect(wrapper.emitted("updateValue")![0]).toEqual([
-      ["entities/1", "entities/2"],
-    ]);
+    expect(wrapper.emitted("updateValue")).toBeUndefined();
   });
 
-  it("falls back to all seed options when the parent has no preferred ids", async () => {
+  it("fills nothing when the parent has no preferred ids", async () => {
     const wrapper = mountWithParent({ intialValues: {} });
     await flushPromises();
 
-    expect(wrapper.emitted("updateValue")![0]).toEqual([
-      ["entities/1", "entities/2"],
-    ]);
+    expect(wrapper.emitted("updateValue")).toBeUndefined();
+  });
+
+  it("never falls back to the contains search", async () => {
+    mocks.loadOptionsAndFacets.mockImplementation(async () => {
+      const inputs = mocks.setFilters.mock.calls.at(-1)![0];
+      mocks.options.value = inputs[0].match_exact
+        ? []
+        : [{ label: "Diaz, Elena", value: "entities/5" }];
+    });
+    const wrapper = mountWithParent({ intialValues: {} });
+    await flushPromises();
+
+    expect(mocks.setFilters).toHaveBeenCalledTimes(1);
+    expect(mocks.setFilters.mock.calls[0][0][0].match_exact).toBe(true);
+    expect(wrapper.emitted("updateValue")).toBeUndefined();
+    mocks.loadOptionsAndFacets.mockReset();
+    mocks.loadOptionsAndFacets.mockResolvedValue(undefined);
   });
 });

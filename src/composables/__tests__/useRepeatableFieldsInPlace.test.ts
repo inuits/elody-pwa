@@ -12,6 +12,7 @@ vi.mock("@/composables/useFormHelper", () => ({
   useFormHelper: () => ({
     getForm: (id: string) => forms[id],
     addEditableMetadataKeys: vi.fn(),
+    addRepeatableMetadataKeys: vi.fn(),
   }),
 }));
 

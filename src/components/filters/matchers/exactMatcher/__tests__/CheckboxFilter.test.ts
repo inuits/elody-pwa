@@ -121,3 +121,38 @@ describe("CheckboxFilter", () => {
     });
   });
 });
+
+describe("CheckboxFilter secondary label", () => {
+  const labelsFor = async (options: any[]) => {
+    const wrapper = shallowMount(CheckboxFilter, {
+      props: { options, filter: { inputFromState: undefined } as any },
+    });
+    await flushPromises();
+    return wrapper
+      .findAllComponents({ name: "BaseInputCheckbox" })
+      .map((checkbox) => checkbox.props("label"));
+  };
+
+  it("shows the plain label when an option has no secondary label", async () => {
+    expect(await labelsFor([{ label: "Dieren", value: "nomen-1" }])).toEqual([
+      "Dieren",
+    ]);
+  });
+
+  it("appends the secondary label to the option label", async () => {
+    expect(
+      await labelsFor([
+        { label: "Dieren", secondaryLabel: "jeugd", value: "nomen-1" },
+        { label: "Dieren", secondaryLabel: "volwassenen", value: "nomen-2" },
+      ]),
+    ).toEqual(["Dieren · jeugd", "Dieren · volwassenen"]);
+  });
+
+  it("keeps the count out of the label when there is a secondary label", async () => {
+    expect(
+      await labelsFor([
+        { label: "Dieren (4)", secondaryLabel: "jeugd", value: "nomen-1" },
+      ]),
+    ).toEqual(["Dieren · jeugd"]);
+  });
+});

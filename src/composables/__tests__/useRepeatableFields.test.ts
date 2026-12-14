@@ -22,6 +22,7 @@ describe("useRepeatableFields", () => {
   const mockFields = ref([{ id: 1, value: undefined }]);
 
   const mockAddEditableMetadataKeys = vi.fn();
+  const mockAddRepeatableMetadataKeys = vi.fn();
   const mockGetForm = vi.fn();
 
   beforeEach(() => {
@@ -36,6 +37,7 @@ describe("useRepeatableFields", () => {
     (useFormHelper as any).mockReturnValue({
       getForm: mockGetForm,
       addEditableMetadataKeys: mockAddEditableMetadataKeys,
+      addRepeatableMetadataKeys: mockAddRepeatableMetadataKeys,
     });
 
     (useForm as any).mockReturnValue({
@@ -50,6 +52,10 @@ describe("useRepeatableFields", () => {
     composable.init();
 
     expect(mockAddEditableMetadataKeys).toHaveBeenCalledWith(
+      [fieldKey],
+      formId,
+    );
+    expect(mockAddRepeatableMetadataKeys).toHaveBeenCalledWith(
       [fieldKey],
       formId,
     );

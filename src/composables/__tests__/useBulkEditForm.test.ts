@@ -182,6 +182,27 @@ describe("mergeFormFields", () => {
     expect(field.defaultValue).toBeUndefined();
   });
 
+  it("disables auto-selecting the first option of a dropdown", () => {
+    const merged = mergeFormFields(
+      [
+        form("manifestation_word", {
+          bibliographic_type: metaField("bibliographic_type", "dropdownSingleselectMetadata", {
+            inputField: {
+              type: "dropdownSingleselectMetadata",
+              autoSelectable: true,
+              validation: { value: ["required"] },
+            },
+          }),
+        }),
+      ],
+      ["manifestation_word"],
+    );
+
+    const field = merged.formFields.bibliographic_type;
+    expect(field.inputField.type).toBe("dropdownSingleselectMetadata");
+    expect(field.inputField.autoSelectable).toBeFalsy();
+  });
+
   it("marks a field required on every type that carries it", () => {
     const merged = mergeFormFields(
       [

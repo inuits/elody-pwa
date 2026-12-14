@@ -96,6 +96,12 @@ const shouldResolveOptionIds = computed(() =>
   ),
 );
 
+const hasPreferredOptionIds = computed(() =>
+  props.filter.advancedFilter.advancedFilterInputForRetrievingOptions?.some(
+    (input) => input.preferredOptionIds,
+  ),
+);
+
 const isSeedTextInput = (input: AdvancedFilterInput) =>
   !!input.resolveDefaultValueToOptionIds &&
   input.type === AdvancedFilterTypes.Text;
@@ -112,7 +118,7 @@ const fetchSeedOptions = async (filters: AdvancedFilterInput[]) => {
   }
 
   await fetchSelectionOptions(asExactSeedSearch(filters));
-  if (options.value.length) return false;
+  if (options.value.length || hasPreferredOptionIds.value) return false;
 
   await fetchSelectionOptions(filters);
   return true;
@@ -135,7 +141,7 @@ const autoFillParentWithOptionIds = (onlyBestRanked: boolean) => {
   const preferredOptions = options.value.filter((option) =>
     preferredIds.includes(option.value),
   );
-  const resolvedOptions = preferredOptions.length
+  const resolvedOptions = hasPreferredOptionIds.value
     ? preferredOptions
     : onlyBestRanked
       ? options.value.slice(0, 1)
@@ -297,9 +303,10 @@ const buildFilterForSearch =
 
     const shouldReplaceFilterValue =
       filter.value === "*" || !!filter.resolveDefaultValueToOptionIds;
+    if (!shouldReplaceFilterValue) return filter;
     return {
       ...filter,
-      value: shouldReplaceFilterValue ? searchValue || "*" : filter.value,
+      value: searchValue || "*",
       match_exact: false,
     };
   };

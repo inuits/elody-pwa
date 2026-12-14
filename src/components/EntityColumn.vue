@@ -84,6 +84,7 @@ import {
 import { useEditMode } from "@/composables/useEdit";
 import EntityForm from "@/components/EntityForm.vue";
 import { onBeforeRouteUpdate } from "vue-router";
+import { isQueryOnlyRouteUpdate } from "@/routeUpdates";
 import { useI18n } from "vue-i18n";
 
 const props = withDefaults(
@@ -210,7 +211,8 @@ watch(
   { immediate: true },
 );
 
-onBeforeRouteUpdate(async () => {
+onBeforeRouteUpdate(async (to, from) => {
+  if (isQueryOnlyRouteUpdate(to, from)) return;
   intialValues.value = "no-values";
   relationValues.value = "no-values";
 });

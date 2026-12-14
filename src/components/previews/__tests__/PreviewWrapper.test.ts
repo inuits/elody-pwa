@@ -166,6 +166,20 @@ describe("PreviewWrapper panel shell header", () => {
     expect(wrapper.findAll(CLOSE_SELECTOR)).toHaveLength(1);
   });
 
+  it("renders the header close button for a primary ColumnList preview without an entity list", async () => {
+    vi.mocked(apolloClient.query).mockResolvedValueOnce({
+      data: {
+        PreviewElement: { column: { elements: { windowElement: {} } } },
+      },
+    });
+    const wrapper = getWrapper({
+      type: PreviewTypes.ColumnList,
+      previewQuery: "GetIconPreview",
+    });
+    await flushPromises();
+    expect(wrapper.find(CLOSE_SELECTOR).exists()).toBe(true);
+  });
+
   it("names the close button", async () => {
     const wrapper = getWrapper({ type: PreviewTypes.MediaViewer });
     await flushPromises();
