@@ -140,4 +140,33 @@ describe("buildSimpleSearchFilters", () => {
       },
     ]);
   });
+
+  it("adds an or text filter per lookup key next to the own-key text filter", () => {
+    const lookup = {
+      from: "organizations_actual",
+      local_field: "properties.ref_organizations.value",
+      foreign_field: "id",
+      as: "lookup.virtual_relations.ref_organizations",
+      preserve_null_and_empty_arrays: true,
+    };
+    const organizationName =
+      "podiumnet:1|lookup.virtual_relations.ref_organizations.properties.name.value";
+
+    expect(
+      buildSimpleSearchFilters({
+        searchTerm: "hamlet",
+        keys: [TITLE],
+        lookupKeys: [{ key: organizationName, lookup, distinctBy: "id" }],
+        filterDefinitions: [],
+        translate,
+      }),
+    ).toEqual([
+      textFilter([TITLE], "hamlet"),
+      {
+        ...textFilter([organizationName], "hamlet"),
+        lookup,
+        distinct_by: "id",
+      },
+    ]);
+  });
 });

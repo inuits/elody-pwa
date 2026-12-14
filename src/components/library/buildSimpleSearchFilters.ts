@@ -2,10 +2,17 @@ import {
   type AdvancedFilter,
   type AdvancedFilterInput,
   AdvancedFilterTypes,
+  type LookupInput,
   Operator,
 } from "@/generated-types/queries";
 
 type FilterDefinition = Pick<AdvancedFilter, "key" | "options">;
+
+export type SimpleSearchLookupKey = {
+  key: string;
+  lookup: LookupInput;
+  distinctBy?: string;
+};
 
 const predefinedOptionsForKey = (
   key: string,
@@ -20,12 +27,14 @@ export const buildSimpleSearchFilters = ({
   searchTerm,
   keys,
   relationKeys = [],
+  lookupKeys = [],
   filterDefinitions,
   translate,
 }: {
   searchTerm: string;
   keys: string[];
   relationKeys?: string[];
+  lookupKeys?: SimpleSearchLookupKey[];
   filterDefinitions: FilterDefinition[];
   translate: (key: string) => string;
 }): AdvancedFilterInput[] => {
@@ -66,5 +75,24 @@ export const buildSimpleSearchFilters = ({
     ...(relationKeys.length ? { relation_keys: relationKeys } : {}),
   };
 
-  return [...(needsTextFilter ? [textFilter] : []), ...selectionFilters];
+  const lookupFilters: AdvancedFilterInput[] = lookupKeys.map(
+    ({ key, lookup, distinctBy }) => ({
+      // filters_v2 only parses a schema prefix ("podiumnet:1|") on a list key.
+      // The lookup key needs the same prefix as `keys`: an $or from another
+      // schema group overwrites the own-key $or instead of joining it.
+      key: [key],
+      lookup,
+      value: searchTerm,
+      type: AdvancedFilterTypes.Text,
+      operator: Operator.Or,
+      match_exact: false,
+      ...(distinctBy ? { distinct_by: distinctBy } : {}),
+    }),
+  );
+
+  return [
+    ...(needsTextFilter ? [textFilter] : []),
+    ...selectionFilters,
+    ...lookupFilters,
+  ];
 };

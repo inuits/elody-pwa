@@ -554,7 +554,10 @@ import BasePagination from "@/components/base/BasePagination.vue";
 import PageSizeSelect from "@/components/library/PageSizeSelect.vue";
 import EntityReorder from "@/components/library/entity-reorder/EntityReorder.vue";
 import type { FiltersBaseAPI } from "@/components/filters/FiltersBase.vue";
-import { buildSimpleSearchFilters } from "@/components/library/buildSimpleSearchFilters";
+import {
+  buildSimpleSearchFilters,
+  type SimpleSearchLookupKey,
+} from "@/components/library/buildSimpleSearchFilters";
 import FiltersBase from "@/components/filters/FiltersBase.vue";
 import LibraryBar from "@/components/library/LibraryBar.vue";
 import ResultCountChip from "@/components/library/ResultCountChip.vue";
@@ -808,6 +811,9 @@ const simpleSearchRelationKeys = computed<string[]>(
     config?.features?.simpleSearch?.relationKeys ??
     [],
 );
+const simpleSearchLookupKeys = computed<SimpleSearchLookupKey[]>(
+  () => (route.meta as any)?.simpleSearch?.lookupKeys ?? [],
+);
 const isFiltersPanelExpanded = computed<boolean>(
   () => expandFilters.value && !simpleSearchTerm.value,
 );
@@ -1003,6 +1009,7 @@ const handleSetSimpleSearch = async (value: string) => {
           searchTerm: value,
           keys: simpleSearchKeys.value,
           relationKeys: simpleSearchRelationKeys.value,
+          lookupKeys: simpleSearchLookupKeys.value,
           filterDefinitions: filtersBaseAPI.value?.getFilterDefinitions() ?? [],
           translate: t,
         }),
