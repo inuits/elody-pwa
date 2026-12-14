@@ -44,8 +44,10 @@ export const startBrowserTracing = ({
     // warning carrying a component freezes the tab: see captureConsole below
     consoleCapture: false,
     advancedNetworkCapture: false,
-    // the session replay shows the screens, never what was typed
+    // the session replay shows what users did, never what was typed or the
+    // tenant content on screen (metadata, contacts): every text becomes ***
     maskAllInputs: true,
+    maskAllText: true,
   });
   // Console warnings and errors as HyperDX's console spans, with the arguments
   // reduced to short text. console.error goes back to its unpatched self, past

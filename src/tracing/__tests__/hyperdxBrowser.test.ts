@@ -41,6 +41,14 @@ describe("startBrowserTracing with HyperDX", () => {
     });
   });
 
+  it("masks all text in the session replay: tenant content stays out of observability storage", () => {
+    startBrowserTracing(settings);
+    expect(hyperdx.init.mock.calls[0][0]).toMatchObject({
+      maskAllInputs: true,
+      maskAllText: true,
+    });
+  });
+
   it("works without an ingestion key (a local collector)", () => {
     startBrowserTracing(settings);
     expect(hyperdx.init.mock.calls[0][0].apiKey).toBe("");
