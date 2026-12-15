@@ -66,6 +66,26 @@ describe("MergeDiffTable", () => {
     );
   });
 
+  it("shows the label of a formatted value", () => {
+    const text = mountTable({
+      rows: [
+        {
+          key: "ref_epi_doc_tag",
+          label: "Tag",
+          leftValue: {
+            label: "Noun",
+            entity: { id: "EDT-1" },
+            formatter: "link|epi_doc_tag",
+          },
+          rightValue: { label: "Verb", formatter: "pill" },
+        },
+      ],
+    }).text();
+    expect(text).toContain("Noun");
+    expect(text).toContain("Verb");
+    expect(text).not.toContain("[object Object]");
+  });
+
   it("translates the field label", () => {
     // Panel labels are translation keys (metadata.labels.created-at), not
     // display text.

@@ -137,6 +137,7 @@ const displayValue = (value: unknown): string => {
   if (value === undefined || value === null || value === "")
     return t("bulk-operations.merge-modal.empty-value");
   if (Array.isArray(value)) return value.join(", ");
+  if (typeof value === "object" && "label" in value) return String(value.label);
   return String(value);
 };
 
