@@ -944,6 +944,7 @@ describe("MetadataWrapper — inline editing", () => {
   });
 
   it("lets the inline editor add https:// to a field with the url rule", async () => {
+    defineRule("url", () => true);
     const p = props();
     (p.metadata.inputField as any).validation = { value: ["url"] };
     const wrapper = await mountWrapper(p);
