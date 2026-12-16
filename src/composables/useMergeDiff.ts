@@ -45,8 +45,11 @@ export const buildMergedValues = (
     rows
       .filter((row) => !lockedFields.includes(row.key))
       .map((row) => {
-        const value =
-          choices[row.key] === "right" ? row.rightValue : row.leftValue;
-        return [row.key, isEmpty(value) ? "" : value];
+        const [value, otherValue] =
+          choices[row.key] === "right"
+            ? [row.rightValue, row.leftValue]
+            : [row.leftValue, row.rightValue];
+        if (!isEmpty(value)) return [row.key, value];
+        return [row.key, Array.isArray(otherValue) ? [] : ""];
       }),
   );

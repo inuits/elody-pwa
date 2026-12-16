@@ -138,4 +138,20 @@ describe("buildMergedValues", () => {
       name: "",
     });
   });
+
+  it.each([undefined, null, ""])(
+    "clears a list field with an empty list when the kept side is %j",
+    (emptyValue) => {
+      const listRows = [
+        {
+          key: "summary",
+          label: "Summary",
+          leftValue: emptyValue,
+          rightValue: ["Only the victim has a summary"],
+        },
+      ];
+
+      expect(buildMergedValues(listRows, {})).toEqual({ summary: [] });
+    },
+  );
 });
