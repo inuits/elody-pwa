@@ -1,3 +1,14 @@
 # entity id in test
 src/components/__tests__/ViewModesAutocompleteRelations.test.ts:generic-api-key:252
 src/composables/__tests__/useFormHelper.test.ts:generic-api-key:104
+# revoked nexus credentials in history
+a9959d16cbd561ad2f6e702066cf2893993fbf54:.npmrc:generic-api-key:2
+ccfb4e130c65f2439607a4d9c991c9758f3b288d:.npmrc.local:nexus-npm-token:1
+50206b2cf04e447c5c9eb54ce7f0e45fb2252c04:.npmrc.local:nexus-npm-token:1
+ccfb4e130c65f2439607a4d9c991c9758f3b288d:.env.local:nexus-npm-token:1
+50206b2cf04e447c5c9eb54ce7f0e45fb2252c04:.env.local:nexus-npm-token:1
+0ed85d2a21e16dd2fb5bea95fb88332f9f483d80:.env.local:nexus-npm-token:1
+772406508fa67e0bb49122f8ed01b817abf91e9a:.env.local:nexus-npm-token:1
+fc9d722d9d869af615e4b489e9ef3bbca765501a:.npmrc:nexus-npm-token:3
+2238ea79c43d282674ac1f54ab2eece693995242:.npmrc:nexus-npm-token:3
+cbb4207d9feb6ac053f4aec211d60f341c898b9b:.npmrc:nexus-npm-token:3

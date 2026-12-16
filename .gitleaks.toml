@@ -3,3 +3,9 @@ useDefault = true
 
 [allowlist]
 paths = ['''docs/''']
+
+[[rules]]
+id = "nexus-npm-token"
+description = "Nexus npm bearer token"
+regex = '''NpmToken\.[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}'''
+keywords = ["npmtoken"]
