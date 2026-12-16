@@ -364,6 +364,33 @@ export const useBulkOperationsActionsBar = (
     }
   };
 
+  const buildEndpointBody = (
+    variables: (string | null)[] | null | undefined,
+  ): Record<string, unknown> | undefined => {
+    if (!variables?.length) return undefined;
+
+    const state = getStateForRoute(route);
+    const searchValue = state?.queryVariables?.searchValue;
+    const candidates: Record<string, () => unknown> = {
+      ids: () =>
+        getEnqueuedItems(props.context).map(
+          (item: InBulkProcessableItem) => item.id,
+        ),
+      type: () => entityType.value,
+      order_by: () => searchValue?.order_by,
+      asc: () => searchValue?.isAsc,
+      limit: () => state?.totalEntityCount,
+    };
+
+    const body: Record<string, unknown> = {};
+    for (const variable of variables) {
+      if (!variable || !(variable in candidates)) continue;
+      const value = candidates[variable]();
+      if (value !== undefined) body[variable] = value;
+    }
+    return Object.keys(body).length ? body : undefined;
+  };
+
   const callOperationEndpoint = async (
     endpointInformation: EndpointInformation,
   ) => {
@@ -373,13 +400,7 @@ export const useBulkOperationsActionsBar = (
     )
       return downloadOperationEndpointResponse(endpointInformation);
 
-    const body = endpointInformation.variables?.includes("ids")
-      ? {
-          ids: getEnqueuedItems(props.context).map(
-            (item: InBulkProcessableItem) => item.id,
-          ),
-        }
-      : undefined;
+    const body = buildEndpointBody(endpointInformation.variables);
     try {
       const response = await callEntityEndpoint(
         endpointInformation.endpointName ?? "",

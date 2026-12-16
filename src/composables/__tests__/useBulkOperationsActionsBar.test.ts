@@ -155,11 +155,15 @@ vi.mock("@/composables/useImport", () => ({
   }),
 }));
 
+const mockGetStateForRoute = vi.hoisted(() =>
+  vi.fn((): any => ({
+    queryVariables: { skip: 10 },
+  })),
+);
+
 vi.mock("@/composables/useStateManagement", () => ({
   useStateManagement: () => ({
-    getStateForRoute: vi.fn(() => ({
-      queryVariables: { skip: 10 },
-    })),
+    getStateForRoute: mockGetStateForRoute,
   }),
 }));
 
@@ -835,6 +839,115 @@ describe("useBulkOperationsActionsBar", () => {
           params: expect.objectContaining({ id: "job-1" }),
         }),
       );
+      vi.unstubAllGlobals();
+    });
+
+    it("sends the entity type, sort and limit of the current view when they are requested", async () => {
+      const fetchMock = vi.fn(() =>
+        Promise.resolve({
+          ok: true,
+          json: () => Promise.resolve({ job_id: "job-2" }),
+        }),
+      );
+      vi.stubGlobal("fetch", fetchMock);
+      mockGetStateForRoute.mockReturnValueOnce({
+        queryVariables: { searchValue: { order_by: "title", isAsc: false } },
+        totalEntityCount: 42,
+      });
+      const { handleSelectedBulkOperation, selectedBulkOperation } =
+        useBulkOperationsActionsBar(createMockProps(), createMockEmit());
+
+      selectedBulkOperation.value = {
+        value: "exportXlsxAsync",
+        endpointInformation: {
+          endpointName: "api/excel/export",
+          method: "POST",
+          variables: ["type", "order_by", "asc", "limit"],
+        },
+      } as any;
+      handleSelectedBulkOperation();
+      await flushPromises();
+
+      expect(fetchMock).toHaveBeenCalledWith("/api/excel/export", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          type: Entitytyping.Asset,
+          order_by: "title",
+          asc: false,
+          limit: 42,
+        }),
+      });
+      expect(mockExportXlsx.exportEntitiesToXlsx).not.toHaveBeenCalled();
+      expect(mockRouter.push).toHaveBeenCalledWith(
+        expect.objectContaining({
+          name: "SingleEntity",
+          params: expect.objectContaining({ id: "job-2" }),
+        }),
+      );
+      vi.unstubAllGlobals();
+    });
+
+    it("leaves out requested variables that the current view does not have", async () => {
+      const fetchMock = vi.fn(() =>
+        Promise.resolve({
+          ok: true,
+          json: () => Promise.resolve({ job_id: "job-3" }),
+        }),
+      );
+      vi.stubGlobal("fetch", fetchMock);
+      const { handleSelectedBulkOperation, selectedBulkOperation } =
+        useBulkOperationsActionsBar(createMockProps(), createMockEmit());
+
+      selectedBulkOperation.value = {
+        value: "exportXlsxAsync",
+        endpointInformation: {
+          endpointName: "api/excel/export",
+          method: "POST",
+          variables: ["type", "order_by", "asc", "limit"],
+        },
+      } as any;
+      handleSelectedBulkOperation();
+      await flushPromises();
+
+      expect(fetchMock).toHaveBeenCalledWith("/api/excel/export", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ type: Entitytyping.Asset }),
+      });
+      vi.unstubAllGlobals();
+    });
+
+    it("combines the selected ids with other requested variables", async () => {
+      const fetchMock = vi.fn(() =>
+        Promise.resolve({
+          ok: true,
+          json: () => Promise.resolve({ job_id: "job-4" }),
+        }),
+      );
+      vi.stubGlobal("fetch", fetchMock);
+      const { handleSelectedBulkOperation, selectedBulkOperation } =
+        useBulkOperationsActionsBar(createMockProps(), createMockEmit());
+
+      selectedBulkOperation.value = {
+        value: "exportSelected",
+        endpointInformation: {
+          endpointName: "api/export",
+          method: "POST",
+          variables: ["ids", "type"],
+        },
+      } as any;
+      handleSelectedBulkOperation();
+      await flushPromises();
+
+      expect(fetchMock).toHaveBeenCalledWith("/api/export", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          ids: ["1", "2", "3"],
+          type: Entitytyping.Asset,
+        }),
+      });
       vi.unstubAllGlobals();
     });
 
