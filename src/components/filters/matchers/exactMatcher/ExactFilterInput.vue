@@ -10,7 +10,7 @@
 </template>
 
 <script lang="ts" setup>
-import { computed, ref, watch } from "vue";
+import { computed, onMounted, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { AdvancedFilterTypes } from "@/generated-types/queries";
 import BaseInputTextNumberDatetime from "@/components/base/BaseInputTextNumberDatetime.vue";
@@ -49,6 +49,11 @@ const placeholder = computed(() => {
     default:
       return t("filters.matcher-placeholders.keyword");
   }
+});
+
+// A matcher switch deactivates the filter; re-apply the value it carried over.
+onMounted(() => {
+  if (props.lastTypedValue) emit("updateValue", inputValue.value);
 });
 
 watch(inputValue, (newValue) => {
