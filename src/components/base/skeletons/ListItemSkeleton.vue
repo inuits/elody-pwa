@@ -1,5 +1,5 @@
 <template>
-  <div class="max-h-[80vh] overflow-y-auto">
+  <div>
     <div
       v-for="index in amountRef"
       :key="`skeleton-${index}`"
