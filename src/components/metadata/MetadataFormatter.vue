@@ -1,6 +1,18 @@
 <template>
+  <template v-if="formatterType === CustomFormatterTypes.Link && links?.length">
+    <MetadataFormatterLink
+      v-for="item in links"
+      :key="item.link"
+      class="mr-1 mb-1"
+      :formatter="formatter"
+      :label="item.label"
+      :link="item.link"
+      :type="entity?.type"
+      :open-in-new-tab="item.openInNewTab ?? openInNewTab"
+    />
+  </template>
   <MetadataFormatterLink
-    v-if="formatterType === CustomFormatterTypes.Link && hasLabel"
+    v-else-if="formatterType === CustomFormatterTypes.Link && hasLabel"
     :formatter="formatter"
     :label="readableLabel"
     :link="link"
@@ -38,6 +50,7 @@ const props = withDefaults(
     formatter: string;
     label: string | string[] | { label: string; values: string[] }[];
     link?: string;
+    links?: { label: string; link: string; openInNewTab?: boolean }[];
     entity?: any;
     translationKey?: string;
     valueOptions?: any[];

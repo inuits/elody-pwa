@@ -35,7 +35,7 @@ const props = defineProps<{
 }>();
 
 const config: any = inject("config");
-const { isScoped, navigate, resolveTarget } = useScopedEntityNavigation();
+const { navigate, resolveTarget } = useScopedEntityNavigation();
 
 const settings = computed<any>(() => {
   const [formatterType, linkType] = props.formatter.split("|");
@@ -62,7 +62,7 @@ const isModifiedClick = (event: MouseEvent): boolean =>
 
 const onClick = (event: MouseEvent) => {
   event.stopPropagation();
-  if (!isScoped || requiredAuthForThisEntity.value) return;
+  if (requiredAuthForThisEntity.value) return;
   if (shouldOpenInNewTab.value || isModifiedClick(event)) return;
   if (!resolveTarget(props.link)) return;
   event.preventDefault();

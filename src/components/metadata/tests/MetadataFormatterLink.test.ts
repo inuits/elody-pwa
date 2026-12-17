@@ -65,12 +65,12 @@ describe("MetadataFormatterLink inside an entity navigation scope", () => {
     expect(mocks.navigate).toHaveBeenCalledWith("/work/W-1");
   });
 
-  it("keeps the browser link outside a scope", async () => {
+  it("navigates in the app instead of reloading outside a scope", async () => {
     mocks.isScoped = false;
     const event = await click(mountLink());
 
-    expect(event.defaultPrevented).toBe(false);
-    expect(mocks.navigate).not.toHaveBeenCalled();
+    expect(event.defaultPrevented).toBe(true);
+    expect(mocks.navigate).toHaveBeenCalledWith("/work/W-1");
   });
 
   it("keeps opening links configured for a new tab", async () => {
