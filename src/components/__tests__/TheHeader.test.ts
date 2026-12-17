@@ -225,10 +225,18 @@ describe("TheHeader bar", () => {
         "border-border-subtle",
       ]),
     );
-    expect(classes).not.toEqual(
-      expect.arrayContaining(["rounded-3xl"]),
-    );
+    expect(classes).not.toEqual(expect.arrayContaining(["rounded-3xl"]));
     expect(classes.some((c) => /^m[xy]-/.test(c))).toBe(false);
+  });
+});
+
+// Ticket 170669: a long title shrinks instead of pushing the actions to a second row.
+describe("TheHeader on a wide screen", () => {
+  it("lets the breadcrumbs shrink to keep the actions on their row", () => {
+    const crumbs = mountHeader().findComponent({ name: "BreadCrumbs" });
+    expect(crumbs.classes()).toEqual(
+      expect.arrayContaining(["grow", "basis-0", "max-w-max"]),
+    );
   });
 });
 

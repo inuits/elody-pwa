@@ -118,12 +118,52 @@ describe("BreadCrumbs", () => {
     expect(mocks.push).not.toHaveBeenCalled();
   });
 
-  // Handoff navigation.md: "don't truncate the current breadcrumb item".
-  it("shows the current page's title in full", () => {
-    const current = mountCrumbs().find('[aria-current="page"]');
+  // Deviates from handoff navigation.md (ticket 170669): a long title is cut off on one row.
+  describe("a current title too long for the row", () => {
+    const hoverTitle = async (overflows: boolean) => {
+      vi.useFakeTimers();
+      const wrapper = mount(BreadCrumbs, {
+        attachTo: document.body,
+        global: {
+          provide: { config: {} },
+          stubs: {
+            unicon: true,
+            MetadataFormatterPill: true,
+            CustomIcon: true,
+          },
+        },
+      });
+      const title = wrapper.find('[data-cy="breadcrumb-current-title"]');
+      Object.defineProperty(title.element, "scrollWidth", {
+        value: overflows ? 500 : 100,
+      });
+      Object.defineProperty(title.element, "clientWidth", { value: 100 });
+      await title.trigger("mouseenter");
+      vi.advanceTimersByTime(300);
+      await flushPromises();
+      vi.useRealTimers();
+      return { wrapper, title };
+    };
 
-    expect(current.html()).not.toMatch(/truncate|max-w-/);
-    expect(current.attributes("title")).toBeUndefined();
+    it("is cut off with an ellipsis", async () => {
+      const { wrapper, title } = await hoverTitle(true);
+      expect(title.classes()).toContain("truncate");
+      wrapper.unmount();
+    });
+
+    it("shows the full title in a tooltip on hover", async () => {
+      const { wrapper } = await hoverTitle(true);
+      expect(
+        document.body.querySelector('[role="tooltip"]')?.textContent,
+      ).toContain("Work 1");
+      wrapper.unmount();
+    });
+
+    it("shows no tooltip when the title fits", async () => {
+      const { wrapper } = await hoverTitle(false);
+      expect(document.body.querySelector('[role="tooltip"]')).toBeNull();
+      wrapper.unmount();
+    });
   });
 
   it("opens the earlier steps from a named history button", async () => {
@@ -138,13 +178,17 @@ describe("BreadCrumbs", () => {
     expect(toggle.element.tagName).toBe("BUTTON");
     expect(toggle.text()).toContain("2");
     expect(toggle.attributes("aria-expanded")).toBe("false");
-    expect(toggle.attributes("aria-label")).toBe("navigation.breadcrumb-history");
+    expect(toggle.attributes("aria-label")).toBe(
+      "navigation.breadcrumb-history",
+    );
 
     await toggle.trigger("click");
 
     expect(toggle.attributes("aria-expanded")).toBe("true");
     expect(
-      wrapper.findAll('[data-cy="breadcrumb-history-item"]').map((a) => a.text()),
+      wrapper
+        .findAll('[data-cy="breadcrumb-history-item"]')
+        .map((a) => a.text()),
     ).toEqual(["Asset A", "Werken"]);
   });
 

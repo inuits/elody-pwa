@@ -3,7 +3,8 @@
   <nav
     v-if="breadCrumbRoutesExist"
     :aria-label="t('navigation.breadcrumb')"
-    class="relative z-notification flex min-w-0 flex-wrap items-center gap-2"
+    class="relative z-notification flex min-w-0 items-center gap-2"
+    :class="{ 'flex-wrap': isCompact }"
   >
     <template v-if="breadcrumbRoutes.length > 1 && !isCompact">
       <button
@@ -22,7 +23,7 @@
     <template v-if="previousRoute?.title">
       <a
         :href="crumbHref(previousRoute)"
-        class="flex items-center max-w-[40vw] truncate rounded-pill bg-surface-muted p-(--crumb-pad) text-table font-bold text-text-body hover:text-accent-ink hover:no-underline"
+        class="flex shrink-0 items-center max-w-[40vw] truncate rounded-pill bg-surface-muted p-(--crumb-pad) text-table font-bold text-text-body hover:text-accent-ink hover:no-underline"
         :title="resolveTitle(previousRoute.title)"
         @click="onCrumbClick($event, previousRoute)"
       >
@@ -55,8 +56,30 @@
         :translation-key="typePillLabel.translationKey"
         badge
       />
-      <!-- Handoff: the current item is never cut off; a long title wraps the row instead. -->
-      <span>{{ currentRouteTitle }}</span>
+      <span v-if="isCompact" class="min-w-0 wrap-anywhere">{{
+        currentRouteTitle
+      }}</span>
+      <BaseTooltip
+        v-else
+        class="min-w-0"
+        position="bottom-start"
+        :tooltip-offset="4"
+        max-width="32rem"
+      >
+        <template #activator="{ on, describedBy }">
+          <span
+            data-cy="breadcrumb-current-title"
+            class="block truncate"
+            :aria-describedby="titleCutOff ? describedBy : undefined"
+            v-on="on"
+            @mouseenter="checkTitleCutOff"
+            >{{ currentRouteTitle }}</span
+          >
+        </template>
+        <template v-if="titleCutOff" #default>
+          <span class="wrap-anywhere">{{ currentRouteTitle }}</span>
+        </template>
+      </BaseTooltip>
     </span>
     <ul
       v-if="showHistory"
@@ -100,6 +123,7 @@
 
 <script lang="ts" setup>
 import CustomIcon from "./CustomIcon.vue";
+import BaseTooltip from "@/components/base/BaseTooltip.vue";
 import { ref, computed, inject, watch } from "vue";
 import { Unicons } from "@/types";
 import { useI18n } from "vue-i18n";
@@ -153,6 +177,11 @@ const { discardEditForForm } = useFormHelper();
 const { confirm } = useConfirmModal();
 
 const currentRouteTitle = ref<string>("");
+const titleCutOff = ref(false);
+const checkTitleCutOff = (event: MouseEvent) => {
+  const title = event.currentTarget as HTMLElement;
+  titleCutOff.value = title.scrollWidth > title.clientWidth;
+};
 const typePillLabel = ref<any>(undefined);
 
 watch(
@@ -241,4 +270,3 @@ const navigateToEntity = (route: any) => {
   } else router.push(target);
 };
 </script>
-

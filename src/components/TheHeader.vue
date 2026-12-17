@@ -10,6 +10,7 @@
       :class="{
         'basis-full': isCompact && isSingleEntityPage,
         'flex-1': isCompact && !isSingleEntityPage,
+        'grow basis-0 max-w-max': !isCompact,
       }"
     >
       <template v-if="isCompact" #aside>
@@ -49,10 +50,7 @@
         v-if="config.features.hasTenantSelect"
       />
     </template>
-    <SearchBar
-      v-if="showSearch && !isCompact"
-      :inputEnabled="false"
-    />
+    <SearchBar v-if="showSearch && !isCompact" :inputEnabled="false" />
   </div>
 </template>
 
@@ -75,7 +73,10 @@ import HistoryButton from "@/components/HistoryButton.vue";
 import { useEntityPageConfig } from "@/composables/useEntityPageConfig";
 import { useNavMenu } from "@/composables/useNavMenu";
 import { auth } from "@/main";
-import type { EntityButtonConfig, ToggleEntityButtonConfig } from "@/types/contextMenuRouteConfig";
+import type {
+  EntityButtonConfig,
+  ToggleEntityButtonConfig,
+} from "@/types/contextMenuRouteConfig";
 
 const route = useRoute();
 const router = useRouter();
@@ -107,7 +108,9 @@ const isSingleEntityPage = computed(() => {
   return route.name === "SingleEntity" || route.name === "SingleMediafile";
 });
 
-const customDeleteButton = computed<EntityButtonConfig | ToggleEntityButtonConfig | false>(() => {
+const customDeleteButton = computed<
+  EntityButtonConfig | ToggleEntityButtonConfig | false
+>(() => {
   if (!isSingleEntityPage.value || !auth.isAuthenticated.value) return false;
   const btn = configDeleteButton.value;
   if (btn === false) return false;
@@ -135,7 +138,8 @@ const showEditMetadataButton = computed(() => {
   const fromConfig = configEditMetadataButton.value;
   if (fromConfig !== undefined) return fromConfig;
   const meta = getRouteMetadataInfoFromEntity(config, entityType.value);
-  if (meta?.hasEditMetadataButton !== undefined) return meta.hasEditMetadataButton;
+  if (meta?.hasEditMetadataButton !== undefined)
+    return meta.hasEditMetadataButton;
   return true;
 });
 </script>
