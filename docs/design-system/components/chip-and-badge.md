@@ -20,6 +20,9 @@ use the same tokens.
 - **Badge:** one letter, centred, at least as wide as it is high.
 - **Nested chip:** a relation label with its own small value chips inside
   (for example an organisation with the person's functions).
+- In grid cards a chip's label never wraps
+  (`[&_.text-chip]:whitespace-nowrap` on the cell). Elsewhere a label longer
+  than its column or line wraps between words.
 
 ## Tokens
 | Token | Role |

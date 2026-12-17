@@ -105,6 +105,17 @@ dashed underline in `--color-border-dashed`, `--title-underline-offset`
 below the text. A leading pill is not a title and gets none of this. Values
 in grid cards wrap to two lines before truncating; a pill stays whole.
 
+### Narrow list row
+A list row is a size container (`@container/row`). Below 28rem of row width
+(a phone, or a list beside an open preview) the title takes its own line and
+the other fields wrap below it, in config order, each sized to its content
+and truncated when longer than the line. A field that doesn't fit moves to
+the next line, so it is never squeezed; a pill longer than the line wraps
+between words. With no column header above a stacked row, every field but
+the title shows its label again, above its value. Multi-line rows keep
+their own grid. Nothing names a field, so this holds for every client's
+teaser config. (`ListItem.vue`)
+
 ### Column-header row (list mode)
 When every row on the page has the same fields, list mode shows one sticky
 header row (`ListColumnHeader.vue`; `--list-header-height`, `--text-label`,

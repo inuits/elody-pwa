@@ -172,7 +172,11 @@
         isListMode
           ? 'flex-1 basis-(--list-row-content-min) min-w-0'
           : 'w-full',
-        { 'flex items-center': isListMode && !props.multiLine },
+        // Below 28rem of row width the fields wrap: title on its own line.
+        {
+          'flex items-center @max-md/row:flex-wrap @max-md/row:gap-x-2 @max-md/row:gap-y-1':
+            isListMode && !props.multiLine,
+        },
         { 'grid gap-x-4 gap-y-3 items-start': isListMode && props.multiLine },
         {
           'grid grid-cols-[minmax(0,1fr)_auto] content-start gap-x-(--grid-card-title-action-gap) gap-y-(--grid-card-meta-row-gap) flex-1 p-(--grid-card-body-pad) text-value':
@@ -214,6 +218,15 @@
                   { 'text-text-link': !isSeen && !actionsInPreview },
                 ]
               : 'text-text-secondary'
+            : '',
+          isListMode && !props.multiLine
+            ? idx === 0 && !teaserMetadata[0]?.value?.formatter
+              ? '@max-md/row:basis-full'
+              : [
+                  '@max-md/row:w-auto! @max-md/row:min-w-0 @max-md/row:mx-0',
+                  // stacked: no column header above, so the label is back
+                  '@max-md/row:[&_[data-cy=metadata-label]]:not-sr-only!',
+                ]
             : '',
           { [TITLE_UNDERLINE]: isUnderlinedTitle(idx) },
           isGridMode
@@ -719,7 +732,7 @@ const wrapperClasses = computed(() => {
       // Flat rows with a hairline below (entity-list-element.md). Wraps the
       // actions below the text when the row is too narrow (a list beside an
       // open preview); wide rows stay on one line.
-      "flex flex-wrap items-center gap-2 p-(--list-row-pad) border-b border-border-faint text-table":
+      "@container/row flex flex-wrap items-center gap-2 p-(--list-row-pad) border-b border-border-faint text-table":
         isListMode.value,
     },
     {

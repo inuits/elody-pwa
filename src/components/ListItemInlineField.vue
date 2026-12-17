@@ -28,11 +28,11 @@
     v-else
     ref="valueRef"
     data-cy="list-item-inline-value"
-    class="flex w-fit max-w-full items-center gap-2"
+    class="flex w-fit items-center gap-2"
     :class="
       canEdit
-        ? 'cursor-pointer rounded-input px-(--field-value-pad-x) -mx-(--field-value-pad-x) py-(--field-value-pad-y) -my-(--field-value-pad-y) hover:bg-surface-editable-hover'
-        : undefined
+        ? 'max-w-[calc(100%_+_2*var(--field-value-pad-x))] cursor-pointer rounded-input px-(--field-value-pad-x) -mx-(--field-value-pad-x) py-(--field-value-pad-y) -my-(--field-value-pad-y) hover:bg-surface-editable-hover'
+        : 'max-w-full'
     "
     v-bind="editableAttrs"
     @click="onValueClick"

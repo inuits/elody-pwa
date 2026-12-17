@@ -460,9 +460,18 @@ describe("ListItemInlineField", () => {
     });
 
     it("hugs the value and pencil, so the hover wash doesn't fill the whole cell", () => {
-      expect(value(mountOwn()).classes()).toEqual(
-        expect.arrayContaining(["w-fit", "max-w-full"]),
+      expect(value(mountOwn()).classes()).toContain("w-fit");
+    });
+
+    // The wash bleeds out by --field-value-pad-x on both sides; capping the
+    // box at the cell width would squeeze the value by that bleed in a cell
+    // sized to its content (a pill clipped on a narrow list row).
+    it("may be as wide as its cell plus the wash's bleed", () => {
+      const classes = value(mountOwn()).classes();
+      expect(classes).toContain(
+        "max-w-[calc(100%_+_2*var(--field-value-pad-x))]",
       );
+      expect(classes).not.toContain("max-w-full");
     });
 
     it("doesn't depend on a page entity's edit permission (the row's readOnly gates it)", () => {

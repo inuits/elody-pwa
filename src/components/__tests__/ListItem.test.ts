@@ -170,6 +170,80 @@ describe("ListItem", () => {
     });
   });
 
+  // A list row narrower than 28rem (phone, or a list beside an open preview)
+  // stacks: title on its own line, the other fields wrap below it.
+  describe("narrow row", () => {
+    const mountRow = (extraProps: Record<string, unknown> = {}) =>
+      shallowMount(ListItem, {
+        props: {
+          ...defaultProps,
+          itemId: "item",
+          teaserMetadata: [
+            { key: "title", value: "Golgotha" },
+            { key: "status", value: { formatter: "pill", label: "Open" } },
+            { key: "number", value: "PK.OT.00007" },
+          ],
+          ...extraProps,
+        },
+      });
+
+    it("makes the row a size container", () => {
+      expect(mountRow().find("li").classes()).toContain("@container/row");
+    });
+
+    it("lets the fields wrap when the row is narrow", () => {
+      expect(
+        mountRow().find("[data-cy='list-item-content']").classes(),
+      ).toEqual(
+        expect.arrayContaining(["@max-md/row:flex-wrap", "@max-md/row:gap-y-1"]),
+      );
+    });
+
+    it("puts the title on its own line and lets the other fields size to their content", () => {
+      const fields = mountRow().findAll("[data-cy='list-item-content'] > div");
+
+      expect(fields[0].classes()).toContain("@max-md/row:basis-full");
+      expect(fields[1].classes()).toEqual(
+        expect.arrayContaining(["@max-md/row:w-auto!", "@max-md/row:min-w-0"]),
+      );
+      expect(fields[1].classes()).not.toContain("@max-md/row:basis-full");
+    });
+
+    // A field that doesn't fit moves to its own line, so it is never squeezed
+    // to a letter per line; a pill longer than the line wraps between words.
+    it("lets a long pill wrap instead of clipping it", () => {
+      const fields = mountRow().findAll("[data-cy='list-item-content'] > div");
+
+      fields.forEach((field) =>
+        expect(field.classes().join(" ")).not.toContain("whitespace-nowrap"),
+      );
+    });
+
+    // On a wide row the column header names each field; a stacked row has no
+    // header above it, so every field but the title shows its own label.
+    it("shows the field labels a column header hides, except the title's", () => {
+      const fields = mountRow({ hideLabels: true }).findAll(
+        "[data-cy='list-item-content'] > div",
+      );
+      const showsLabel = "@max-md/row:[&_[data-cy=metadata-label]]:not-sr-only!";
+
+      expect(fields[0].classes()).not.toContain(showsLabel);
+      expect(fields[1].classes()).toContain(showsLabel);
+      expect(fields[2].classes()).toContain(showsLabel);
+    });
+
+    it("leaves multiLine rows on their own grid", () => {
+      const wrapper = mountRow({ multiLine: true });
+
+      expect(
+        wrapper.find("[data-cy='list-item-content']").classes(),
+      ).not.toContain("@max-md/row:flex-wrap");
+      expect(
+        wrapper.findAll("[data-cy='list-item-content'] > div")[0].classes(),
+      ).not.toContain("@max-md/row:basis-full");
+    });
+  });
+
   describe("highlight", () => {
     it("shows the highlight label as a chip", () => {
       const wrapper = shallowMount(ListItem, {
