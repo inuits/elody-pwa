@@ -35,6 +35,11 @@ vi.mock("@/composables/useEntityMediafileSelector", () => ({
   }),
 }));
 
+const deferredCount = vi.hoisted(() => ({ fetch: vi.fn() }));
+vi.mock("@/components/windowPanel/fetchDeferredLibraryCount", () => ({
+  fetchDeferredLibraryCount: deferredCount.fetch,
+}));
+
 vi.mock("@/components/library/BaseLibrary.vue", () => ({
   default: {
     template: '<div data-test="base-library-stub"></div>',
@@ -119,6 +124,93 @@ describe("EntityElementList", () => {
     await flushPromises();
 
     expect(refetchParentEntity).toHaveBeenCalledTimes(1);
+  });
+
+  describe("count while collapsed", () => {
+    const collapsedProps = () => ({
+      ...getBasicProps(),
+      isCollapsed: true,
+      customQuery: "GetAssetPartsMediafilesAssets",
+      customQueryFilters: "GetAssetParentOrAssetFilters",
+    });
+
+    it("fetches the count up front when configured", async () => {
+      const parentEntity = { id: "parent" };
+      deferredCount.fetch.mockResolvedValue(() => {});
+      mount(EntityElementList, {
+        props: { ...collapsedProps(), showCountWhenCollapsed: true },
+        global: { provide: { ParentEntityProvider: ref(parentEntity) } },
+      });
+      await flushPromises();
+
+      expect(deferredCount.fetch).toHaveBeenCalledWith({
+        list: {
+          customQueryFilters: "GetAssetParentOrAssetFilters",
+          entityTypes: ["Area", "BakeryArea"],
+        },
+        libraryDataKey: "GetAssetParentOrAssetFilters",
+        identifiers: getBasicProps().identifiers,
+        parentEntity,
+      });
+    });
+
+    it("hands the registered count to the panel header", async () => {
+      const { registerLibraryDataCount } = await import(
+        "@/components/library/useBaseLibrary"
+      );
+      let release: () => void = () => {};
+      deferredCount.fetch.mockImplementation(async ({ libraryDataKey }) => {
+        release = registerLibraryDataCount(libraryDataKey, 4);
+        return release;
+      });
+      const wrapper = mount(EntityElementList, {
+        props: { ...collapsedProps(), showCountWhenCollapsed: true },
+        global: { stubs: { ResultCountChip: true } },
+      });
+      await flushPromises();
+
+      expect(
+        wrapper.findComponent({ name: "EntityElementWrapper" }).props(
+          "collapsedCount",
+        ),
+      ).toBe(4);
+      wrapper.unmount();
+      release();
+    });
+
+    it("keeps the last count after the list was opened, without the flag", async () => {
+      const { registerLibraryDataCount } = await import(
+        "@/components/library/useBaseLibrary"
+      );
+      const wrapper = mount(EntityElementList, {
+        props: { ...collapsedProps(), isCollapsed: false },
+        global: { stubs: { ResultCountChip: true } },
+      });
+      const release = registerLibraryDataCount(
+        "GetAssetParentOrAssetFilters",
+        9,
+      );
+      await flushPromises();
+      release();
+      await wrapper.setProps({ isCollapsed: true });
+
+      expect(
+        wrapper.findComponent({ name: "EntityElementWrapper" }).props(
+          "collapsedCount",
+        ),
+      ).toBe(9);
+      expect(deferredCount.fetch).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      ["not configured", { showCountWhenCollapsed: false }],
+      ["open", { showCountWhenCollapsed: true, isCollapsed: false }],
+    ])("does not fetch the count when %s", async (_, props) => {
+      mount(EntityElementList, { props: { ...collapsedProps(), ...props } });
+      await flushPromises();
+
+      expect(deferredCount.fetch).not.toHaveBeenCalled();
+    });
   });
 
   // The completeness-overview panels all list mediafiles over the same

@@ -53,6 +53,11 @@
           number-only
           @reveal-exact-count="panelCount.reveal()"
         />
+        <ResultCountChip
+          v-else-if="isCollapsed && collapsedCount !== undefined"
+          :count="collapsedCount"
+          number-only
+        />
         <slot name="actions"></slot>
       </div>
       <button
@@ -121,12 +126,14 @@ withDefaults(
     isCollapsed: boolean;
     baseLibraryMode?: BaseLibraryModes;
     useVshowInsteadOfVif?: boolean;
+    collapsedCount?: number;
     previewLabel?: string;
     headerStyle?: "normal" | "none";
   }>(),
   {
     baseLibraryMode: BaseLibraryModes.NormalBaseLibrary,
     useVshowInsteadOfVif: false,
+    collapsedCount: undefined,
     previewLabel: undefined,
     headerStyle: "normal",
   },
