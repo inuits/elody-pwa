@@ -11,15 +11,33 @@ const mocks = vi.hoisted(() => ({
     { label: "20", value: 20 },
     { label: "50", value: 50 },
   ],
+  customDocument: { kind: "Document", name: "custom" },
+  customOptions: [] as any[],
 }));
 
 vi.mock("@/main", () => ({
   apolloClient: {
-    query: vi.fn(async () => ({
-      data: { PaginationLimitOptions: { options: mocks.options } },
+    query: vi.fn(async ({ query }: { query: unknown }) => ({
+      data: {
+        PaginationLimitOptions: {
+          options:
+            query === mocks.customDocument
+              ? mocks.customOptions
+              : mocks.options,
+        },
+      },
     })),
     readQuery: vi.fn(() => mocks.cached),
   },
+}));
+vi.mock("@/composables/useImport", () => ({
+  useImport: () => ({
+    loadDocument: vi.fn(async (name: string) =>
+      name === "GetCustomPaginationLimitOptions"
+        ? mocks.customDocument
+        : undefined,
+    ),
+  }),
 }));
 vi.mock("@/composables/useStateManagement", () => ({
   useStateManagement: () => ({ getStateForRoute: () => mocks.state }),
@@ -178,5 +196,70 @@ describe("PageSizeSelect default limit", () => {
     ] as any;
     const { setLimit } = await getWrapper();
     expect(setLimit).toHaveBeenCalledWith(10);
+  });
+});
+
+describe("PageSizeSelect with a custom options query", () => {
+  const mountWithQuery = async (
+    customPaginationLimitOptions: string,
+    total = 100,
+  ) => {
+    const setLimit = vi.fn();
+    const wrapper = shallowMount(PageSizeSelect, {
+      props: {
+        setLimit,
+        selectedPaginationLimitOption: 20,
+        total,
+        customPaginationLimitOptions,
+      },
+    });
+    const [[load]] = wrapper.emitted("paginationLimitOptionsPromise") as any;
+    await load();
+    await flushPromises();
+    return { wrapper, setLimit };
+  };
+
+  beforeEach(() => {
+    mocks.state = undefined;
+    mocks.cached = null;
+    mocks.customOptions = [{ label: "pagination.all", value: -1 }];
+  });
+
+  it("uses the options of the named query instead of the global ones", async () => {
+    mocks.customOptions = [
+      { label: "12", value: 12 },
+      { label: "24", value: 24 },
+    ];
+    const { wrapper, setLimit } = await mountWithQuery(
+      "GetCustomPaginationLimitOptions",
+    );
+    expect(
+      wrapper
+        .findComponent(AdvancedDropdown)
+        .props("options")
+        .map((option: { value: number }) => option.value),
+    ).toEqual([12, 24]);
+    expect(setLimit).toHaveBeenCalledWith(12);
+  });
+
+  it("ignores a saved limit that is not one of its options", async () => {
+    mocks.state = { queryVariables: { limit: 20 } };
+    const { setLimit } = await mountWithQuery(
+      "GetCustomPaginationLimitOptions",
+    );
+    expect(setLimit).toHaveBeenCalledWith(-1);
+  });
+
+  it("is hidden when the only option is all results", async () => {
+    const { wrapper } = await mountWithQuery(
+      "GetCustomPaginationLimitOptions",
+      28,
+    );
+    expect(wrapper.findComponent(AdvancedDropdown).isVisible()).toBe(false);
+  });
+
+  it("falls back to the global options when the query does not exist", async () => {
+    const { setLimit } = await mountWithQuery("GetMissingQuery");
+    expect(setLimit).toHaveBeenCalledWith(20);
   });
 });

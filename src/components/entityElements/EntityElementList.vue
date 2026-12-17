@@ -57,6 +57,7 @@
             :library-data-key="libraryDataKey"
             :cropMediafileCoordinatesKey="cropMediafileCoordinatesKey"
             :open-preview-by-default="openPreviewByDefault"
+            :custom-pagination-limit-options="customPaginationLimitOptions"
           />
           <BaseLibrary
             class="flex-1"
@@ -97,6 +98,7 @@
             :add-entities-to-forms="addEntitiesToForms"
             :local-sort-key="localSortKey"
             :open-preview-by-default="openPreviewByDefault"
+            :custom-pagination-limit-options="customPaginationLimitOptions"
           />
         </div>
       </template>
@@ -181,6 +183,7 @@ const props = withDefaults(
     actionsOnResult?: ActionsOnResult;
     addEntitiesToForms?: boolean;
     localSortKey?: string;
+    customPaginationLimitOptions?: string;
     headerStyle?: "normal" | "none";
   }>(),
   {
@@ -197,6 +200,7 @@ const props = withDefaults(
     openPreviewByDefault: undefined,
     addEntitiesToForms: false,
     localSortKey: undefined,
+    customPaginationLimitOptions: undefined,
     headerStyle: "normal",
   },
 );

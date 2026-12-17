@@ -169,6 +169,7 @@
                     paginationStore.limit.value
                   "
                   :total="totalEntityCount"
+                  :custom-pagination-limit-options="customPaginationLimitOptions"
                   @pagination-limit-options-promise="
                     (promise) => (paginationLimitOptionsPromise = promise)
                   "
@@ -515,6 +516,7 @@
               :set-limit="setPaginationLimit"
               :selected-pagination-limit-option="paginationStore.limit.value"
               :total="totalEntityCount"
+              :custom-pagination-limit-options="customPaginationLimitOptions"
               @pagination-limit-options-promise="
                 (promise) => (paginationLimitOptionsPromise = promise)
               "
@@ -703,6 +705,7 @@ export type BaseLibraryProps = {
   actionsOnResult?: ActionsOnResult;
   addEntitiesToForms?: boolean;
   localSortKey?: string;
+  customPaginationLimitOptions?: string;
   saveViewPreferences?: boolean;
   persistExpandFilters?: boolean;
   forceShowFilters?: boolean;
@@ -745,6 +748,7 @@ const props = withDefaults(defineProps<BaseLibraryProps>(), {
   openPreviewByDefault: undefined,
   addEntitiesToForms: false,
   localSortKey: undefined,
+  customPaginationLimitOptions: undefined,
   saveViewPreferences: true,
   forceShowFilters: false,
 });

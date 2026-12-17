@@ -161,3 +161,23 @@ describe("EntityElement — displayCondition", () => {
     ).toBe(true);
   });
 });
+
+describe("EntityElement — custom pagination limit options", () => {
+  it("passes the element's page-size options query to the list", () => {
+    const wrapper = mountComponent(
+      getProps({
+        elements: makeElements(
+          makeListElement({
+            customPaginationLimitOptions: "GetCustomPaginationLimitOptions",
+          }),
+        ),
+      }),
+    );
+
+    expect(
+      wrapper.findComponent({ name: "EntityElementList" }).vm.$attrs[
+        "custom-pagination-limit-options"
+      ],
+    ).toBe("GetCustomPaginationLimitOptions");
+  });
+});
