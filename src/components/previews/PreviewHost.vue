@@ -24,7 +24,8 @@ const previewHostClasses = computed(() => {
   const styles = {
     fullScreen:
       "fixed inset-0 z-overlay overflow-y-auto overscroll-contain bg-surface",
-    inline: "my-2 h-fit rounded-card",
+    inline:
+      "my-2 h-fit min-w-0 max-h-[calc(100%-(--spacing(4)))] overflow-y-auto rounded-card",
   };
   return isCompact.value ? styles.fullScreen : styles.inline;
 });

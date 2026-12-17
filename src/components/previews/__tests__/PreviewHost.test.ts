@@ -31,12 +31,21 @@ describe("PreviewHost", () => {
     wrapper.unmount();
   });
 
-  it("leaves scrolling to the list on a large screen, so it never nests a second scrollbar", () => {
+  it("caps the inline preview to its container, not the viewport, so it never outgrows the list it sits in", () => {
     const wrapper = mountHost();
     const host = wrapper.find('[data-cy="preview-host"]');
 
-    expect(host.classes()).not.toContain("overflow-y-auto");
+    expect(host.classes()).toContain("max-h-[calc(100%-(--spacing(4)))]");
     expect(host.classes()).not.toContain("max-h-[80vh]");
+    wrapper.unmount();
+  });
+
+  it("lets a long title shrink instead of widening the preview past the list", () => {
+    const wrapper = mountHost();
+
+    expect(wrapper.find('[data-cy="preview-host"]').classes()).toContain(
+      "min-w-0",
+    );
     wrapper.unmount();
   });
 
