@@ -111,6 +111,10 @@ const defaultMatcher = computed(() => {
   return savedMatcher && isStillAllowed ? savedMatcher : getDefaultMatcher();
 });
 
+const isNeutralMatcher = computed(() =>
+  [Matchers.AnyMatcher, Matchers.NoneMatcher].includes(selectedMatcher.value),
+);
+
 const loadMatcher = async () => {
   if (!selectedMatcher.value) return;
 
@@ -155,14 +159,10 @@ const resetFilter = () => {
 
   const defaultMatcherValue = getDefaultMatcher();
 
-  const isNeutralMatcher = [Matchers.AnyMatcher, Matchers.NoneMatcher].includes(
-    selectedMatcher.value,
-  );
-
   const shouldUpdateToDefault =
     defaultMatcherValue && defaultMatcherValue !== selectedMatcher.value;
 
-  if (isNeutralMatcher || shouldUpdateToDefault) {
+  if (isNeutralMatcher.value || shouldUpdateToDefault) {
     selectedMatcher.value = defaultMatcherValue;
     return;
   }
@@ -203,8 +203,20 @@ watch(
   },
 )
 
+// Only a single text value fits the text-input matchers; the wildcard of
+// "has (no) value" is not something the user typed.
+const rememberValueForNextMatcher = (value: unknown) => {
+  if (isNeutralMatcher.value) return;
+  const text = Array.isArray(value)
+    ? value.length === 1
+      ? value[0]
+      : ""
+    : value;
+  if (typeof text === "string") updateLastTypedValue(text);
+};
+
 const updateFilterValue = (value: unknown) => {
-  if (typeof value === "string") updateLastTypedValue(value);
+  rememberValueForNextMatcher(value);
   if (isEqual(value, props.filter.inputFromState?.value)) return;
 
   const isEmpty =

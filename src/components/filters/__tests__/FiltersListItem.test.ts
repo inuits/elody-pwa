@@ -332,3 +332,42 @@ describe("FiltersListItem - switching matcher", () => {
     expect(wrapper.emitted("deactivateFilter")).toBeTruthy();
   });
 });
+
+describe("FiltersListItem - carrying the value over to the next matcher", () => {
+  const mountWithMatcher = (matcher: string) => {
+    const wrapper = shallowMount(FiltersListItem, {
+      props: {
+        matchers: [{ label: matcher, value: matcher }],
+        clearAllActiveFilters: false,
+        getNormalizedActiveFilters: () => ({}),
+        refetchFilterOptions: false,
+        filter: {
+          isActive: false,
+          selectedMatcher: matcher,
+          advancedFilter: { key: "test", type: AdvancedFilterTypes.Selection },
+        },
+      },
+    });
+    return wrapper.vm as any;
+  };
+
+  it("remembers a single selected option as text", () => {
+    const vm = mountWithMatcher(Matchers.ExactAutoCompleteMatcher);
+    vm.updateFilterValue(["beethoven"]);
+    expect(vm.lastTypedValue).toBe("beethoven");
+  });
+
+  it("remembers nothing when several options are selected", () => {
+    const vm = mountWithMatcher(Matchers.ExactAutoCompleteMatcher);
+    vm.updateLastTypedValue("beethoven");
+    vm.updateFilterValue(["beethoven", "mozart"]);
+    expect(vm.lastTypedValue).toBe("");
+  });
+
+  it("does not remember the wildcard of the has-a-value matcher", () => {
+    const vm = mountWithMatcher(Matchers.AnyMatcher);
+    vm.updateLastTypedValue("beethoven");
+    vm.updateFilterValue("*");
+    expect(vm.lastTypedValue).toBe("beethoven");
+  });
+});

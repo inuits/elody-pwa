@@ -42,8 +42,10 @@ const { t } = useI18n();
 onMounted(async () => {
   applyInitialValue(props.options);
 
-  if (props.initialInputValue) {
-    searchQuery.value = props.initialInputValue;
+  if (props.initialInputValue && !selectedOptions.value.length) {
+    selectedOptions.value = [
+      { label: props.initialInputValue, value: props.initialInputValue },
+    ];
   }
 });
 
