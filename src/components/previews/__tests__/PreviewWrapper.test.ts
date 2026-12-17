@@ -1,7 +1,14 @@
 import { mount, flushPromises } from "@vue/test-utils";
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import PreviewWrapper from "../PreviewWrapper.vue";
-import { ListItemCoverageTypes, PreviewTypes } from "@/generated-types/queries";
+import {
+  GetPermissionMappingEntityDetailDocument,
+  ListItemCoverageTypes,
+  Permission,
+  PreviewTypes,
+} from "@/generated-types/queries";
+import { useEditMode } from "@/composables/useEdit";
+import { canUpdateEntity } from "@/composables/useInPlaceScope";
 import { apolloClient } from "@/main";
 import { isCompact } from "@/composables/useNavMenu";
 import { previewInfoHidden, previewListHidden } from "../usePreviewListHidden";
@@ -46,7 +53,10 @@ const BaseTooltipStub = {
 const stubs = {
   BaseTooltip: BaseTooltipStub,
   "base-tooltip": BaseTooltipStub,
-  EntityColumn: { template: '<div class="entity-column-stub" />' },
+  EntityColumn: {
+    name: "EntityColumn",
+    template: '<div class="entity-column-stub" />',
+  },
   ViewModesMap: { template: '<div class="map-stub" />' },
   MediaViewerPreview: {
     name: "MediaViewerPreview",
@@ -865,5 +875,144 @@ describe("PreviewWrapper info beside or under the viewer", () => {
     previewListHidden.value = true;
     await flushPromises();
     expect(viewer(wrapper).props("tall")).toBe(true);
+  });
+});
+
+describe("PreviewWrapper per-field editing", () => {
+  const editableMetadataPreview = {
+    column: {
+      elements: {
+        windowElement: {
+          __typename: "WindowElement",
+          description: {
+            __typename: "WindowElementPanel",
+            isEditable: true,
+            description: {
+              __typename: "PanelMetaData",
+              key: "description",
+              inputField: { type: "baseTextareaField" },
+            },
+          },
+        },
+      },
+    },
+  };
+  // An input field kept only for visibleIf, in a panel not marked editable.
+  const nonEditablePanelPreview = {
+    column: {
+      elements: {
+        windowElement: {
+          __typename: "WindowElement",
+          external_url: {
+            __typename: "WindowElementPanel",
+            isEditable: false,
+            external_url: {
+              __typename: "PanelMetaData",
+              key: "external_url",
+              inputField: { type: "baseTextField" },
+            },
+          },
+        },
+      },
+    },
+  };
+  const readOnlyMetadataPreview = {
+    column: {
+      elements: {
+        windowElement: {
+          __typename: "WindowElement",
+          description: {
+            __typename: "WindowElementPanel",
+            description: { __typename: "PanelMetaData", key: "description" },
+          },
+        },
+      },
+    },
+  };
+  const permissionMapping = (canUpdate: boolean) => ({
+    data: {
+      PermissionMappingEntityDetail: [
+        { permission: Permission.Canupdate, hasPermission: canUpdate },
+        { permission: Permission.Candelete, hasPermission: false },
+      ],
+    },
+  });
+  const mockQueries = (preview: unknown, canUpdate: boolean) =>
+    vi.mocked(apolloClient.query).mockImplementation((({ query }: any) =>
+      Promise.resolve(
+        query === GetPermissionMappingEntityDetailDocument
+          ? permissionMapping(canUpdate)
+          : { data: { PreviewElement: preview } },
+      )) as any);
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    useEditMode("e1").setPermittedEditMode({ canUpdate: false, canDelete: false });
+  });
+
+  it("lets the previewed entity's fields edit in place when the user may update it", async () => {
+    mockQueries(editableMetadataPreview, true);
+    getWrapper({
+      type: PreviewTypes.MediaViewer,
+      metadataPreviewQuery: "GetMetadataPreview",
+    });
+    await flushPromises();
+    expect(apolloClient.query).toHaveBeenCalledWith(
+      expect.objectContaining({
+        query: GetPermissionMappingEntityDetailDocument,
+        variables: { id: "e1", entityType: "asset" },
+      }),
+    );
+    expect(canUpdateEntity(useEditMode("e1"))).toBe(true);
+  });
+
+  it("keeps the fields read-only when the user may not update the entity", async () => {
+    mockQueries(editableMetadataPreview, false);
+    getWrapper({
+      type: PreviewTypes.MediaViewer,
+      metadataPreviewQuery: "GetMetadataPreview",
+    });
+    await flushPromises();
+    expect(canUpdateEntity(useEditMode("e1"))).toBe(false);
+  });
+
+  it("refetches the previewed list after a field in the preview is saved", async () => {
+    mockQueries(editableMetadataPreview, true);
+    const refetchEntities = vi.fn().mockResolvedValue(undefined);
+    const wrapper = getWrapper(
+      { type: PreviewTypes.MediaViewer, metadataPreviewQuery: "GetMetadataPreview" },
+      { refetchEntities },
+    );
+    await flushPromises();
+    wrapper
+      .find(".metadata-preview")
+      .findComponent({ name: "EntityColumn" })
+      .vm.$emit("mutatedEntityUpdated", { id: "e1" });
+    expect(refetchEntities).toHaveBeenCalled();
+  });
+
+  it("asks for no permissions when no editable panel has an input field", async () => {
+    mockQueries(nonEditablePanelPreview, true);
+    getWrapper({
+      type: PreviewTypes.MediaViewer,
+      metadataPreviewQuery: "GetMetadataPreview",
+    });
+    await flushPromises();
+    expect(apolloClient.query).not.toHaveBeenCalledWith(
+      expect.objectContaining({ query: GetPermissionMappingEntityDetailDocument }),
+    );
+    expect(canUpdateEntity(useEditMode("e1"))).toBe(false);
+  });
+
+  it("asks for no permissions when no previewed field has an input field", async () => {
+    mockQueries(readOnlyMetadataPreview, true);
+    getWrapper({
+      type: PreviewTypes.MediaViewer,
+      metadataPreviewQuery: "GetMetadataPreview",
+    });
+    await flushPromises();
+    expect(apolloClient.query).not.toHaveBeenCalledWith(
+      expect.objectContaining({ query: GetPermissionMappingEntityDetailDocument }),
+    );
   });
 });

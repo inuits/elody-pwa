@@ -292,6 +292,7 @@
             previewComponent.changesPreview ? undefined : getTitleFromEntity
           "
           compact
+          @mutated-entity-updated="refetchEntities?.()"
         />
       </div>
       <div
@@ -334,7 +335,9 @@ import {
   DamsIcons,
   type Entity,
   type Entitytyping,
+  GetPermissionMappingEntityDetailDocument,
   ListItemCoverageTypes,
+  Permission,
   type PreviewComponent,
   PreviewTypes,
   ViewModes,
@@ -362,6 +365,7 @@ import { isCompact } from "@/composables/useNavMenu";
 import ChangesPreview from "./ChangesPreview.vue";
 import { previewInfoHidden, previewListHidden } from "./usePreviewListHidden";
 import BaseTooltip from "@/components/base/BaseTooltip.vue";
+import { useEditMode } from "@/composables/useEdit";
 
 const { t } = useI18n();
 const { loadDocument } = useImport();
@@ -452,6 +456,43 @@ const fetchMetadataPreviewQuery = async () => {
   const result = await apolloClient.query({ query: document });
   metadataPreviewElement.value = result.data.PreviewElement;
 };
+
+// ponytail: opt-in per panel, but the permission is per entity, so other input
+// fields in the same preview edit too; gate in MetadataWrapper if a client mixes them.
+const hasInputField = (node: unknown): boolean =>
+  !!node &&
+  typeof node === "object" &&
+  ((node as { __typename?: string }).__typename === "PanelMetaData"
+    ? !!(node as { inputField?: unknown }).inputField
+    : Object.values(node).some(hasInputField));
+const hasEditablePanel = (node: unknown): boolean =>
+  !!node &&
+  typeof node === "object" &&
+  ((node as { __typename?: string }).__typename === "WindowElementPanel"
+    ? (node as { isEditable?: boolean }).isEditable === true &&
+      hasInputField(node)
+    : Object.values(node).some(hasEditablePanel));
+const applyEditPermissions = async () => {
+  const entityId = props.entityId;
+  if (!entityId || !hasEditablePanel(metadataPreviewElement.value)) return;
+  const result = await apolloClient.query({
+    query: GetPermissionMappingEntityDetailDocument,
+    variables: {
+      id: entityId,
+      entityType: previewedEntity.value?.type ?? props.entityType,
+    },
+    fetchPolicy: "no-cache",
+  });
+  const has = (permission: Permission) =>
+    !!result.data?.PermissionMappingEntityDetail?.find(
+      (mapping) => mapping.permission === permission,
+    )?.hasPermission;
+  useEditMode(entityId).setPermittedEditMode({
+    canUpdate: has(Permission.Canupdate),
+    canDelete: has(Permission.Candelete),
+  });
+};
+watch(() => [props.entityId, metadataPreviewElement.value], applyEditPermissions);
 
 const getEntitiesOrEntity = (): Entity[] | Entity => {
   if (
