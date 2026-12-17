@@ -40,6 +40,10 @@ vi.mock("@/components/windowPanel/fetchDeferredLibraryCount", () => ({
   fetchDeferredLibraryCount: deferredCount.fetch,
 }));
 
+vi.mock("@/components/library/ResultCountChip.vue", () => ({
+  default: { template: "<span />" },
+}));
+
 vi.mock("@/components/library/BaseLibrary.vue", () => ({
   default: {
     template: '<div data-test="base-library-stub"></div>',
@@ -165,7 +169,6 @@ describe("EntityElementList", () => {
       });
       const wrapper = mount(EntityElementList, {
         props: { ...collapsedProps(), showCountWhenCollapsed: true },
-        global: { stubs: { ResultCountChip: true } },
       });
       await flushPromises();
 
@@ -184,7 +187,6 @@ describe("EntityElementList", () => {
       );
       const wrapper = mount(EntityElementList, {
         props: { ...collapsedProps(), isCollapsed: false },
-        global: { stubs: { ResultCountChip: true } },
       });
       const release = registerLibraryDataCount(
         "GetAssetParentOrAssetFilters",
