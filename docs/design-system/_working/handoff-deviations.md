@@ -155,6 +155,7 @@ The public design-system pages (elody-docs) now describe only what is built. The
 | R16 | Parked | media viewer: "no media" state, filename + mimetype line, viewport `role="img"`, keyboard shortcuts | not built (only OpenSeadragon defaults) | — |
 | R17 | Parked | map: enlarged selected marker, loading state, "no location" line, selection shared with the list | not built | — |
 | R18 | Deviation | breadcrumb = entity ancestors with badges | navigation history ("…N", previous route, current) | decide if an ancestor trail is wanted |
+| R18b | Deviation | navigation.md: don't truncate the current breadcrumb item | user, 2026-12-17 (ticket 170669): on wide screens the trail stays one row and a long current title is cut off with "…", full title in a `BaseTooltip` on hover (only when cut off); compact keeps the full wrapped title | the cut-off title is not keyboard-reachable, so no tooltip on focus |
 | R19 | Parked | record hierarchy as a tree (badges, counts, persisted expansion, Enter opens) | only the import folder tree exists | — |
 | R20 | Parked | import browser: two-pane modal, file table with checkboxes, path breadcrumb, retry, progress hand-off | one folder tree + "start import" | — |
 | R21 | Parked | audit trail (AuditEntry, `role="log"`), "Compare" from a trail row; diff `role="table"`, "show only changes", "no differences", restore version | history page with a version dropdown per column, red/green diff | — |
