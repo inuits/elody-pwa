@@ -11,6 +11,15 @@ import {
   createPaginationStore,
   PaginationStoreKey,
 } from "@/components/library/usePaginationStore";
+import { isCompact } from "@/composables/useNavMenu";
+
+vi.mock("@/composables/useNavMenu", async (importOriginal) => {
+  const { ref } = await import("vue");
+  return {
+    ...(await importOriginal<typeof import("@/composables/useNavMenu")>()),
+    isCompact: ref(false),
+  };
+});
 
 const entityWrapperHandler = vi.hoisted(() => vi.fn());
 const getButtons = vi.hoisted(() =>
@@ -132,6 +141,24 @@ describe("ViewModesTable header", () => {
     );
     selectPage(wrapper).vm.$emit("update:modelValue", false);
     expect(wrapper.emitted("togglePageSelection")).toEqual([[false]]);
+  });
+
+  // A phone gets the same table, scrolling sideways; the list meta row
+  // above it already selects the page.
+  it("keeps its header on a phone, without a second select-page box", () => {
+    isCompact.value = true;
+    try {
+      const wrapper = mountTable({ pageIsSelected: true });
+      expect(
+        wrapper.find('[data-cy="view-modes-table-header"]').exists(),
+      ).toBe(true);
+      expect(
+        wrapper.find('[data-cy="view-modes-table-header-leading"]').exists(),
+      ).toBe(true);
+      expect(selectPage(wrapper).exists()).toBe(false);
+    } finally {
+      isCompact.value = false;
+    }
   });
 
   it("has no select-page box when selection is off", () => {

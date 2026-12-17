@@ -255,7 +255,8 @@ describe("ViewModesTable", () => {
     expect(withSelection.find('[data-cy="view-modes-table-header-leading"]').exists()).toBe(true);
   });
 
-  it("drops the column-header row on a small screen", async () => {
+  // phones scroll the table sideways like a narrow desktop: the header stays
+  it("keeps the column-header row on a small screen", async () => {
     mockFormatTeaserMetadata.mockReturnValue([
       { key: "title", label: "metadata.labels.production", value: "x" },
     ]);
@@ -266,7 +267,7 @@ describe("ViewModesTable", () => {
     await flushPromises();
     isCompact.value = false;
 
-    expect(wrapper.find('[data-cy="view-modes-table-header"]').exists()).toBe(false);
+    expect(wrapper.find('[data-cy="view-modes-table-header"]').exists()).toBe(true);
   });
 
   describe("native size media", () => {

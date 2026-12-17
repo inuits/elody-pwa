@@ -94,13 +94,12 @@
       </div>
     </div>
 
-    <!-- small screen: no header to line up with, so no fixed column -->
+    <!-- lines up under the header's actions column, on phones too -->
     <div
       v-if="!actionsInPreview || rowButtons"
       data-cy="table-row-actions"
-      class="shrink-0 flex"
-      :class="isCompact ? 'justify-end' : 'justify-center'"
-      :style="isCompact ? undefined : { width: actionsColumnWidth }"
+      class="shrink-0 flex justify-center"
+      :style="{ width: actionsColumnWidth }"
       @click.stop
     >
       <EntityButtons
@@ -117,14 +116,15 @@
       />
     </div>
 
-    <!-- small screen: Preview leads the ⋮ sheet instead -->
+    <!-- small screen: Preview leads the ⋮ sheet instead; the column stays
+         so the row lines up under the header -->
     <div
-      v-if="!actionsInPreview && !(isCompact && buttons?.contextMenu)"
+      v-if="!actionsInPreview"
       data-cy="table-row-preview"
       class="w-8 shrink-0 flex justify-center"
     >
       <PreviewToggle
-        v-if="canPreview"
+        v-if="canPreview && !(isCompact && buttons?.contextMenu)"
         :active="previewOpen"
         :data-preview-for="itemId"
         @toggle="emit('togglePreviewComponent', itemId)"
@@ -332,8 +332,6 @@ const wrapperClasses = computed(() => [
   // entity-list-element.md: the checkbox owns the wash, the open preview owns
   // the left border; hover fills.
   "flex items-center gap-2 min-w-min p-(--list-row-pad) border-b border-border-faint text-table cursor-pointer list-none hover:bg-surface-row-hover",
-  // elsewhere a narrow table scrolls sideways instead (ViewModesTable)
-  { "table-row-compact": isCompact.value },
   isChecked.value ? "bg-accent-wash shadow-accent-row" : "bg-background-light",
   {
     "grayscale brightness-95 !cursor-default": props.isDisabled,
@@ -350,31 +348,3 @@ const wrapperClasses = computed(() => [
       : "",
 ]);
 </script>
-
-<style scoped>
-/* Phones: no header, no sideways scroll, so the last columns go */
-.table-row-compact .table-cells {
-  display: flex;
-}
-@container parent (max-width: 640px) {
-  .table-row-compact .col-primary,
-  .table-row-compact .col-secondary {
-    flex: 1;
-    width: auto;
-    min-width: 0;
-  }
-  .table-row-compact .col-secondary:last-child {
-    display: none;
-  }
-}
-@container parent (max-width: 520px) {
-  .table-row-compact .col-secondary:nth-last-child(-n + 2) {
-    display: none;
-  }
-}
-@container parent (max-width: 400px) {
-  .table-row-compact .col-secondary {
-    display: none;
-  }
-}
-</style>

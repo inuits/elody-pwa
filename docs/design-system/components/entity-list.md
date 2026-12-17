@@ -143,8 +143,11 @@ leading badges and the title stay pinned on the left, in the header and in
 every row, with a `--color-border-faint` hairline. Each pinned column sits
 at its index × `--table-col-badge`. A client turns pinning off with
 `features.hasStickyTableColumns: false` in its appConfig; it is on by
-default. Nothing is hidden. Phones keep their own layout: no header, and
-the last columns drop.
+default. Nothing is hidden. Phones get the same table: header included,
+scrolling sideways with badges and title pinned. Only the select-page box
+moves to the list meta row above, and Preview moves into the ⋮ sheet (its
+column stays, so the rows line up under the header). For a stacked,
+phone-friendly overview, use list mode.
 (`ViewModesTable.vue`, `TableViewRow.vue`)
 
 ## Row states

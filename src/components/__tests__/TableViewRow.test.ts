@@ -103,6 +103,7 @@ describe("TableViewRow", () => {
     });
     const columns = wrapper.findAll(".col-primary, .col-secondary");
 
+    expect(wrapper.find("[data-cy='table-row-break']").exists()).toBe(false);
     expect(columns.map((column) => column.classes("col-pinned"))).toEqual([
       true,
       true,
@@ -255,9 +256,21 @@ describe("TableViewRow", () => {
       isCompact.value = false;
     });
 
-    // Phones have no header and don't scroll sideways: they drop the last columns.
-    it("hides its last columns when narrow", () => {
-      expect(row(mountRow()).classes()).toContain("table-row-compact");
+    // Phones get the same table as a narrow desktop: header, one row per
+    // line, scrolling sideways with badges and title pinned.
+    it("stays a table row: one line, every column on the shared grid", () => {
+      const wrapper = mountRow({
+        pinnedCount: 2,
+        teaserMetadata: [
+          { key: "type", value: { formatter: "pill" } },
+          { key: "title", value: "Slaap, baby, slaap" },
+          { key: "author", value: "Schittekatte" },
+        ] as any,
+      });
+
+      expect(row(wrapper).classes()).not.toContain("table-row-compact");
+      expect(wrapper.find("[data-cy='table-row-break']").exists()).toBe(false);
+      expect(wrapper.findAll(".table-cells > *")).toHaveLength(3);
     });
 
     it("drops the eye: Preview leads the ⋮ sheet", () => {
@@ -265,18 +278,19 @@ describe("TableViewRow", () => {
         .toBe(false);
     });
 
-    it("leaves no empty eye column at the row's end", () => {
+    // the header keeps its eye column, so the row keeps the slot to line up
+    it("keeps the eye column empty, lined up under the header", () => {
       expect(mountRow().find("[data-cy='table-row-preview']").exists()).toBe(
-        false,
+        true,
       );
     });
 
-    it("sizes its actions to their buttons, flush right", () => {
+    it("sizes its actions like the header's actions column", () => {
       const actions = mountRow({ actionsColumnWidth: "8rem" }).find(
         "[data-cy='table-row-actions']",
       );
-      expect(actions.attributes("style") ?? "").not.toContain("width");
-      expect(actions.classes()).toContain("justify-end");
+      expect(actions.attributes("style")).toContain("width: 8rem");
+      expect(actions.classes()).toContain("justify-center");
     });
 
     it("keeps the eye on a row without a ⋮", () => {

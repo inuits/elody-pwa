@@ -24,9 +24,9 @@
         :class="{ 'animate-pulse pointer-events-none': isRefetching }"
         :style="{ '--table-columns': columnsTemplate }"
       >
-        <!-- a small screen drops the header; the list meta row selects -->
+        <!-- phones keep the header and scroll sideways like a narrow desktop -->
         <div
-          v-if="headerColumns.length > 0 && !isCompact"
+          v-if="headerColumns.length > 0"
           data-cy="view-modes-table-header"
           class="sticky top-0 z-10 bg-surface flex items-center gap-2 px-2 min-w-min h-(--list-header-height) border-b border-border-subtle text-table font-bold text-text-field-label"
         >
@@ -35,8 +35,9 @@
             data-cy="view-modes-table-header-leading"
             class="w-10 shrink-0"
           >
+            <!-- small screen: the list meta row above already selects the page -->
             <BaseInputCheckbox
-              v-if="isSelectable"
+              v-if="isSelectable && !isCompact"
               class="text-center"
               size="compact"
               :model-value="pageIsSelected"
