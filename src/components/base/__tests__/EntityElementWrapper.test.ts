@@ -191,3 +191,16 @@ describe("EntityElementWrapper collapse toggle", () => {
     expect(toggle.attributes("aria-expanded")).toBe("false");
   });
 });
+
+describe("EntityElementWrapper count while collapsed", () => {
+  const chip = '[data-cy="list-count-chip"]';
+
+  it("shows the collapsed count in the header", () => {
+    const wrapper = getWrapper({ isCollapsed: true, collapsedCount: 7 });
+    expect(wrapper.find(chip).text()).toContain("7");
+  });
+
+  it("shows no chip without a count", () => {
+    expect(getWrapper({ isCollapsed: true }).find(chip).exists()).toBe(false);
+  });
+});

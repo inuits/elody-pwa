@@ -14,6 +14,7 @@
       :entity-id="entityId"
       :label="label"
       :isCollapsed="isCollapsed"
+      :collapsed-count="collapsedCount"
       :base-library-mode="baseLibraryMode"
       :preview-label="previewLabel"
       :header-style="headerStyle"
@@ -129,7 +130,18 @@ import {
 } from "@/composables/useBulkOperations";
 import BaseLibrary from "@/components/library/BaseLibrary.vue";
 import EntityElementWrapper from "@/components/base/EntityElementWrapper.vue";
-import { watch, ref, onBeforeMount, computed, provide, inject } from "vue";
+import {
+  watch,
+  ref,
+  onBeforeMount,
+  onUnmounted,
+  computed,
+  provide,
+  inject,
+  unref,
+} from "vue";
+import { getLibraryDataValue } from "@/components/library/useBaseLibrary";
+import { fetchDeferredLibraryCount } from "@/components/windowPanel/fetchDeferredLibraryCount";
 import { useImport } from "@/composables/useImport";
 import { useEntityMediafileSelector } from "@/composables/useEntityMediafileSelector";
 import { useQueryVariablesFactory } from "@/composables/useQueryVariablesFactory";
@@ -184,6 +196,7 @@ const props = withDefaults(
     addEntitiesToForms?: boolean;
     localSortKey?: string;
     customPaginationLimitOptions?: string;
+    showCountWhenCollapsed?: boolean;
     headerStyle?: "normal" | "none";
   }>(),
   {
@@ -201,6 +214,7 @@ const props = withDefaults(
     addEntitiesToForms: false,
     localSortKey: undefined,
     customPaginationLimitOptions: undefined,
+    showCountWhenCollapsed: false,
     headerStyle: "normal",
   },
 );
@@ -219,6 +233,35 @@ const isPreviewElement: boolean = inject("IsPreviewElement", false);
 const libraryDataKey = computed(
   () => props.customQueryFilters || props.customQuery,
 );
+
+const collapsedCount = ref<number>();
+watch(
+  () =>
+    getLibraryDataValue({ dataKey: "count", queryName: libraryDataKey.value }),
+  (count) => {
+    if (count !== undefined) collapsedCount.value = count;
+  },
+  { immediate: true },
+);
+let releaseDeferredCount: (() => void) | undefined;
+let unmounted = false;
+if (props.isCollapsed && props.showCountWhenCollapsed)
+  fetchDeferredLibraryCount({
+    list: {
+      customQueryFilters: props.customQueryFilters,
+      entityTypes: props.types,
+    },
+    libraryDataKey: libraryDataKey.value,
+    identifiers: props.identifiers,
+    parentEntity: unref(inject("ParentEntityProvider", undefined)),
+  }).then((release) => {
+    if (unmounted) release?.();
+    else releaseDeferredCount = release;
+  });
+onUnmounted(() => {
+  unmounted = true;
+  releaseDeferredCount?.();
+});
 
 const requiresCustomQuery = computed(() => props.customQuery != undefined);
 const queryLoaded = ref<boolean>(false);

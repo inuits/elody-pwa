@@ -58,6 +58,7 @@
           :custom-pagination-limit-options="
             element.customPaginationLimitOptions ?? undefined
           "
+          :show-count-when-collapsed="element.showCountWhenCollapsed ?? false"
           @toggle-element-collapse="
             (entityId, elementLabel) =>
               emit('toggleElementCollapse', entityId, elementLabel)

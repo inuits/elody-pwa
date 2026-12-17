@@ -181,3 +181,21 @@ describe("EntityElement — custom pagination limit options", () => {
     ).toBe("GetCustomPaginationLimitOptions");
   });
 });
+
+describe("EntityElement — count while collapsed", () => {
+  it("passes the element's flag to the list", () => {
+    const wrapper = mountComponent(
+      getProps({
+        elements: makeElements(
+          makeListElement({ showCountWhenCollapsed: true }),
+        ),
+      }),
+    );
+
+    expect(
+      wrapper.findComponent({ name: "EntityElementList" }).vm.$attrs[
+        "show-count-when-collapsed"
+      ],
+    ).toBe(true);
+  });
+});
