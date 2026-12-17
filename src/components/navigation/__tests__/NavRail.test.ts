@@ -8,7 +8,19 @@ const mocks = vi.hoisted(() => ({
   removeAfterEach: vi.fn(),
   afterEach: vi.fn(),
   getMenuEntities: vi.fn(),
+  config: {} as Record<string, unknown>,
 }));
+
+vi.mock("vue", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("vue")>();
+  return {
+    ...actual,
+    inject: (key: string, ...rest: unknown[]) =>
+      key === "config"
+        ? mocks.config
+        : (actual.inject as (...args: unknown[]) => unknown)(key, ...rest),
+  };
+});
 
 vi.mock("@/composables/useMenuHelper", async () => {
   const { ref } = await import("vue");
@@ -77,7 +89,8 @@ const NavItemStub = {
 
 let wrapper: VueWrapper | undefined;
 
-const mountRail = async () => {
+const mountRail = async (config: Record<string, unknown> = {}) => {
+  mocks.config = config;
   const { default: NavRail } = await import("../NavRail.vue");
   const useMenuHelper = (await import("@/composables/useMenuHelper")).default;
   useMenuHelper().menuItems.value = [library, organizations, people];
@@ -509,5 +522,36 @@ describe("NavRail", () => {
   it("leaves the language switcher in the page header on a wide screen", async () => {
     await mountRail();
     expect(wrapper!.find('[data-cy="language-select"]').exists()).toBe(false);
+  });
+
+  describe("navigation links", () => {
+    const navLinks = [
+      { label: "navigation.links.terms", url: "https://example.org/terms" },
+    ];
+    const config = { customization: { navLinks } };
+    const links = () => wrapper!.findAll('[data-cy="nav-link"]');
+
+    it("shows the configured links when expanded", async () => {
+      await setMode("expanded");
+      await mountRail(config);
+      expect(links()).toHaveLength(1);
+      expect(links()[0].text()).toBe("navigation.links.terms");
+      expect(links()[0].attributes()).toMatchObject({
+        href: "https://example.org/terms",
+        target: "_blank",
+        rel: "noopener noreferrer",
+      });
+    });
+
+    it("hides them when collapsed", async () => {
+      await mountRail(config);
+      expect(links()).toHaveLength(0);
+    });
+
+    it("renders nothing when none are configured", async () => {
+      await setMode("expanded");
+      await mountRail();
+      expect(wrapper!.find('[data-cy="nav-links"]').exists()).toBe(false);
+    });
   });
 });

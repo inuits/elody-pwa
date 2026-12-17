@@ -94,6 +94,23 @@
       :is-expanded="expanded"
       :class="['shrink-0 pt-4 pb-(--nav-rail-gap)', { 'px-3': expanded }]"
     />
+    <ul
+      v-if="expanded && navLinks.length"
+      data-cy="nav-links"
+      class="shrink-0 flex flex-wrap gap-x-3 px-3 pb-(--nav-rail-gap) text-hint text-text-muted"
+    >
+      <li v-for="link in navLinks" :key="link.url">
+        <a
+          data-cy="nav-link"
+          :href="link.url"
+          target="_blank"
+          rel="noopener noreferrer"
+          class="hover:underline"
+        >
+          {{ t(link.label) }}
+        </a>
+      </li>
+    </ul>
   </nav>
 </template>
 
@@ -126,7 +143,9 @@ import NavItem from "@/components/navigation/NavItem.vue";
 const config = inject<{
   DEPLOYMENT_ENVIRONMENT?: string;
   features?: { hasTenantSelect?: boolean };
+  customization?: { navLinks?: { label: string; url: string }[] };
 }>("config");
+const navLinks = config?.customization?.navLinks ?? [];
 const environmentLabel = getEnvironmentLabel(config?.DEPLOYMENT_ENVIRONMENT);
 
 const { t } = useI18n();
