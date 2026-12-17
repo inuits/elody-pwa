@@ -17,8 +17,6 @@ workflow:
 
 stages:
   - build
-  - sbom
-  - manifest
   - security
   - deliver
 
@@ -26,7 +24,7 @@ stages:
 # Includes
 # --------------------------------------------------------------
 include:
-  - component: $CI_SERVER_FQDN/components/Containers/build@v0.11.1
+  - component: $CI_SERVER_FQDN/components/Containers/build@v0.10.3
     inputs:
       rules:
         - if: '$CI_PIPELINE_SOURCE != "merge_request_event"'
@@ -39,7 +37,7 @@ include:
         - NPM_CONFIG__AUTH_TOKEN=${NPM_CONFIG__AUTH_TOKEN}
 
   - component: $CI_SERVER_FQDN/rnd/inuits/dams/ci-components/gitleaks@v0.0.11
-  - component: $CI_SERVER_FQDN/components/Containers/deliver@v0.11.1
+  - component: $CI_SERVER_FQDN/components/Containers/deliver@v0.10.3
     inputs:
       rules:
         - if: "$CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH"
@@ -49,7 +47,7 @@ include:
       destination_registries:
         - ${HARBOR_URL}/elody-dams-dev
 
-  - component: $CI_SERVER_FQDN/components/Containers/deliver@v0.11.1
+  - component: $CI_SERVER_FQDN/components/Containers/deliver@v0.10.3
     inputs:
       job: deliver_beta
       rules:
@@ -72,25 +70,6 @@ include:
       image_tag: ${PWA_IMAGE_TAG}
       dockerfile_path: docker/storybook.Dockerfile
       destination_registry: ${HARBOR_URL}/elody-dams-dev
-
-# --------------------------------------------------------------
-# SBOM jobs from the build component follow the build job: not in MR pipelines
-# --------------------------------------------------------------
-"generate:image":
-  rules: &not_in_merge_requests
-    - if: '$CI_PIPELINE_SOURCE != "merge_request_event"'
-
-"scan:image":
-  rules: *not_in_merge_requests
-
-"sbom:enrich":
-  rules: *not_in_merge_requests
-
-"sbom:attestation":
-  rules: *not_in_merge_requests
-
-"sbom:upload":
-  rules: *not_in_merge_requests
 
 # --------------------------------------------------------------
 # Storybook
