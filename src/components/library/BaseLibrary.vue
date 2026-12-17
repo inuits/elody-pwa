@@ -208,7 +208,8 @@
             :class="
               compactMetaRow
                 ? [
-                    'flex items-center gap-2 min-h-(--touch-target-min) px-(--list-band-pad) border-b border-border-subtle',
+                    // wraps on a phone: the actions bar drops below the count
+                    'flex flex-wrap items-center gap-2 min-h-(--touch-target-min) px-(--list-band-pad) border-b border-border-subtle',
                     { 'bg-accent-wash': selectedCount > 0 },
                   ]
                 : gridSelectPage && enableSelection
