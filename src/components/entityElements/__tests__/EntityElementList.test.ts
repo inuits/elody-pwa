@@ -125,6 +125,26 @@ describe("EntityElementList", () => {
   // relation, so the relation type alone gave every panel one shared bulk
   // selection queue: ticking a poster showed up as a selection in the
   // scene-images panel and got zipped along with it.
+  it.each(["media", undefined])(
+    "passes its page-size options query to the library (type %s)",
+    async (type) => {
+      const wrapper = mount(EntityElementList, {
+        props: {
+          ...getBasicProps(),
+          type,
+          customPaginationLimitOptions: "GetCustomPaginationLimitOptions",
+        },
+      });
+      await flushPromises();
+
+      expect(
+        wrapper.findComponent('[data-test="base-library-stub"]').vm.$attrs[
+          "custom-pagination-limit-options"
+        ],
+      ).toBe("GetCustomPaginationLimitOptions");
+    },
+  );
+
   it("gives each panel its own bulk selection context", async () => {
     const contextOf = (wrapper: any) =>
       wrapper

@@ -63,6 +63,7 @@ import {
   type GetPaginationLimitOptionsQuery,
 } from "@/generated-types/queries";
 import { apolloClient } from "@/main";
+import { useImport } from "@/composables/useImport";
 import { useStateManagement } from "@/composables/useStateManagement";
 import AdvancedDropdown from "@/components/base/AdvancedDropdown.vue";
 import { isCompact } from "@/composables/useNavMenu";
@@ -73,8 +74,14 @@ const props = withDefaults(
     selectedPaginationLimitOption: number;
     // List total; a list that fits on the smallest page needs no page size.
     total?: number;
+    // Query shaped like GetPaginationLimitOptions, used instead of it.
+    customPaginationLimitOptions?: string;
   }>(),
-  { selectedPaginationLimitOption: 20, total: Infinity },
+  {
+    selectedPaginationLimitOption: 20,
+    total: Infinity,
+    customPaginationLimitOptions: undefined,
+  },
 );
 
 const emit = defineEmits<{
@@ -87,6 +94,7 @@ const emit = defineEmits<{
 const { t } = useI18n();
 const route = useRoute();
 const { getStateForRoute } = useStateManagement();
+const { loadDocument } = useImport();
 const inputId = useId();
 
 const rawOptions = ref<DropdownOption[]>([]);
@@ -105,35 +113,52 @@ const smallestLimit = computed(() =>
   ),
 );
 
+const isCustomOptions = ref<boolean>(false);
+
+const fetchOptions = async (): Promise<DropdownOption[]> => {
+  const customDocument =
+    props.customPaginationLimitOptions &&
+    (await loadDocument(props.customPaginationLimitOptions));
+  isCustomOptions.value = !!customDocument;
+  const result = await apolloClient.query<GetPaginationLimitOptionsQuery>({
+    query: customDocument || GetPaginationLimitOptionsDocument,
+  });
+  return result.data?.PaginationLimitOptions.options || [];
+};
+
 const paginationLimitOptionsPromise = async () => {
-  return apolloClient
-    .query<GetPaginationLimitOptionsQuery>({
-      query: GetPaginationLimitOptionsDocument,
-    })
-    .then((result) => {
-      rawOptions.value = result.data?.PaginationLimitOptions.options || [];
+  return fetchOptions().then((options) => {
+    rawOptions.value = options;
 
-      const state = getStateForRoute(route, true);
-      const limit =
-        state?.queryVariables?.limit ||
-        rawOptions.value.find((option) => option.primary)?.value ||
-        rawOptions.value?.[0].value ||
-        20;
+    const state = getStateForRoute(route, true);
+    const savedLimit = state?.queryVariables?.limit;
+    // A limit saved for the route may come from another list's options.
+    const isSavedLimitAllowed =
+      !isCustomOptions.value ||
+      options.some((option) => option.value === savedLimit);
+    const limit =
+      (isSavedLimitAllowed && savedLimit) ||
+      rawOptions.value.find((option) => option.primary)?.value ||
+      rawOptions.value?.[0].value ||
+      20;
 
-      selectedOption.value = rawOptions.value.find(
-        (option) => option.value === limit,
-      )?.value;
-      props.setLimit(limit);
-      isResolved.value = true;
-    });
+    selectedOption.value = rawOptions.value.find(
+      (option) => option.value === limit,
+    )?.value;
+    props.setLimit(limit);
+    isResolved.value = true;
+  });
 };
 
 onMounted(() => {
-  const cached = apolloClient.readQuery<GetPaginationLimitOptionsQuery>({
-    query: GetPaginationLimitOptionsDocument,
-  });
-  if (cached?.PaginationLimitOptions.options.length) {
-    rawOptions.value = cached.PaginationLimitOptions.options;
+  // A custom query's document loads lazily; only global options are cached.
+  const cachedOptions = props.customPaginationLimitOptions
+    ? undefined
+    : apolloClient.readQuery<GetPaginationLimitOptionsQuery>({
+        query: GetPaginationLimitOptionsDocument,
+      })?.PaginationLimitOptions.options;
+  if (cachedOptions?.length) {
+    rawOptions.value = cachedOptions;
     isResolved.value = true;
   }
   emit("paginationLimitOptionsPromise", paginationLimitOptionsPromise);

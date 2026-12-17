@@ -1,4 +1,5 @@
 import { describe, it, expect, vi } from "vitest";
+import { nextTick } from "vue";
 
 // useBaseLibrary calls these at setup time; mock them so the composable can be
 // instantiated outside of a component.
@@ -603,5 +604,26 @@ describe("useBaseLibrary – local sort key", () => {
     await getEntities(mockRoute);
 
     expect(entities.value.map((entity) => entity.id)).toEqual(["c", "a"]);
+  });
+});
+
+describe("useBaseLibrary – loading placeholders", () => {
+  const mockRoute = { name: "TestRoute", meta: {} } as any;
+
+  it("shows the default amount of placeholders while loading all results", async () => {
+    const apolloClient = {
+      query: vi.fn().mockResolvedValue({
+        data: { Entities: { results: [], count: 0, facets: [] } },
+      }),
+    } as any;
+    const { getEntities, setLimit, placeholderEntitiesAmount } =
+      useBaseLibrary(apolloClient);
+    await setLimit(-1);
+
+    const fetching = getEntities(mockRoute);
+    await nextTick();
+
+    expect(placeholderEntitiesAmount.value).toBe(20);
+    await fetching;
   });
 });

@@ -55,6 +55,9 @@
           :actions-on-result="element.actionsOnResult"
           :add-entities-to-forms="element.addEntitiesToForms"
           :local-sort-key="element.localSortKey ?? undefined"
+          :custom-pagination-limit-options="
+            element.customPaginationLimitOptions ?? undefined
+          "
           @toggle-element-collapse="
             (entityId, elementLabel) =>
               emit('toggleElementCollapse', entityId, elementLabel)
