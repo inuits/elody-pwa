@@ -484,8 +484,8 @@ export const useBaseLibrary = (
     () => {
       if (entitiesLoading.value) {
         let placeholderAmount = 20;
-        if (queryVariables.limit > 0)
-          placeholderAmount = queryVariables.limit;
+        const { limit } = queryVariables;
+        if (limit && limit > 0) placeholderAmount = limit;
         if (baseLibraryMode === BaseLibraryModes.BasicBaseLibrary) {
           placeholderAmount = 1;
           const entityCountOnPage = getStateForRoute(_route)?.entityCountOnPage;

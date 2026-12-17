@@ -113,13 +113,13 @@ const smallestLimit = computed(() =>
   ),
 );
 
-const isCustomOptions = ref<boolean>(false);
+let isCustomOptions = false;
 
 const fetchOptions = async (): Promise<DropdownOption[]> => {
   const customDocument =
     props.customPaginationLimitOptions &&
     (await loadDocument(props.customPaginationLimitOptions));
-  isCustomOptions.value = !!customDocument;
+  isCustomOptions = !!customDocument;
   const result = await apolloClient.query<GetPaginationLimitOptionsQuery>({
     query: customDocument || GetPaginationLimitOptionsDocument,
   });
@@ -134,7 +134,7 @@ const paginationLimitOptionsPromise = async () => {
     const savedLimit = state?.queryVariables?.limit;
     // A limit saved for the route may come from another list's options.
     const isSavedLimitAllowed =
-      !isCustomOptions.value ||
+      !isCustomOptions ||
       options.some((option) => option.value === savedLimit);
     const limit =
       (isSavedLimitAllowed && savedLimit) ||
