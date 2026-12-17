@@ -31,6 +31,15 @@ describe("PreviewHost", () => {
     wrapper.unmount();
   });
 
+  it("leaves scrolling to the list on a large screen, so it never nests a second scrollbar", () => {
+    const wrapper = mountHost();
+    const host = wrapper.find('[data-cy="preview-host"]');
+
+    expect(host.classes()).not.toContain("overflow-y-auto");
+    expect(host.classes()).not.toContain("max-h-[80vh]");
+    wrapper.unmount();
+  });
+
   it("covers the page as a modal dialog teleported to body on a small screen", () => {
     isCompact.value = true;
     const wrapper = mountHost();
