@@ -126,9 +126,11 @@
     <div
       class="grid transition-[grid-template-rows] duration-200 ease-out"
       :class="isCollapsed ? 'grid-rows-[0fr]' : 'grid-rows-[1fr]'"
+      @transitionend.self="clipContent = isCollapsed"
     >
       <div
-        class="min-h-0 overflow-hidden"
+        class="min-h-0"
+        :class="{ 'overflow-hidden': clipContent }"
         :role="repeatablePanel ? 'list' : undefined"
       >
         <div
@@ -314,8 +316,12 @@ onUnmounted(() => {
   releaseDeferredCount?.();
 });
 
+// Clipped only while closed or animating: an open panel's fields sit flush
+// against it in a preview, which would cut off their focus ring.
+const clipContent = ref<boolean>(isCollapsed.value);
 const toggleIsCollapsed = () => {
   isCollapsed.value = !isCollapsed.value;
+  clipContent.value = true;
 };
 
 const relationArray = computed((): PanelRelation[] =>

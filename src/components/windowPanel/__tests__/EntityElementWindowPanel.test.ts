@@ -177,6 +177,21 @@ describe("EntityElementWindowPanel header", () => {
     vi.useRealTimers();
   });
 
+  it("clips its content only while closed or animating, so an open field's focus ring shows whole", async () => {
+    const wrapper = mountPanel();
+    const content = () =>
+      wrapper.find(".grid.transition-\\[grid-template-rows\\] > div");
+    expect(content().classes()).not.toContain("overflow-hidden");
+    await wrapper.find("h4").trigger("click");
+    expect(content().classes()).toContain("overflow-hidden");
+    await wrapper.find("h4").trigger("click");
+    expect(content().classes()).toContain("overflow-hidden");
+    await wrapper
+      .find(".grid.transition-\\[grid-template-rows\\]")
+      .trigger("transitionend");
+    expect(content().classes()).not.toContain("overflow-hidden");
+  });
+
   it("leaves the panel as it is when the status field in the header is clicked (to edit it)", async () => {
     const wrapper = mountPanel();
     await wrapper.find('[data-cy="status-value"]').trigger("click");
