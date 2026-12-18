@@ -44,7 +44,7 @@
               baseLibraryMode === BaseLibraryModes.NormalBaseLibrary
             "
             :all-selected="pageIsSelected"
-            :hide-actions="rowsSelectPreview && !isCompact"
+            :hide-actions="(rowsSelectPreview && !isCompact) || !hasRowActions"
             @toggle-page-selection="
               (selected) => emit('togglePageSelection', selected)
             "
@@ -467,6 +467,16 @@ const processedEntities = computed(() => {
 
 const { getEntityUuid } = useEntitySingle();
 const editHelper = useEditMode(getEntityUuid() || "");
+
+const hasRowActions = computed<boolean>(
+  () =>
+    previewComponent.value !== undefined ||
+    processedEntities.value.some((entity) =>
+      Object.entries(entity.buttons ?? {}).some(
+        ([key, value]) => key !== "__typename" && !!value,
+      ),
+    ),
+);
 
 const columnLabels = computed<string[] | undefined>(() => {
   if (props.mode !== "list" || unref(editHelper.isEdit)) return undefined;

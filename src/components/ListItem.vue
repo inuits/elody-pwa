@@ -235,7 +235,7 @@
             ? 'w-fit whitespace-nowrap mr-4' // keep first and second element tight at the start when first element is a label pill
             : props.multiLine
               ? ''
-              : 'w-full', // all others stay full width unless multiLine grid handles sizing
+              : 'w-full min-w-0', // all others stay full width unless multiLine grid handles sizing
         ]"
         :style="
           metadataItem.colSpan && props.multiLine

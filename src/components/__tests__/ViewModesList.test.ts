@@ -493,3 +493,35 @@ describe("ViewModesList select-page box", () => {
     expect(wrapper.vm.pageIsSelected).toBe(false);
   });
 });
+
+describe("ViewModesList actions column", () => {
+  const mountWithButtons = async (buttons: unknown[]) => {
+    const wrapper = shallowMount(ViewModesList, {
+      props: {
+        entities: buttons.map((rowButtons, idx) => ({
+          id: `entity${idx}`,
+          teaserMetadata: { buttons: rowButtons },
+        })),
+        mode: "list",
+      } as any,
+    });
+    await flushPromises();
+    return wrapper;
+  };
+
+  it("has no actions column when no row has a button", async () => {
+    const wrapper = await mountWithButtons([
+      undefined,
+      { __typename: "Buttons", button: null },
+    ]);
+    expect(wrapper.vm.hasRowActions).toBe(false);
+  });
+
+  it("keeps the actions column when one row has a button", async () => {
+    const wrapper = await mountWithButtons([
+      undefined,
+      { button: { label: "download", icon: "Download" } },
+    ]);
+    expect(wrapper.vm.hasRowActions).toBe(true);
+  });
+});
