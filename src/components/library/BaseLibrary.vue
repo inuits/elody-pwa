@@ -652,7 +652,11 @@ import {
   type Ref,
 } from "vue";
 import { useI18n } from "vue-i18n";
-import { useRoute, useRouter } from "vue-router";
+import {
+  useRoute,
+  useRouter,
+  type RouteLocationNormalizedLoaded,
+} from "vue-router";
 import {
   createPaginationStore,
   PaginationStoreKey,
@@ -790,7 +794,7 @@ const { getEntityUuid } = useEntitySingle();
 const route = useRoute();
 const router = useRouter();
 const { t, locale } = useI18n();
-const { getStateForRoute } = useStateManagement();
+const { getStateForRoute, updateStateForRoute } = useStateManagement();
 const { iterateOverBreadcrumbs } = useBreadcrumbs(config);
 const useEditHelper = useEditMode(getEntityUuid());
 
@@ -992,9 +996,34 @@ if (
   ownsRouteState &&
   !props.isSearchLibrary
 ) {
+  // `route` follows the user onto the detail page, so keep the overview's own.
+  const overviewRoute = {
+    path: route.path,
+    name: route.name,
+    meta: route.meta,
+  } as RouteLocationNormalizedLoaded;
+  const overviewVariables = () =>
+    getStateForRoute(overviewRoute)?.queryVariables ?? getQueryVariables();
   useEntityNavigation().setNavigationEntities(
     entities,
     props.listItemRouteName,
+    {
+      getPage: () => ({
+        skip: overviewVariables().skip ?? 1,
+        limit: overviewVariables().limit ?? 20,
+        total: exactTotalCount.value ?? totalEntityCount.value,
+      }),
+      fetchPage: async (skip) => {
+        const variables = { ...overviewVariables(), skip };
+        const { results } = await fetchEntitiesWithVariables(
+          variables,
+          overviewRoute,
+        );
+        if (results.length)
+          updateStateForRoute(overviewRoute, { queryVariables: variables });
+        return results;
+      },
+    },
   );
 }
 

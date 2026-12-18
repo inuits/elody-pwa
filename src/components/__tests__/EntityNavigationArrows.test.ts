@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { shallowMount } from "@vue/test-utils";
+import { flushPromises, shallowMount } from "@vue/test-utils";
 import { ref } from "vue";
 import EntityNavigationArrows from "@/components/EntityNavigationArrows.vue";
 
@@ -9,6 +9,12 @@ const mockRoute = ref({
 });
 
 const mockPush = vi.fn();
+
+const stepThroughMockEntities = async (currentId: string, step: 1 | -1) => {
+  const index = mockEntities.value.findIndex((e) => e.id === currentId);
+  return index === -1 ? undefined : mockEntities.value[index + step];
+};
+const mockStep = vi.fn(stepThroughMockEntities);
 
 const mockShowNavigationArrows = ref(true);
 
@@ -36,16 +42,11 @@ vi.mock("@/composables/useEntityPageConfig", () => ({
 vi.mock("@/composables/useEntityNavigation", () => ({
   useEntityNavigation: () => ({
     hasNavigationEntities: () => mockEntities.value.length > 0,
-    getPreviousEntity: (currentId: string) => {
+    canStep: (currentId: string, step: 1 | -1) => {
       const index = mockEntities.value.findIndex((e) => e.id === currentId);
-      return index > 0 ? mockEntities.value[index - 1] : undefined;
+      return index !== -1 && !!mockEntities.value[index + step];
     },
-    getNextEntity: (currentId: string) => {
-      const index = mockEntities.value.findIndex((e) => e.id === currentId);
-      if (index === -1 || index === mockEntities.value.length - 1)
-        return undefined;
-      return mockEntities.value[index + 1];
-    },
+    step: (currentId: string, step: 1 | -1) => mockStep(currentId, step),
     getPosition: (currentId: string) => {
       const index = mockEntities.value.findIndex((e) => e.id === currentId);
       return index === -1
@@ -85,6 +86,7 @@ const getWrapper = (ownsRouteState: boolean = true) => {
 describe("EntityNavigationArrows", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    mockStep.mockImplementation(stepThroughMockEntities);
     mockRoute.value = {
       name: "SingleEntity",
       params: { type: "assets", id: "2" },
@@ -151,35 +153,38 @@ describe("EntityNavigationArrows", () => {
   });
 
   it("disables the previous button at the start of the list", () => {
-    mockRoute.value = { name: "SingleEntity", params: { type: "assets", id: "1" } };
+    mockRoute.value = {
+      name: "SingleEntity",
+      params: { type: "assets", id: "1" },
+    };
 
     const wrapper = getWrapper();
 
     expect(
-      wrapper.find('[data-cy="entity-navigation-previous"]').attributes(
-        "disabled",
-      ),
+      wrapper
+        .find('[data-cy="entity-navigation-previous"]')
+        .attributes("disabled"),
     ).toBeDefined();
   });
 
   it("disables the next button at the end of the list", () => {
-    mockRoute.value = { name: "SingleEntity", params: { type: "assets", id: "3" } };
+    mockRoute.value = {
+      name: "SingleEntity",
+      params: { type: "assets", id: "3" },
+    };
 
     const wrapper = getWrapper();
 
     expect(
-      wrapper.find('[data-cy="entity-navigation-next"]').attributes(
-        "disabled",
-      ),
+      wrapper.find('[data-cy="entity-navigation-next"]').attributes("disabled"),
     ).toBeDefined();
   });
 
   it("navigates to the next entity's route when the next button is clicked", async () => {
     const wrapper = getWrapper();
 
-    await wrapper
-      .find('[data-cy="entity-navigation-next"]')
-      .trigger("click");
+    await wrapper.find('[data-cy="entity-navigation-next"]').trigger("click");
+    await flushPromises();
 
     expect(mockPush).toHaveBeenCalledWith({
       name: "SingleEntity",
@@ -193,6 +198,7 @@ describe("EntityNavigationArrows", () => {
     await wrapper
       .find('[data-cy="entity-navigation-previous"]')
       .trigger("click");
+    await flushPromises();
 
     expect(mockPush).toHaveBeenCalledWith({
       name: "SingleEntity",
@@ -232,14 +238,38 @@ describe("EntityNavigationArrows", () => {
     window.dispatchEvent(
       new KeyboardEvent("keydown", { key: "ArrowRight", altKey: true }),
     );
+    await flushPromises();
     window.dispatchEvent(
       new KeyboardEvent("keydown", { key: "ArrowLeft", altKey: true }),
     );
+    await flushPromises();
 
     expect(mockPush.mock.calls).toEqual([
       [{ name: "SingleEntity", params: { id: "3", type: "assets" } }],
       [{ name: "SingleEntity", params: { id: "1", type: "assets" } }],
     ]);
+  });
+
+  it("disables both arrows while the next page is loading", async () => {
+    let finish: (entity: unknown) => void = () => {};
+    mockStep.mockImplementation(
+      () => new Promise((resolve) => (finish = resolve)),
+    );
+    const wrapper = getWrapper();
+
+    await wrapper.find('[data-cy="entity-navigation-next"]').trigger("click");
+
+    expect(
+      wrapper
+        .find('[data-cy="entity-navigation-previous"]')
+        .attributes("disabled"),
+    ).toBeDefined();
+    expect(
+      wrapper.find('[data-cy="entity-navigation-next"]').attributes("disabled"),
+    ).toBeDefined();
+    finish({ id: "3", type: "assets" });
+    await flushPromises();
+    expect(mockPush).toHaveBeenCalledTimes(1);
   });
 
   it("leaves Alt + arrow alone while typing in a field", () => {

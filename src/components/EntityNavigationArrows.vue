@@ -16,8 +16,8 @@
           button-style="ghost"
           :icon="DamsIcons.AngleLeft"
           :aria-label="t('entity-navigation.open-previous')"
-          :disabled="!previousEntity"
-          @click="navigateTo(previousEntity)"
+          :disabled="loading || !canGoPrevious"
+          @click="navigate(-1)"
         />
       </template>
       <span>{{ t("entity-navigation.open-previous") }}</span>
@@ -39,8 +39,8 @@
           button-style="ghost"
           :icon="DamsIcons.AngleRight"
           :aria-label="t('entity-navigation.open-next')"
-          :disabled="!nextEntity"
-          @click="navigateTo(nextEntity)"
+          :disabled="loading || !canGoNext"
+          @click="navigate(1)"
         />
       </template>
       <span>{{ t("entity-navigation.open-next") }}</span>
@@ -49,12 +49,12 @@
 </template>
 
 <script lang="ts" setup>
-import { computed, inject, onBeforeUnmount, onMounted } from "vue";
+import { computed, inject, onBeforeUnmount, onMounted, ref } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { useI18n } from "vue-i18n";
 import BaseButtonNew from "@/components/base/BaseButtonNew.vue";
 import BaseTooltip from "@/components/base/BaseTooltip.vue";
-import { DamsIcons, type Entity } from "@/generated-types/queries";
+import { DamsIcons } from "@/generated-types/queries";
 import { useEntityPageConfig } from "@/composables/useEntityPageConfig";
 import { useEntityNavigation } from "@/composables/useEntityNavigation";
 
@@ -63,8 +63,8 @@ const router = useRouter();
 const { t } = useI18n();
 const { showNavigationArrows } = useEntityPageConfig();
 const {
-  getPreviousEntity,
-  getNextEntity,
+  canStep,
+  step,
   getPosition,
   getNavigationRoute,
   hasNavigationEntities,
@@ -76,13 +76,15 @@ const isSingleEntityPage = computed(
   () => route.name === "SingleEntity" || route.name === "SingleMediafile",
 );
 
-const previousEntity = computed<Entity | undefined>(() =>
-  isSingleEntityPage.value ? getPreviousEntity(entityId.value) : undefined,
+const canGoPrevious = computed(
+  () => isSingleEntityPage.value && canStep(entityId.value, -1),
 );
 
-const nextEntity = computed<Entity | undefined>(() =>
-  isSingleEntityPage.value ? getNextEntity(entityId.value) : undefined,
+const canGoNext = computed(
+  () => isSingleEntityPage.value && canStep(entityId.value, 1),
 );
+
+const loading = ref(false);
 
 const position = computed(() =>
   isSingleEntityPage.value ? getPosition(entityId.value) : undefined,
@@ -98,9 +100,15 @@ const visible = computed(
     hasNavigationEntities(),
 );
 
-const navigateTo = (entity: Entity | undefined) => {
-  if (!entity) return;
-  router.push(getNavigationRoute(entity));
+const navigate = async (direction: 1 | -1) => {
+  if (loading.value) return;
+  loading.value = true;
+  try {
+    const entity = await step(entityId.value, direction);
+    if (entity) await router.push(getNavigationRoute(entity));
+  } finally {
+    loading.value = false;
+  }
 };
 
 // Alt + ← / → steps, except where the keys move the caret in a field.
@@ -108,8 +116,8 @@ const onKeydown = (event: KeyboardEvent) => {
   if (!visible.value || !event.altKey) return;
   const target = event.target as HTMLElement | null;
   if (target?.closest?.("input, textarea, select, [contenteditable]")) return;
-  if (event.key === "ArrowLeft") navigateTo(previousEntity.value);
-  else if (event.key === "ArrowRight") navigateTo(nextEntity.value);
+  if (event.key === "ArrowLeft") navigate(-1);
+  else if (event.key === "ArrowRight") navigate(1);
 };
 
 onMounted(() => window.addEventListener("keydown", onKeydown));

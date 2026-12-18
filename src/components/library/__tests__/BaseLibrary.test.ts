@@ -37,6 +37,9 @@ const mockRoute = reactive({
 });
 
 const mockSetNavigationEntities = vi.fn();
+const libGetQueryVariables = vi.fn(() => ({ skip: 1, limit: 20 }));
+const libFetchEntitiesWithVariables = vi.fn();
+const mockUpdateStateForRoute = vi.fn();
 
 // --- Edit composable (the behavioral seam under test) ------------------------
 vi.mock("@/composables/useEdit", () => ({
@@ -69,6 +72,8 @@ vi.mock("@/components/library/useBaseLibrary", () => ({
     entitiesLoading: libEntitiesLoading,
     fetchAllPromises: vi.fn().mockResolvedValue(undefined),
     getEntities: libGetEntities,
+    getQueryVariables: libGetQueryVariables,
+    fetchEntitiesWithVariables: libFetchEntitiesWithVariables,
     getEntityById: vi.fn().mockResolvedValue(undefined),
     manipulationQuery: libManipulationQuery,
     setAdvancedFilters: vi.fn(),
@@ -109,7 +114,10 @@ vi.mock("../usePaginationStore", () => ({
 
 // --- Other composables used at setup / onMounted -----------------------------
 vi.mock("@/composables/useStateManagement", () => ({
-  useStateManagement: () => ({ getStateForRoute: vi.fn(() => ({})) }),
+  useStateManagement: () => ({
+    getStateForRoute: vi.fn(() => ({})),
+    updateStateForRoute: mockUpdateStateForRoute,
+  }),
 }));
 
 vi.mock("@/composables/useBreadcrumbs", () => ({
@@ -1149,7 +1157,37 @@ describe("BaseLibrary.vue navigation cache", () => {
     expect(mockSetNavigationEntities).toHaveBeenCalledWith(
       libEntities,
       "SingleEntity",
+      expect.objectContaining({
+        getPage: expect.any(Function),
+        fetchPage: expect.any(Function),
+      }),
     );
+  });
+
+  it("lets navigation load another page of the overview and remembers it", async () => {
+    wrapper = getOverviewWrapper();
+    const paging = mockSetNavigationEntities.mock.calls[0][2];
+    const page = [{ id: "21" }];
+    libFetchEntitiesWithVariables.mockResolvedValueOnce({
+      results: page,
+      count: 41,
+    });
+    mockRoute.path = "/test/21";
+    mockRoute.name = "SingleEntity";
+
+    const results = await paging.fetchPage(2);
+
+    expect(results).toEqual(page);
+    expect(libFetchEntitiesWithVariables).toHaveBeenCalledWith(
+      { skip: 2, limit: 20 },
+      expect.objectContaining({ path: "/test", name: "TestRoute" }),
+    );
+    expect(mockUpdateStateForRoute).toHaveBeenCalledWith(
+      expect.objectContaining({ path: "/test" }),
+      { queryVariables: { skip: 2, limit: 20 } },
+    );
+    mockRoute.path = "/test";
+    mockRoute.name = "TestRoute";
   });
 
   it("does not cache entities when embedded in a detail page (route has an id param)", () => {
