@@ -23,7 +23,7 @@
           :label="t(option.label, [entityTypeLabel])"
           :aria-label="nameWithCount(option)"
           :tooltip-label="tooltipFor(option)"
-          :icon="option.icon"
+          :icon="iconFor(option)"
           :force-show-label="true"
           @click.stop="handleEmit(option)"
         />
@@ -36,7 +36,7 @@
         :label="t(primaryOption.label, [entityTypeLabel])"
         :aria-label="nameWithCount(primaryOption)"
         :tooltip-label="tooltipFor(primaryOption)"
-        :icon="primaryOption.icon"
+        :icon="iconFor(primaryOption)"
         :force-show-label="true"
         @click.stop="
           (event: MouseEvent) => {
@@ -67,7 +67,7 @@
           v-for="(option, idx) in menuOptions"
           :key="idx"
           :label="t(option?.label, [entityTypeLabel])"
-          :icon="option.icon ? Unicons[option.icon]?.name : undefined"
+          :icon="Unicons[iconFor(option) ?? '']?.name"
           :style="toneStyle(option)"
           :tooltip-label="tooltipFor(option)"
           :disable="!option.active"
@@ -85,6 +85,7 @@ import {
   type DropdownOption,
   Entitytyping,
   BulkOperationTypes,
+  DamsIcons,
 } from "@/generated-types/queries";
 import BaseButtonNew from "./base/BaseButtonNew.vue";
 import { useI18n } from "vue-i18n";
@@ -127,6 +128,14 @@ const props = withDefaults(
   },
 );
 const { t } = useI18n();
+
+const deleteOperations: string[] = [
+  BulkOperationTypes.DeleteEntities,
+  BulkOperationTypes.DeleteRelations,
+];
+const iconFor = (option: DropdownOption): DamsIcons | undefined =>
+  option.icon ??
+  (deleteOperations.includes(option.value) ? DamsIcons.Trash : undefined);
 
 const availableOptions = ref<DropdownOption[]>([]);
 

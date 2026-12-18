@@ -8,6 +8,7 @@ import {
   TypeModals,
   Permission,
   ActionContextViewModeTypes,
+  DamsIcons,
 } from "@/generated-types/queries";
 import { flushPromises } from "@vue/test-utils";
 
@@ -380,6 +381,23 @@ describe("ActionMenuGroup", () => {
       await flushPromises();
 
       expect(buttons(wrapper)[0].classes()).toContain("!text-danger-ink");
+    });
+
+    it("gives a delete action a bin icon when the config sends none", async () => {
+      const wrapper = mountFlat([
+        action("deleteEntities"),
+        action("deleteRelations"),
+        action("deleteEntities", { icon: DamsIcons.Ban }),
+        action("export"),
+      ]);
+      await flushPromises();
+
+      expect(buttons(wrapper).map((b) => b.props("icon"))).toEqual([
+        DamsIcons.Trash,
+        DamsIcons.Trash,
+        DamsIcons.Ban,
+        DamsIcons.NoIcon,
+      ]);
     });
 
     it("runs an action from its button", async () => {
