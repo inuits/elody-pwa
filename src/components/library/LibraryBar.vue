@@ -154,7 +154,7 @@
       />
       <!-- ui_kits/clients: one "⇅ Descending" toggle, not a dropdown. -->
       <BaseButtonNew
-        class="!w-auto min-h-8"
+        class="!w-auto min-h-(--control-height)"
         data-cy="sort-toggle"
         button-size="md"
         :icon="selectedSortDirection === 'asc' ? DamsIcons.SortUp : DamsIcons.SortDown"
