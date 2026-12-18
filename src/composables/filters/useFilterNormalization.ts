@@ -45,8 +45,29 @@ export const useFilterNormalization = () => {
       };
     }
 
+    const containsLookup = filter.advancedFilter.containsLookup;
+    if (containsLookup?.lookupTypes?.length && isContainsSearch(newFilter)) {
+      newFilter.type = AdvancedFilterTypes.Text;
+      newFilter.key = containsLookup.key;
+      newFilter.lookup = {
+        from: containsLookup.lookup.from,
+        local_field: containsLookup.lookup.local_field,
+        foreign_field: containsLookup.lookup.foreign_field,
+        as: containsLookup.lookup.as,
+      };
+      newFilter.lookup_types = containsLookup.lookupTypes;
+      if (containsLookup.distinctBy)
+        newFilter.distinct_by = containsLookup.distinctBy;
+    }
+
     return JSON.parse(JSON.stringify(newFilter));
   };
+
+  const isContainsSearch = (filter: AdvancedFilterInput): boolean =>
+    !filter.match_exact &&
+    typeof filter.value === "string" &&
+    filter.value !== "*" &&
+    filter.value !== "";
 
   const getNormalizedFiltersForApi = (
     filters: FilterListItem[],
