@@ -411,9 +411,10 @@ export const useBaseLibrary = (
 
   const fetchEntitiesWithVariables = async (
     variables: GetEntitiesQueryVariables,
+    route: RouteLocationNormalizedLoaded = _route!,
   ): Promise<{ results: Entity[]; count: number }> => {
     const entitiesQuery = await determineEntitiesQuery(
-      _route!,
+      route,
       manipulationQuery.value?.document,
     );
     const result = await apolloClient.query({
