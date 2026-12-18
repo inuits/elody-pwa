@@ -570,7 +570,7 @@ describe("BreadCrumbs multilingual title resolution", () => {
         provide: {
           config: { features: { supportsMultilingualMetadataEditing: false } },
         },
-        stubs: { unicon: true },
+        stubs: { unicon: true, BaseTooltip: false },
       },
     });
 
