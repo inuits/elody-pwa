@@ -67,3 +67,32 @@ describe("AssetLibrary page title", () => {
     );
   });
 });
+
+describe("AssetLibrary page size options", () => {
+  it("passes the page size options query of the route to the library", () => {
+    mockRoute.meta = {
+      entityType: "user",
+      customPaginationLimitOptions: "GetContactsPaginationLimitOptions",
+    };
+
+    const wrapper = mountLibrary();
+
+    expect(
+      wrapper
+        .findComponent({ name: "BaseLibrary" })
+        .attributes("custom-pagination-limit-options"),
+    ).toBe("GetContactsPaginationLimitOptions");
+  });
+
+  it("leaves the global page size options when the route sets none", () => {
+    mockRoute.meta = { entityType: "user" };
+
+    const wrapper = mountLibrary();
+
+    expect(
+      wrapper
+        .findComponent({ name: "BaseLibrary" })
+        .attributes("custom-pagination-limit-options"),
+    ).toBeUndefined();
+  });
+});

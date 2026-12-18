@@ -7,6 +7,7 @@
     :filter-type="entityType"
     :persist-expand-filters="true"
     :action-on-click="actionOnClick"
+    :custom-pagination-limit-options="customPaginationLimitOptions"
   />
 </template>
 
@@ -37,6 +38,9 @@ addMediafileSelectionStateContext("mediafilesContext");
 
 const actionOnClick = computed(
   () => route.meta.actionOnClick as ActionOnClick | undefined,
+);
+const customPaginationLimitOptions = computed(
+  () => route.meta.customPaginationLimitOptions as string | undefined,
 );
 const entityType = computed<string | "not-set">(() =>
   route.meta.entityType ? (route.meta.entityType as string) : "not-set",
