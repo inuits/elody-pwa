@@ -232,6 +232,16 @@ describe("ListItem", () => {
       expect(fields[2].classes()).toContain(showsLabel);
     });
 
+    it("keeps the fields of every row equally wide, whatever their content", () => {
+      const fields = mountRow().findAll("[data-cy='list-item-content'] > div");
+
+      [fields[0], fields[2]].forEach((field) =>
+        expect(field.classes()).toEqual(
+          expect.arrayContaining(["w-full", "min-w-0"]),
+        ),
+      );
+    });
+
     it("leaves multiLine rows on their own grid", () => {
       const wrapper = mountRow({ multiLine: true });
 
