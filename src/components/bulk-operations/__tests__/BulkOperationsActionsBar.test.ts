@@ -297,6 +297,29 @@ describe("BulkOperationsActionsBar", () => {
       expect(mocks.handle).toHaveBeenCalledWith(addExisting);
     });
 
+    it("sizes the list-header buttons like the sort controls beside them", () => {
+      mocks.operations = [
+        create,
+        addExisting,
+        { value: "reorderEntities", label: "x", actionContext: { entitiesSelectionType: "noneSelected" } },
+      ];
+      const multi = mountBar('[data-list-actions="x"]');
+      mocks.operations = [create];
+      const single = mountBar('[data-list-actions="x"]');
+
+      const button = (wrapper: typeof multi, cy: string) =>
+        wrapper
+          .findAllComponents({ name: "BaseButtonNew" })
+          .find((b) => b.attributes("data-cy") === cy);
+      const buttons = [
+        button(multi, "list-header-tools"),
+        button(multi, "list-header-add-menu"),
+        button(single, "list-header-add"),
+      ];
+      expect(buttons.map((b) => b?.props("buttonSize"))).toEqual(["md", "md", "md"]);
+      buttons.forEach((b) => expect(b?.classes()).toContain("min-h-(--control-height)"));
+    });
+
     it("keeps a lone add as its own pill, label always shown with the entity type", () => {
       mocks.operations = [create, exportAll];
       const wrapper = mountBar('[data-list-actions="x"]');
