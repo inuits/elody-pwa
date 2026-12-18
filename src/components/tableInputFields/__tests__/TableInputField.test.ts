@@ -961,6 +961,24 @@ describe("AutocompleteRelationCell — open entity in modal", () => {
     expect(openButton(wrapper).exists()).toBe(false);
   });
 
+  it("keeps the button after choosing another existing entity", async () => {
+    const wrapper = await mountCell("CORP-ABC123");
+    await wrapper
+      .findComponent(BaseInputAutocomplete)
+      .vm.$emit("update:modelValue", [
+        { value: "CORP-NEW999", label: "Uitgeverij Y" },
+      ]);
+    await wrapper.setProps({ modelValue: "CORP-NEW999" });
+    await flushPromises();
+
+    expect(openButton(wrapper).exists()).toBe(true);
+    await openButton(wrapper).trigger("click");
+    expect(mockOpenModal.mock.calls[0].at(-1)).toEqual({
+      entityId: "CORP-NEW999",
+      entityType: "corporation",
+    });
+  });
+
   it("hides the button when the field does not allow it", async () => {
     const wrapper = await mountCell("CORP-ABC123", {
       ...inputField,

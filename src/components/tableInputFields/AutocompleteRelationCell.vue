@@ -192,8 +192,10 @@ const syncSelectedFromModelValue = async () => {
     selectedOptions.value[0]?.value === key &&
     selectedOptions.value[0]?.label &&
     selectedOptions.value[0]?.label !== key
-  )
+  ) {
+    if (linkedEntity.value?.id !== key) await resolveEntityLabel(key);
     return;
+  }
 
   const label = await resolveEntityLabel(key);
   selectedOptions.value = [{ label, value: key }];
