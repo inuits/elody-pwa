@@ -1,6 +1,6 @@
 <template>
   <div v-if="isLoading" class="flex items-center justify-center">
-  <SpinnerLoader theme="accent" :dimensions="10" />
+    <SpinnerLoader theme="accent" :dimensions="10" />
   </div>
   <div v-if="showFilters" class="grow">
     <AutocompleteFilter
@@ -102,14 +102,34 @@ const asExactSeedSearch = (filters: AdvancedFilterInput[]) =>
     isSeedTextInput(input) ? { ...input, match_exact: true } : input,
   );
 
+const asPreferredIdsSearch = (
+  filters: AdvancedFilterInput[],
+  ids: string[],
+): AdvancedFilterInput[] => [
+  {
+    type: AdvancedFilterTypes.Selection,
+    key: "id",
+    value: ids,
+    match_exact: true,
+  },
+  ...filters.filter((input) => !isSeedTextInput(input)),
+];
+
 const fetchSeedOptions = async (filters: AdvancedFilterInput[]) => {
+  if (hasPreferredOptionIds.value) {
+    const ids = preferredOptionIds();
+    if (ids.length)
+      await fetchSelectionOptions(asPreferredIdsSearch(filters, ids));
+    return false;
+  }
+
   if (!filters.some(isSeedTextInput)) {
     await fetchSelectionOptions(filters);
     return false;
   }
 
   await fetchSelectionOptions(asExactSeedSearch(filters));
-  if (options.value.length || hasPreferredOptionIds.value) return false;
+  if (options.value.length) return false;
 
   await fetchSelectionOptions(filters);
   return true;

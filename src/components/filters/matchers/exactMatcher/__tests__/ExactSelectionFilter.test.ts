@@ -463,11 +463,19 @@ describe("ExactSelectionFilter seed resolution ranking", () => {
 describe("ExactSelectionFilter preferredOptionIds", () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    mocks.options.value = [
-      { label: "Williams, John", value: "entities/1" },
-      { label: "Williams, John", value: "entities/2" },
-    ];
+    mocks.options.value = [];
   });
+
+  afterEach(() => {
+    mocks.loadOptionsAndFacetsInParallel.mockReset();
+    mocks.loadOptionsAndFacetsInParallel.mockResolvedValue(undefined);
+  });
+
+  const typeInput = {
+    type: AdvancedFilterTypes.Selection,
+    key: "type",
+    value: ["person", "corporation"],
+  };
 
   const makePreferredFilter = () =>
     makeFilter({
@@ -482,6 +490,7 @@ describe("ExactSelectionFilter preferredOptionIds", () => {
           resolveDefaultValueToOptionIds: true,
           preferredOptionIds: "$entity.intialValues.primary_author_ids",
         },
+        typeInput,
       ],
     });
 
@@ -500,45 +509,73 @@ describe("ExactSelectionFilter preferredOptionIds", () => {
       },
     });
 
-  it("auto-fills only the preferred ids among the seed options", async () => {
-    const wrapper = mountWithParent({
-      intialValues: { primary_author_ids: ["entities/2"] },
-    });
-    await flushPromises();
-
-    expect(wrapper.emitted("updateValue")![0]).toEqual([["entities/2"]]);
-  });
-
-  it("fills nothing when no preferred id is among the seed options", async () => {
-    const wrapper = mountWithParent({
-      intialValues: { primary_author_ids: ["entities/9"] },
-    });
-    await flushPromises();
-
-    expect(wrapper.emitted("updateValue")).toBeUndefined();
-  });
-
-  it("fills nothing when the parent has no preferred ids", async () => {
-    const wrapper = mountWithParent({ intialValues: {} });
-    await flushPromises();
-
-    expect(wrapper.emitted("updateValue")).toBeUndefined();
-  });
-
-  it("never falls back to the contains search", async () => {
+  const returnOptions = (options: any[]) =>
     mocks.loadOptionsAndFacetsInParallel.mockImplementation(async () => {
-      const inputs = mocks.setFilters.mock.calls.at(-1)![0];
-      mocks.options.value = inputs[0].match_exact
-        ? []
-        : [{ label: "Diaz, Elena", value: "entities/5" }];
+      mocks.options.value = options;
     });
-    const wrapper = mountWithParent({ intialValues: {} });
+
+  it("fetches the seed options by the preferred ids instead of the seed name", async () => {
+    mountWithParent({
+      intialValues: { primary_author_ids: ["PERS-1", "PERS-2"] },
+    });
     await flushPromises();
 
     expect(mocks.setFilters).toHaveBeenCalledTimes(1);
-    expect(mocks.setFilters.mock.calls[0][0][0].match_exact).toBe(true);
+    expect(mocks.setFilters.mock.calls[0][0]).toEqual([
+      {
+        type: AdvancedFilterTypes.Selection,
+        key: "id",
+        value: ["PERS-1", "PERS-2"],
+        match_exact: true,
+      },
+      typeInput,
+    ]);
+  });
+
+  it("auto-fills every preferred id, whatever its name", async () => {
+    returnOptions([
+      { label: "Snyder, Scott", value: "PERS-1" },
+      { label: "Capullo, Greg", value: "PERS-2" },
+    ]);
+    const wrapper = mountWithParent({
+      intialValues: { primary_author_ids: ["PERS-1", "PERS-2"] },
+    });
+    await flushPromises();
+
+    expect(wrapper.emitted("updateValue")![0]).toEqual([["PERS-1", "PERS-2"]]);
+  });
+
+  it("only fills options that are preferred ids", async () => {
+    returnOptions([
+      { label: "Snyder, Scott", value: "PERS-1" },
+      { label: "Diaz, Elena", value: "PERS-5" },
+    ]);
+    const wrapper = mountWithParent({
+      intialValues: { primary_author_ids: ["PERS-1"] },
+    });
+    await flushPromises();
+
+    expect(wrapper.emitted("updateValue")![0]).toEqual([["PERS-1"]]);
+  });
+
+  it("fills nothing when no preferred id exists anymore", async () => {
+    const wrapper = mountWithParent({
+      intialValues: { primary_author_ids: ["PERS-9"] },
+    });
+    await flushPromises();
+
     expect(wrapper.emitted("updateValue")).toBeUndefined();
-    mocks.loadOptionsAndFacetsInParallel.mockReset();
-    mocks.loadOptionsAndFacetsInParallel.mockResolvedValue(undefined);
+  });
+
+  it("neither searches nor fills when the parent has no preferred ids", async () => {
+    returnOptions([{ label: "Diaz, Elena", value: "PERS-5" }]);
+    const wrapper = mountWithParent({ intialValues: {} });
+    await flushPromises();
+
+    expect(mocks.setFilters).not.toHaveBeenCalled();
+    expect(wrapper.emitted("updateValue")).toBeUndefined();
+    expect(wrapper.findComponent({ name: "AutocompleteFilter" }).exists()).toBe(
+      true,
+    );
   });
 });
