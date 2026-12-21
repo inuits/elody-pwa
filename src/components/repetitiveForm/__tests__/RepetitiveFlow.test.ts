@@ -562,6 +562,38 @@ describe("RepetitiveFlow", () => {
     expect(wrapper.emitted("close")).toBeTruthy();
   });
 
+  it("offers Save and close in the close confirmation when completed items are unsaved", async () => {
+    confirmMocks.confirm.mockResolvedValue("secondary");
+    const wrapper = getWrapper();
+    await completeOneBranch(wrapper);
+    modal(wrapper).vm.$emit("close");
+    await flushPromises();
+    expect(confirmMocks.confirm).toHaveBeenCalledWith(
+      expect.objectContaining({
+        message: "confirm.close-guided-flow.message-unsaved",
+        secondaryLabel: "repetitiveForm.save-and-close",
+        secondaryButtonStyle: "commit",
+      }),
+    );
+    expect(wrapper.emitted("close")).toBeFalsy();
+    expect(
+      wrapper.find("[data-testid='repetitive-flow-finalize-heading']").exists(),
+    ).toBe(true);
+  });
+
+  it("offers no Save and close while the current item is unfinished", async () => {
+    confirmMocks.confirm.mockResolvedValue("cancel");
+    const wrapper = getWrapper();
+    await startBranch(wrapper);
+    field(wrapper).vm.$emit("selected", [{ id: "work-1" }]);
+    await flushPromises();
+    modal(wrapper).vm.$emit("close");
+    await flushPromises();
+    expect(confirmMocks.confirm).toHaveBeenCalledWith(
+      expect.not.objectContaining({ secondaryLabel: expect.anything() }),
+    );
+  });
+
   it("does not close when user cancels the confirmation", async () => {
     confirmMocks.confirm.mockResolvedValue("cancel");
     const wrapper = getWrapper();

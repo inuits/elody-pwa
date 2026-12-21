@@ -84,9 +84,11 @@
         </aside>
       </div>
 
+      <!-- sticky: a long picker list must not push Save and close out of view -->
       <div
         v-if="view === 'step'"
-        class="flex items-center justify-between gap-3 mt-6"
+        data-testid="repetitive-flow-footer"
+        class="sticky bottom-0 z-guided-flow-header flex items-center justify-between gap-3 mt-6 -mx-6 -mb-6 px-6 py-3 border-t border-border-subtle bg-surface"
       >
         <div class="w-fit">
           <BaseButtonNew
@@ -105,7 +107,7 @@
             :label="$t('repetitiveForm.save-and-close')"
             :icon="DamsIcons.Check"
             button-style="commit"
-            button-size="sm"
+            button-size="md"
             :disabled="!canSaveAndClose"
             :tooltip-label="
               isChainInProgress ? $t('repetitiveForm.finish-current-first') : ''
@@ -538,12 +540,23 @@ const requestClose = async () => {
     emit("close");
     return;
   }
+  // completed items are only saved by Save and close, so offer it right here
+  const hasUnsavedItems = hasRail.value && canSaveAndClose.value;
   const choice = await confirm({
     title: t("confirm.close-guided-flow.title"),
-    message: t("confirm.close-guided-flow.message"),
+    message: t(
+      hasUnsavedItems
+        ? "confirm.close-guided-flow.message-unsaved"
+        : "confirm.close-guided-flow.message",
+    ),
     confirmLabel: t("confirm.close-guided-flow.confirm"),
     cancelLabel: t("confirm.close-guided-flow.cancel"),
+    ...(hasUnsavedItems && {
+      secondaryLabel: t("repetitiveForm.save-and-close"),
+      secondaryButtonStyle: "commit" as const,
+    }),
   });
+  if (choice === "secondary") return onFinish();
   if (choice !== "confirm") return;
   emit("close");
 };
