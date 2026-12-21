@@ -157,7 +157,12 @@ import {
 } from "@/generated-types/queries";
 
 const { closeModal, getModalInfo, openModal } = useBaseModal();
-const { threadFor, post, edit, setStatus, remove } = useComments();
+const { seenTrackingForType } = useEntityPageConfig();
+const commentSeenTracking = computed(() =>
+  seenTrackingForType(Entitytyping.Comment),
+);
+const { threadFor, post, edit, setStatus, remove } =
+  useComments(commentSeenTracking);
 const { confirm } = useConfirmModal();
 const { elodyUser, getUserEmail } = useAuth();
 const { t } = useI18n();
@@ -187,9 +192,8 @@ const thread = computed(() =>
   subjectId.value ? threadFor(subjectId.value) : undefined,
 );
 
-const { seenTrackingForType } = useEntityPageConfig();
 const { isCommentNew } = useThreadSeenTracking(
-  computed(() => seenTrackingForType(Entitytyping.Comment)),
+  commentSeenTracking,
   computed(() => modalInfo.value.open),
   thread,
 );

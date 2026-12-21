@@ -258,9 +258,18 @@ let parentEntityFilterKey: string | undefined;
 const parentEntityIdOf = (comment: Comment): string | undefined =>
   comment.relationValues?.[RELATION_PARENT_ENTITY]?.[0]?.key;
 
-export const useComments = () => {
+const threadIdOf = (comment: Comment): string =>
+  comment.relationValues?.[RELATION_SUBJECT]?.[0]?.key ?? comment.id;
+
+const toTimestamp = (value: unknown): number => {
+  const timestamp = Date.parse(String(value ?? ""));
+  return Number.isFinite(timestamp) ? timestamp : 0;
+};
+
+export const useComments = (tracking?: Ref<SeenTracking | undefined>) => {
   const { createEntity, saveEntityValues } = useManageEntities();
   const { getUserName } = useAuth();
+  const { markAsSeen } = useSeenItems();
 
   const threadsFor = (entityId: string): CommentThread[] =>
     groupComments(commentsByParentEntity.value[entityId] ?? []);
@@ -318,6 +327,19 @@ export const useComments = () => {
       await load(entityId, parentEntityFilterKey);
   };
 
+  const markOwnActivitySeen = (threadId: string | undefined) => {
+    const trackingValue = tracking?.value;
+    const subject = threadId ? threadFor(threadId)?.subject : undefined;
+    if (!trackingValue?.activityKey || !subject) return;
+    const serverActivity = toTimestamp(
+      subject.intialValues?.[trackingValue.activityKey],
+    );
+    markAsSeen(subject.id, {
+      at: Math.max(serverActivity, Date.now()),
+      ttlDays: trackingValue.ttlDays,
+    });
+  };
+
   const post = async ({
     entityId,
     subjectId,
@@ -331,7 +353,7 @@ export const useComments = () => {
     taggedRelations?: BaseRelationValuesInput[];
     metadata?: MetadataValuesInput[];
   }): Promise<void> => {
-    await createEntity({
+    const created = await createEntity({
       entityType: Entitytyping.Comment,
       metadata: [
         { key: "body", value: body },
@@ -358,6 +380,7 @@ export const useComments = () => {
       ],
     });
     await refresh(entityId);
+    markOwnActivitySeen(subjectId ?? created?.id);
   };
 
   const edit = async ({
@@ -384,6 +407,7 @@ export const useComments = () => {
       ],
     });
     await refresh(parentEntityIdOf(comment));
+    markOwnActivitySeen(threadIdOf(comment));
   };
 
   const setStatus = async (
@@ -395,6 +419,7 @@ export const useComments = () => {
       relations: flattenRelationsExceptTags(subject, []),
     });
     await refresh(parentEntityIdOf(subject));
+    markOwnActivitySeen(subject.id);
   };
 
   const remove = async (comment: Comment): Promise<void> => {
@@ -407,6 +432,7 @@ export const useComments = () => {
       },
     });
     await refresh(parentEntityIdOf(comment));
+    markOwnActivitySeen(threadIdOf(comment));
   };
 
   return {

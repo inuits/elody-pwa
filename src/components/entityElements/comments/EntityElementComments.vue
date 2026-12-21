@@ -95,12 +95,14 @@ const props = defineProps<{
 }>();
 
 const { t } = useI18n();
-const { threadsFor, isLoadingFor, load, post } = useComments();
-const { openModal } = useBaseModal();
 const { seenTrackingForType } = useEntityPageConfig();
-const { isNew } = useSeenState(
-  computed(() => seenTrackingForType(Entitytyping.Comment)),
+const commentSeenTracking = computed(() =>
+  seenTrackingForType(Entitytyping.Comment),
 );
+const { threadsFor, isLoadingFor, load, post } =
+  useComments(commentSeenTracking);
+const { openModal } = useBaseModal();
+const { isNew } = useSeenState(commentSeenTracking);
 
 const isComposerOpen = ref<boolean>(false);
 const isCollapsed = ref<boolean>(false);

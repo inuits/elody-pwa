@@ -5,8 +5,9 @@ import type { SeenTracking } from "@/types/contextMenuRouteConfig";
 const createEntity = vi.hoisted(() => vi.fn());
 const saveEntityValues = vi.hoisted(() => vi.fn());
 const mutate = vi.hoisted(() => vi.fn());
+const query = vi.hoisted(() => vi.fn());
 
-vi.mock("@/main", () => ({ apolloClient: { mutate } }));
+vi.mock("@/main", () => ({ apolloClient: { mutate, query } }));
 vi.mock("@/composables/useManageEntities", () => ({
   useManageEntities: () => ({
     createEntity,
@@ -614,5 +615,112 @@ describe("useThreadSeenTracking", () => {
 
     expect(useSeenItems().seenAtOf("S-1")).toBeUndefined();
     expect(isCommentNew(current.value.subject)).toBe(false);
+  });
+});
+
+describe("useComments marks own activity as seen", () => {
+  const tracking = ref<SeenTracking | undefined>({
+    display: "highlightNew",
+    activityKey: "last_activity_at",
+    ttlDays: 30,
+  });
+  const NOW = "2026-10-09T12:00:00.000Z";
+
+  const withActivity = (item: any, lastActivityAt: string): any => {
+    item.intialValues.last_activity_at = lastActivityAt;
+    return item;
+  };
+
+  const serverReturns = (...comments: any[]) =>
+    query.mockResolvedValue({
+      data: { Entities: { results: comments } },
+    });
+
+  beforeEach(async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date(NOW));
+    useSeenItems().seenItems.value = {};
+    createEntity.mockReset();
+    saveEntityValues.mockReset();
+    mutate.mockReset();
+    serverReturns();
+    await useComments().load("W-1", "parent-key");
+  });
+
+  afterEach(() => vi.useRealTimers());
+
+  it("marks a newly started thread as seen", async () => {
+    createEntity.mockResolvedValue({ id: "S-NEW" });
+    serverReturns(withActivity(comment("S-NEW"), "2026-10-09T11:59:59Z"));
+
+    await useComments(tracking).post({ entityId: "W-1", body: "<p>hi</p>" });
+
+    expect(useSeenItems().seenAtOf("S-NEW")).toBe(Date.parse(NOW));
+  });
+
+  it("marks the thread as seen with the server activity when it is later than now", async () => {
+    createEntity.mockResolvedValue({ id: "R-1" });
+    serverReturns(
+      withActivity(comment("S-1"), "2026-10-09T12:00:05Z"),
+      comment("R-1", { subjectId: "S-1" }),
+    );
+
+    await useComments(tracking).post({
+      entityId: "W-1",
+      subjectId: "S-1",
+      body: "<p>reply</p>",
+    });
+
+    expect(useSeenItems().seenAtOf("S-1")).toBe(
+      Date.parse("2026-10-09T12:00:05Z"),
+    );
+  });
+
+  it("marks the thread of an edited reply as seen", async () => {
+    serverReturns(
+      withActivity(comment("S-1"), "2026-10-09T11:00:00Z"),
+      comment("R-1", { subjectId: "S-1" }),
+    );
+
+    await useComments(tracking).edit({
+      comment: comment("R-1", { subjectId: "S-1" }),
+      body: "<p>edited</p>",
+      configurations: [],
+    });
+
+    expect(useSeenItems().seenAtOf("S-1")).toBe(Date.parse(NOW));
+  });
+
+  it("marks the thread as seen after a status change", async () => {
+    serverReturns(withActivity(comment("S-1"), "2026-10-09T11:00:00Z"));
+
+    await useComments(tracking).setStatus(comment("S-1"), "resolved");
+
+    expect(useSeenItems().seenAtOf("S-1")).toBe(Date.parse(NOW));
+  });
+
+  it("marks the thread as seen after removing a reply", async () => {
+    serverReturns(withActivity(comment("S-1"), "2026-10-09T11:00:00Z"));
+
+    await useComments(tracking).remove(comment("R-1", { subjectId: "S-1" }));
+
+    expect(useSeenItems().seenAtOf("S-1")).toBe(Date.parse(NOW));
+  });
+
+  it("marks nothing when the removed thread is gone", async () => {
+    serverReturns();
+
+    await useComments(tracking).remove(comment("S-1"));
+
+    expect(useSeenItems().seenAtOf("S-1")).toBeUndefined();
+  });
+
+  it("marks nothing when comments do not track seen items", async () => {
+    createEntity.mockResolvedValue({ id: "S-NEW" });
+    serverReturns(withActivity(comment("S-NEW"), "2026-10-09T11:59:59Z"));
+
+    await useComments().post({ entityId: "W-1", body: "<p>hi</p>" });
+
+    expect(useSeenItems().seenAtOf("S-NEW")).toBeUndefined();
   });
 });
