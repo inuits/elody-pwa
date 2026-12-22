@@ -78,7 +78,12 @@ describe("useBreadcrumbs", () => {
     const createdFilters = createFiltersSpy(id, entityType, undefined, key);
 
     expect(createFiltersSpy).toHaveBeenCalledTimes(1);
-    expect(createFiltersSpy).toHaveBeenCalledWith(id, entityType, undefined, key);
+    expect(createFiltersSpy).toHaveBeenCalledWith(
+      id,
+      entityType,
+      undefined,
+      key,
+    );
     expect(createFiltersSpy).toHaveReturned();
     expect(createdFilters).toEqual({
       type: "BaseEntity",
@@ -367,12 +372,35 @@ describe("useBreadcrumbs determineBreadcrumbsForEntity", () => {
       intialValues: { title: "Entity One", typePillLabel: "Some Type" },
     } as any;
 
-    await useBreadcrumbs(breadcrumbConfig).determineBreadcrumbsForEntity(entity);
+    await useBreadcrumbs(breadcrumbConfig).determineBreadcrumbsForEntity(
+      entity,
+    );
 
     expect(breadcrumbRoutes.value).toEqual([]);
     expect(rootRoute.value.rootId).toBe("entity-1");
     expect(rootRoute.value.rootTitle).toBe("Entity One");
     expect(rootRoute.value.typePillLabel).toBe("Some Type");
+  });
+
+  it("remembers every id and type the entity's page can be reached by", async () => {
+    const entity = {
+      id: "entity-1",
+      uuid: "uuid-1",
+      type: "person",
+      __typename: "Person",
+      intialValues: { title: "Entity One", slug: "P-001" },
+    } as any;
+
+    await useBreadcrumbs(breadcrumbConfig).determineBreadcrumbsForEntity(
+      entity,
+    );
+
+    expect(rootRoute.value.rootRouteIds).toEqual([
+      "entity-1",
+      "uuid-1",
+      "P-001",
+    ]);
+    expect(rootRoute.value.rootTypes).toEqual(["person", "Person"]);
   });
 
   it("stops without adding any breadcrumb when the entity's type has no configured breadcrumbs route", async () => {
@@ -382,7 +410,9 @@ describe("useBreadcrumbs determineBreadcrumbsForEntity", () => {
       intialValues: { title: "Entity Two" },
     } as any;
 
-    await useBreadcrumbs(breadcrumbConfig).determineBreadcrumbsForEntity(entity);
+    await useBreadcrumbs(breadcrumbConfig).determineBreadcrumbsForEntity(
+      entity,
+    );
 
     expect(breadcrumbRoutes.value).toEqual([]);
   });
@@ -474,6 +504,15 @@ describe("useBreadcrumbs determineBreadcrumbsFromRouteConfig", () => {
 
     expect(rootRoute.value.rootTitle).toBe("history.title");
     expect(rootRoute.value.typePillLabel).toBeUndefined();
+  });
+
+  it("remembers the slug of the primary entity as one of its ids", async () => {
+    await useBreadcrumbs(routeConfig).determineBreadcrumbsFromRouteConfig(
+      historyBreadcrumbs,
+      { ...entity, intialValues: { ...entity.intialValues, slug: "oasis" } },
+    );
+
+    expect(rootRoute.value.rootRouteIds).toContain("oasis");
   });
 
   it("takes the current title from a related entity and shows the configured pill label", async () => {

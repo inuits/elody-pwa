@@ -48,6 +48,8 @@ export type RouteBreadcrumbConfig = {
 
 export type RootRoute = {
   rootId: string;
+  rootRouteIds: string[];
+  rootTypes: string[];
   rootTitle: string | TranslationEntry[];
   typePillLabel: any;
 };
@@ -137,6 +139,7 @@ const useBreadcrumbs = (config: any) => {
       entity.id,
       getTitleOrNameFromEntity(entity),
       entity.intialValues?.typePillLabel,
+      entity,
     );
     let current: Entity | undefined = entity;
     do {
@@ -192,7 +195,7 @@ const useBreadcrumbs = (config: any) => {
         ? undefined
         : primaryEntity.intialValues?.typePillLabel;
 
-    setRootRoute(primaryEntity.id, title, pill);
+    setRootRoute(primaryEntity.id, title, pill, primaryEntity);
   };
 
   const determineBreadcrumbsFromRouteConfig = async (
@@ -262,8 +265,17 @@ const useBreadcrumbs = (config: any) => {
     id: string,
     title: string,
     typePillLabel: any = undefined,
+    entity: Entity | undefined = undefined,
   ): void => {
     rootRoute.value.rootId = id;
+    rootRoute.value.rootRouteIds = [
+      id,
+      entity?.uuid,
+      entity?.intialValues?.slug,
+    ].filter(Boolean) as string[];
+    rootRoute.value.rootTypes = [entity?.type, entity?.__typename].filter(
+      Boolean,
+    ) as string[];
     rootRoute.value.rootTitle = title;
     rootRoute.value.typePillLabel = typePillLabel;
   };
