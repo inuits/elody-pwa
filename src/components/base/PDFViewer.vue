@@ -52,12 +52,31 @@
             {{ error }}
           </div>
 
-          <canvas
-            v-else
-            id="viewer"
-            class="pdfViewer border-2 m-10"
-            ref="canvas"
-          ></canvas>
+          <div v-else class="relative border-2 m-10">
+            <canvas id="viewer" class="pdfViewer block" ref="canvas"></canvas>
+            <component
+              :is="link.url ? 'a' : 'button'"
+              v-for="(link, index) in links"
+              :key="index"
+              data-pdf-link
+              class="absolute cursor-pointer"
+              :style="link.style"
+              v-bind="
+                link.url
+                  ? {
+                      href: link.url,
+                      target: '_blank',
+                      rel: 'noopener noreferrer',
+                      'aria-label': link.url,
+                    }
+                  : {
+                      type: 'button',
+                      'aria-label': goToPageLabel(link.page),
+                    }
+              "
+              @click="link.page && onChangePage(link.page)"
+            />
+          </div>
         </div>
       </div>
     </div>
@@ -104,8 +123,60 @@ const decentralizeFromLeft = ref<boolean>(false);
 const decentralizeFromTop = ref<boolean>(false);
 const error = ref<string | null>(null);
 
+type PdfLink = {
+  url?: string;
+  page?: number;
+  style: Record<string, string>;
+};
+const links = ref<PdfLink[]>([]);
+
 const { getMediafile } = useGetMediafile();
-const { t } = useI18n();
+const { t, te } = useI18n();
+const goToPageLabel = (page?: number): string =>
+  te("media-viewer.go-to-page")
+    ? t("media-viewer.go-to-page", { page })
+    : `Go to page ${page}`;
+
+async function resolveLinkPage(dest: unknown): Promise<number | undefined> {
+  try {
+    const explicit =
+      typeof dest === "string" ? await pdfDoc.getDestination(dest) : dest;
+    if (!Array.isArray(explicit) || !explicit[0]) return undefined;
+    return (await pdfDoc.getPageIndex(explicit[0])) + 1;
+  } catch (e) {
+    console.error(e);
+    return undefined;
+  }
+}
+
+async function loadLinks(page: any, viewport: any): Promise<PdfLink[]> {
+  const annotations = await page.getAnnotations();
+  const resolved = await Promise.all(
+    annotations
+      .filter((annotation: any) => annotation.subtype === "Link")
+      .map(async (annotation: any): Promise<PdfLink | null> => {
+        const url = annotation.url as string | undefined;
+        const linkPage = url
+          ? undefined
+          : await resolveLinkPage(annotation.dest);
+        if (!url && !linkPage) return null;
+        const [x1, y1, x2, y2] = viewport.convertToViewportRectangle(
+          annotation.rect,
+        );
+        return {
+          url,
+          page: linkPage,
+          style: {
+            left: `${Math.min(x1, x2)}px`,
+            top: `${Math.min(y1, y2)}px`,
+            width: `${Math.abs(x2 - x1)}px`,
+            height: `${Math.abs(y2 - y1)}px`,
+          },
+        };
+      }),
+  );
+  return resolved.filter((link): link is PdfLink => link !== null);
+}
 
 const root = ref<HTMLElement | null>(null);
 const isFullscreen = ref(false);
@@ -186,7 +257,9 @@ async function renderPage(num: number): Promise<void> {
 
     currentRenderTask = page.render(renderContext);
 
+    links.value = [];
     await currentRenderTask.promise;
+    links.value = await loadLinks(page, viewport);
 
     pageRendering.value = false;
 

@@ -7,13 +7,15 @@ vi.mock("pdfjs-dist", () => ({
   getDocument: vi.fn(),
 }));
 
+const mediafileMock = vi.hoisted(() => ({ getMediafile: vi.fn() }));
+
 vi.mock("@/composables/useGetMediafile", () => ({
   CacheStrategy: { noCache: "noCache" },
-  useGetMediafile: () => ({ getMediafile: vi.fn() }),
+  useGetMediafile: () => mediafileMock,
 }));
 
 vi.mock("vue-i18n", () => ({
-  useI18n: () => ({ t: (key: string) => key }),
+  useI18n: () => ({ t: (key: string) => key, te: () => false }),
 }));
 
 const ViewerToolbarStub = {
@@ -118,5 +120,115 @@ describe("PDFViewer - download name", () => {
     expect(
       wrapper.findComponent(ViewerToolbarStub).props("originalFilename"),
     ).toBe("doc.pdf");
+  });
+});
+
+describe("PDFViewer - links", () => {
+  const pageRef = { num: 9, gen: 0 };
+  const annotationsByPage: Record<number, any[]> = {
+    1: [
+      { subtype: "Link", rect: [10, 20, 110, 40], url: "https://example.org/" },
+      {
+        subtype: "Link",
+        rect: [10, 50, 110, 70],
+        dest: [pageRef, { name: "XYZ" }],
+      },
+      { subtype: "Link", rect: [10, 80, 110, 100], dest: "chapter-2" },
+      { subtype: "Link", rect: [10, 110, 110, 130] },
+      { subtype: "Text", rect: [0, 0, 1, 1] },
+    ],
+    5: [],
+  };
+
+  beforeEach(async () => {
+    const pdfjs = await import("pdfjs-dist");
+    const doc = {
+      numPages: 10,
+      getPage: vi.fn(async (num: number) => ({
+        getViewport: () => ({
+          width: 200,
+          height: 300,
+          convertToViewportRectangle: ([x1, y1, x2, y2]: number[]) => [
+            x1,
+            300 - y1,
+            x2,
+            300 - y2,
+          ],
+        }),
+        render: () => ({ promise: Promise.resolve(), cancel: vi.fn() }),
+        getAnnotations: async () => annotationsByPage[num] ?? [],
+      })),
+      getDestination: vi.fn(async () => [{ num: 3, gen: 0 }, { name: "Fit" }]),
+      getPageIndex: vi.fn(async (ref: { num: number }) =>
+        ref.num === 9 ? 4 : 1,
+      ),
+    };
+    vi.mocked(pdfjs.getDocument).mockReturnValue({
+      promise: Promise.resolve(doc),
+    } as any);
+    mediafileMock.getMediafile.mockResolvedValue({
+      ok: true,
+      blob: async () => new Blob(),
+    });
+    HTMLCanvasElement.prototype.getContext = vi.fn(() => ({})) as any;
+    URL.createObjectURL = vi.fn(() => "blob:pdf");
+    URL.revokeObjectURL = vi.fn();
+    globalThis.ResizeObserver = class {
+      observe() {}
+      disconnect() {}
+    } as any;
+  });
+
+  const getLinkWrapper = async () => {
+    const wrapper = mount(PDFViewer, {
+      props: { source: { id: "mediafile-1" } },
+      global: {
+        stubs: { ViewerToolbar: ViewerToolbarStub, SpinnerLoader: true },
+      },
+    });
+    await flushPromises();
+    return wrapper;
+  };
+
+  it("opens web links from the page in a new tab", async () => {
+    const wrapper = await getLinkWrapper();
+    const link = wrapper.find('a[href="https://example.org/"]');
+    expect(link.attributes("target")).toBe("_blank");
+    expect(link.attributes("rel")).toBe("noopener noreferrer");
+  });
+
+  it("places a link over its area on the page", async () => {
+    const wrapper = await getLinkWrapper();
+    const style = wrapper
+      .find('a[href="https://example.org/"]')
+      .attributes("style");
+    expect(style).toContain("left: 10px");
+    expect(style).toContain("top: 260px");
+    expect(style).toContain("width: 100px");
+    expect(style).toContain("height: 20px");
+  });
+
+  it("goes to the linked page when an internal link is clicked", async () => {
+    const wrapper = await getLinkWrapper();
+    await wrapper.find('[aria-label="Go to page 5"]').trigger("click");
+    await flushPromises();
+    expect(wrapper.findComponent(ViewerToolbarStub).props("page")).toBe(5);
+  });
+
+  it("resolves named destinations to their page", async () => {
+    const wrapper = await getLinkWrapper();
+    expect(wrapper.find('[aria-label="Go to page 2"]').exists()).toBe(true);
+  });
+
+  it("skips link areas without a target", async () => {
+    const wrapper = await getLinkWrapper();
+    expect(wrapper.findAll("[data-pdf-link]")).toHaveLength(3);
+  });
+
+  it("shows the links of the new page after navigating", async () => {
+    const wrapper = await getLinkWrapper();
+    await wrapper.find('[aria-label="Go to page 5"]').trigger("click");
+    await flushPromises();
+    expect(wrapper.findAll("[data-pdf-link]")).toHaveLength(0);
   });
 });
