@@ -131,8 +131,13 @@ const pageRelationType = computed<string | undefined>(() =>
   rowRelationType.value ? undefined : props.listingRelationType,
 );
 
+// A field resolved writable on its own (readOnly: false) may be edited even
+// where the page entity as a whole may not (a venue marking itself as past).
 const entityCanUpdate = computed<boolean>(
-  () => props.ownField || canUpdateEntity(pageEditState as any),
+  () =>
+    props.ownField ||
+    (props.metadata as any).readOnly === false ||
+    canUpdateEntity(pageEditState as any),
 );
 const canEdit = computed<boolean>(
   () =>

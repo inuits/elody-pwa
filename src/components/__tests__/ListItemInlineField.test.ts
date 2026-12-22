@@ -133,6 +133,14 @@ describe("ListItemInlineField", () => {
       expect(value(wrapper).attributes("role")).toBeUndefined();
     });
 
+    // A venue user may mark their own venue as past without being allowed to
+    // edit the production: the field's own verdict replaces the page's.
+    it("is editable when the field itself is granted, even if the page entity is not", () => {
+      mocks.editState.permittedEditMode = "read";
+      const wrapper = mountField({ metadata: roleField({ readOnly: false }) });
+      expect(value(wrapper).attributes("role")).toBe("button");
+    });
+
     it("doesn't take Enter from a link inside the value", () => {
       const wrapper = mountField();
       const link = document.createElement("a");
