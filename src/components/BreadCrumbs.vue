@@ -139,24 +139,14 @@ import { useFormHelper } from "@/composables/useFormHelper";
 import { useConfirmModal } from "@/composables/useConfirmModal";
 import { isCompact } from "@/composables/useNavMenu";
 import MetadataFormatterPill from "@/components/metadata/MetadataFormatterPill.vue";
+import { resolveTitle as resolveTitleFor } from "@/composables/pageTitle";
 import type { TranslationEntry } from "@/composables/useMultilingualField";
 
 const { t, locale } = useI18n();
 const config: any = inject("config");
 
-const resolveTitle = (
-  value: string | TranslationEntry[] | undefined,
-): string => {
-  if (!value) return "";
-  if (Array.isArray(value)) {
-    return (
-      value.find((entry) => entry.lang === locale.value)?.value ??
-      value[0]?.value ??
-      ""
-    );
-  }
-  return t(value);
-};
+const resolveTitle = (value: string | TranslationEntry[] | undefined) =>
+  resolveTitleFor(value, locale.value, t);
 
 const currentCrumbClasses = computed(() => {
   const styles = {

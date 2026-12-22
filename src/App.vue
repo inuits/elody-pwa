@@ -51,7 +51,7 @@ import TheNavigation from "@/components/navigation/NavRail.vue";
 import MobileTopBar from "@/components/navigation/MobileTopBar.vue";
 import useRouteHelpers from "@/composables/useRouteHelpers";
 import { useApp } from "@/composables/useApp";
-import { useHead } from "@vueuse/head";
+import { useHead } from "@unhead/vue";
 import { useRoute } from "vue-router";
 import { useBaseModal } from "@/composables/useBaseModal";
 import { useNavMenu } from "@/composables/useNavMenu";
@@ -61,6 +61,9 @@ import { useBlockingLoader } from "@/composables/useBlockingLoader";
 import { useCrossTabAuthSync } from "@/composables/useCrossTabAuthSync";
 import { useGlobalNotification } from "./composables/useGlobalNotification";
 import { computed, inject, onMounted } from "vue";
+import { useI18n } from "vue-i18n";
+import { rootRoute } from "@/composables/useBreadcrumbs";
+import { buildPageTitle } from "@/composables/pageTitle";
 
 const route = useRoute();
 const { showSplashScreen } = useApp();
@@ -79,7 +82,19 @@ const contentOffset = computed(() => {
 });
 const config: any = inject("config");
 
+const { t, locale } = useI18n();
+const pageTitle = computed(() =>
+  buildPageTitle({
+    applicationTitle: config?.customization?.applicationTitle,
+    route,
+    root: rootRoute.value,
+    t,
+    locale: locale.value,
+  }),
+);
+
 useHead({
+  title: pageTitle,
   meta: [
     {
       name: "ROBOTS",

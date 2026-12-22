@@ -26,7 +26,7 @@ import {
 } from "vue-unicons/dist/icons";
 import { addComponentToRoutes } from "./views/router";
 import { createApp } from "vue";
-import { createHead } from "@vueuse/head";
+import { createHead } from "@unhead/vue/client";
 import { takePostLoginRoute } from "@/postLoginRoute";
 import { createRouter, createWebHistory, type Router } from "vue-router";
 import { DefaultApolloClient } from "@vue/apollo-composable";
