@@ -49,8 +49,8 @@
           class="shrink-0"
           :url="mediafileImageUrl(option.image)"
           :media-is-link="stringIsUrl(option.image)"
-          :height-class="nativeImageHeightClass"
-          :width-class="nativeImageWidthClass"
+          :height-class="optionImageHeightClass"
+          :width-class="optionImageWidthClass"
           @error="failedImages.add(option.image)"
         />
         <SanitizedHtml
@@ -79,8 +79,8 @@
           <ImageViewer
             :url="mediafileImageUrl(option.image)"
             :media-is-link="stringIsUrl(option.image)"
-            :height-class="nativeImageHeightClass"
-            :width-class="nativeImageWidthClass"
+            :height-class="optionImageHeightClass"
+            :width-class="optionImageWidthClass"
             @error="failedImages.add(option.image)"
           />
         </div>
@@ -153,8 +153,8 @@ import Multiselect from "@vueform/multiselect";
 import SanitizedHtml from "@/components/SanitizedHtml.vue";
 import {
   mediafileImageUrl,
-  nativeImageHeightClass,
-  nativeImageWidthClass,
+  optionImageHeightClass,
+  optionImageWidthClass,
   stringIsUrl,
   stripHighlightTags,
 } from "@/helpers";

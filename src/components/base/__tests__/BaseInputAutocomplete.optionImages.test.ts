@@ -150,8 +150,22 @@ describe("BaseInputAutocomplete — option images", () => {
         "[data-cy='autocomplete-tag-image'] image-viewer-stub",
       );
       expect(viewer.attributes()).toMatchObject({
-        widthclass: "w-auto max-w-52",
-        heightclass: "h-auto max-h-24",
+        widthclass: "w-auto max-w-32",
+        heightclass: "h-auto max-h-14",
+      });
+    });
+
+    it("caps the size of a large image in the dropdown", () => {
+      const wrapper = mountWithSelected([
+        { label: "TOR", value: "TOR", image: "genre-TOR.png" },
+      ]);
+
+      const viewer = wrapper.find(
+        "[data-cy='autocomplete-option'] image-viewer-stub",
+      );
+      expect(viewer.attributes()).toMatchObject({
+        widthclass: "w-auto max-w-32",
+        heightclass: "h-auto max-h-14",
       });
     });
 
