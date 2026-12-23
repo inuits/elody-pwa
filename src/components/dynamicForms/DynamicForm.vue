@@ -985,8 +985,13 @@ const uploadWithMetadataActionFunction = async (field: FormAction) => {
   }
 };
 
+const getParentEditHelper = () => {
+  useEditMode(getParentId());
+  return useEditMode(getParentId());
+};
+
 const submitActionFunction = async (field: FormAction) => {
-  const useEditHelper = useEditMode(getParentId());
+  const useEditHelper = getParentEditHelper();
   if (useEditHelper?.isEdit) {
     useEditHelper.clickButton();
     await useEditHelper.save();
@@ -1075,13 +1080,12 @@ const submitActionFunction = async (field: FormAction) => {
       usageSurface(),
     );
     const errorObject = await getMessageAndCodeFromApolloError(e);
-    isPerformingAction.value = false;
     submitErrors.value = errorObject.message;
   }
 };
 
 const submitAllFormTabsActionFunction = async (field: FormAction) => {
-  const useEditHelper = useEditMode(getParentId());
+  const useEditHelper = getParentEditHelper();
   if (useEditHelper?.isEdit) {
     useEditHelper.clickButton();
     await useEditHelper.save();
@@ -1151,7 +1155,6 @@ const submitAllFormTabsActionFunction = async (field: FormAction) => {
   } catch (e: ApolloError) {
     console.error(e);
     const errorObject = await getMessageAndCodeFromApolloError(e);
-    isPerformingAction.value = false;
     submitErrors.value = errorObject.message;
   }
 };
@@ -1197,10 +1200,9 @@ const submitWithUploadActionFunction = async (field: FormAction) => {
       error instanceof ApolloError
         ? await getMessageAndCodeFromApolloError(error)
         : await getMessageAndCodeFromErrorString(
-            error?.extensions?.response?.body,
+            error?.extensions?.response?.body ?? error?.message ?? error,
           );
 
-    isPerformingAction.value = false;
     submitErrors.value = errorObject.message;
   }
 };

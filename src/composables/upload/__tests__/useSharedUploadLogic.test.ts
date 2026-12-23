@@ -17,6 +17,7 @@ const uploadState = vi.hoisted(() => ({
   prefetchedUploadUrls: { value: [] as string[] },
   batchUploadError: { value: undefined as string | undefined },
   containsFileOfType: { value: {} as Record<string, boolean> },
+  standaloneFileType: { value: undefined as string | undefined },
   batchEntities: vi.fn(),
 }));
 
@@ -120,6 +121,36 @@ describe("useSharedUploadLogic - getUploadUrl for a CSV batch", () => {
     expect(uploadState.batchEntities).toHaveBeenCalledTimes(1);
   });
 
+  it.each([
+    ["is the end of another file name", "1.jpg", ["11.jpg", "1.jpg"]],
+    ["is the start of another file name", "a.tif", ["a.tif.tif", "a.tif"]],
+    ["has encoded characters", "é & 100%.jpg", ["x.jpg", "é & 100%.jpg"]],
+  ])(
+    "gives a file its own link when its name %s",
+    async (_case, name, linkedNames) => {
+      uploadState.batchEntities.mockResolvedValue({
+        links: linkedNames.map(
+          (linkedName) =>
+            `http://storage/upload-with-ticket/${encodeURIComponent(linkedName)}?id=MED-${linkedNames.indexOf(linkedName)}`,
+        ),
+      });
+
+      expect(await getUrl(name)).toContain(
+        `id=MED-${linkedNames.indexOf(name)}`,
+      );
+    },
+  );
+
+  it("rejects a file the import returned no link for, even when its name is in another link", async () => {
+    uploadState.batchEntities.mockResolvedValue({
+      links: ["http://storage/upload-with-ticket/11.jpg?id=1.jpg"],
+    });
+
+    await expect(getUrl("1.jpg")).rejects.toThrow(
+      "Could not find uploadUrl for 1.jpg",
+    );
+  });
+
   it("shows the import's own errors when the import fails", async () => {
     uploadState.batchEntities.mockResolvedValue(importErrors);
 
@@ -150,4 +181,29 @@ describe("useSharedUploadLogic - getUploadUrl for a CSV batch", () => {
     expect(error).not.toMatch(/TypeError/);
     expect(error.length).toBeGreaterThan(0);
   });
+});
+
+describe("useSharedUploadLogic - getUploadUrl for a standalone file", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    uploadState.containsFileOfType.value = {};
+    uploadState.standaloneFileType.value = "asset";
+  });
+
+  it.each(["a&type=evil.jpg", "a#1.jpg", "50%.jpg", "a+b c.jpg"])(
+    "sends the file name %s without changing the other parameters",
+    async (name) => {
+      const fetchMock = vi.fn<(url: string) => Promise<Response>>(async () => new Response('"link"'));
+      global.fetch = fetchMock as any;
+
+      await useSharedUploadLogic().getUploadUrl({ name } as any);
+
+      const url = new URL(fetchMock.mock.calls[0][0], "http://localhost");
+      expect(Object.fromEntries(url.searchParams)).toEqual({
+        filename: name,
+        type: "asset",
+      });
+      expect(url.hash).toBe("");
+    },
+  );
 });

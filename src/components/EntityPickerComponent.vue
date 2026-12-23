@@ -208,6 +208,7 @@ const {
   setCropCoordinatesKey,
   getReplaceExistingRelations,
 } = useEntityPickerModal();
+useEditMode(getEntityId());
 const useEditHelper = useEditMode(getEntityId());
 const { parseFormValuesToFormInput, getForm } = useFormHelper();
 const { getCallbackFunctions, getLibraryEntities } = useModalActions();

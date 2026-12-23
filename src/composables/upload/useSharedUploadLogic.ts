@@ -50,13 +50,16 @@ export const useSharedUploadLogic = (): {
       prefetchedUploadUrls.value = links;
     }
 
-    const fileUploadUrl = prefetchedUploadUrls.value.find((url: string) =>
-      decodeURIComponent(url).includes(file.name),
+    const fileUploadUrl = prefetchedUploadUrls.value.find(
+      (url: string) => __getFileNameFromUploadUrl(url) === file.name,
     );
     if (!fileUploadUrl)
       throw Error(`Could not find uploadUrl for ${file.name}`);
     return fileUploadUrl;
   };
+
+  const __getFileNameFromUploadUrl = (url: string): string =>
+    decodeURIComponent(url.split("?")[0].split("/").pop()!);
 
   // The import's own errors, e.g. "2) keyword 'haven' does not exist"
   const __getBatchErrorMessage = (result: unknown): string => {
@@ -76,7 +79,7 @@ export const useSharedUploadLogic = (): {
 
   const _getUploadUrlStandalone = async (file: DropzoneFile) => {
     const response = await fetch(
-      `/api/upload/single?filename=${file.name}${standaloneFileType.value ? "&type=" + standaloneFileType.value : ""}`,
+      `/api/upload/single?filename=${encodeURIComponent(file.name)}${standaloneFileType.value ? "&type=" + encodeURIComponent(standaloneFileType.value) : ""}`,
       {
         headers: { "Content-Type": "application/json" },
         method: "POST",

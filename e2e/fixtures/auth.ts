@@ -11,7 +11,7 @@ export const logIn = async (page: Page) => {
 
   await page.goto("/");
   const username = page.getByLabel("Username or email");
-  const logInButton = page.getByRole("button", { name: "Log in" });
+  const logInButton = page.getByTestId("log-in");
   await expect(username.or(logInButton)).toBeVisible();
   if (await logInButton.isVisible()) await logInButton.click();
   await username.fill(E2E_USERNAME);

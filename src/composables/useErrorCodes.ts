@@ -149,7 +149,11 @@ export const useErrorCodes = (): {
     const { setTenantInSessionStorage } = useTenant();
     const { closeAllModals } = useBaseModal();
 
-    await auth.logout();
+    try {
+      await auth.logout();
+    } catch (error) {
+      console.error("[Logout Error]", error);
+    }
     useStateManagement().clearStorage();
     setTenantInSessionStorage("");
     closeAllModals();

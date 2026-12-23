@@ -627,3 +627,83 @@ describe("useBaseLibrary – loading placeholders", () => {
     await fetching;
   });
 });
+
+describe("useBaseLibrary – failing and empty responses", () => {
+  const route = { name: "TestRoute", meta: {} } as any;
+  const answer = (Entities: unknown) => ({ data: { Entities } });
+
+  it("shows an empty list when the backend returns no results", async () => {
+    const query = vi
+      .fn()
+      .mockResolvedValue(answer({ results: [], count: 0, facets: null }));
+    const library = useBaseLibrary({ query } as any);
+
+    await library.getEntities(route);
+
+    expect(library.entities.value).toEqual([]);
+    expect(library.totalEntityCount.value).toBe(0);
+    expect(library.entitiesLoading.value).toBe(false);
+  });
+
+  it.each([
+    ["the request fails", () => Promise.reject(new Error("network"))],
+    ["the backend answers without a list", async () => answer(null)],
+  ])("stops loading and can fetch again after %s", async (_case, failure) => {
+    vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const query = vi
+      .fn()
+      .mockImplementationOnce(failure)
+      .mockResolvedValue(answer({ results: [{ id: "a" }], count: 1 }));
+    const library = useBaseLibrary({ query } as any);
+
+    await library.getEntities(route);
+    expect(library.entitiesLoading.value).toBe(false);
+
+    await library.getEntities(route);
+    expect(library.entities.value).toEqual([{ id: "a" }]);
+  });
+
+  it("does not report a request the app itself cancelled", async () => {
+    const consoleError = vi
+      .spyOn(console, "error")
+      .mockImplementation(() => undefined);
+    consoleError.mockClear();
+    const query = vi
+      .fn()
+      .mockRejectedValue(new DOMException("Aborted", "AbortError"));
+    const library = useBaseLibrary({ query } as any);
+
+    await library.getEntities(route);
+
+    expect(consoleError).not.toHaveBeenCalled();
+    expect(library.entitiesLoading.value).toBe(false);
+  });
+});
+
+describe("useBaseLibrary – single entity", () => {
+  it("holds the entity it was asked for", async () => {
+    const query = vi.fn().mockResolvedValue({ data: { Entity: { id: "a" } } });
+    const library = useBaseLibrary({ query } as any);
+
+    await library.getEntityById("asset" as any, "a");
+
+    expect(query.mock.calls[0][0].variables).toEqual({
+      id: "a",
+      type: "asset",
+    });
+    expect(library.entities.value).toEqual([{ id: "a" }]);
+  });
+
+  it("is empty and no longer loading when the entity can't be fetched", async () => {
+    const library = useBaseLibrary({
+      query: vi.fn().mockRejectedValue(new Error("403")),
+    } as any);
+    library.entities.value = [{ id: "previous" }] as any;
+    library.entitiesLoading.value = true;
+
+    await library.getEntityById("asset" as any, "a");
+
+    expect(library.entities.value).toEqual([]);
+    expect(library.entitiesLoading.value).toBe(false);
+  });
+});

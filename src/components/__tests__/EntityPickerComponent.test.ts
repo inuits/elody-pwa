@@ -1,6 +1,7 @@
 import EntityPickerComponent from "../EntityPickerComponent.vue";
 import BaseLibrary from "@/components/library/BaseLibrary.vue";
 import SearchBar from "@/components/SearchBar.vue";
+import { ref } from "vue";
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { shallowMount, flushPromises } from "@vue/test-utils";
 import { EntityPickerMode } from "@/generated-types/queries";
@@ -85,14 +86,9 @@ vi.mock("@/composables/useBaseNotification", () => ({
   }),
 }));
 
+const editModeMocks = vi.hoisted(() => ({ useEditMode: vi.fn() }));
 vi.mock("@/composables/useEdit", () => ({
-  useEditMode: () => ({
-    isEdit: false,
-    isDisabled: false,
-    clickButton: vi.fn(),
-    save: vi.fn(),
-    setSubmitFunction: vi.fn(),
-  }),
+  useEditMode: editModeMocks.useEditMode,
 }));
 
 vi.mock("@/composables/useModalActions", () => ({
@@ -123,9 +119,19 @@ const globalConfig = {
   provide: { config: { features: {} } },
 };
 
+const editState = (isEdit: unknown, isDisabled: unknown) => ({
+  isEdit,
+  isDisabled,
+  clickButton: vi.fn(),
+  save: vi.fn(),
+  setSubmitFunction: vi.fn(),
+});
+
 describe("EntityPickerComponent", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    editModeMocks.useEditMode.mockReset();
+    editModeMocks.useEditMode.mockReturnValue(editState(false, false));
     pickerModalMocks.replaceExistingRelations = false;
   });
 
@@ -155,6 +161,23 @@ describe("EntityPickerComponent", () => {
       expect(
         formHelperMocks.replaceRelationsFromSameType,
       ).not.toHaveBeenCalled();
+    });
+
+    it("saves for an entity whose edit state is created by the picker itself", async () => {
+      editModeMocks.useEditMode.mockReturnValueOnce(
+        editState(ref(false), ref(false)),
+      );
+      const wrapper = shallowMount(EntityPickerComponent, {
+        props: saveProps,
+        global: globalConfig,
+      });
+      await flushPromises();
+      wrapper
+        .findComponent(BaseLibrary)
+        .vm.$emit("confirm-selection", selected);
+      await flushPromises();
+
+      expect(formHelperMocks.addRelations).toHaveBeenCalledTimes(1);
     });
 
     it("swaps via replaceRelationsFromSameType when replaceExistingRelations is true", async () => {

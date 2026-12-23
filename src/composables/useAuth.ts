@@ -5,6 +5,7 @@ import { useApp } from "@/composables/useApp";
 import { useStateManagement } from "@/composables/useStateManagement";
 import useTenant from "@/composables/useTenant";
 import { useBaseModal } from "@/composables/useBaseModal";
+import { useBaseNotification } from "@/composables/useBaseNotification";
 import {
   type BaseEntity,
   GetElodyUserDocument,
@@ -18,6 +19,7 @@ export const useAuth = () => {
   const { setTenantInSessionStorage } = useTenant();
   const { clearStorage } = useStateManagement();
   const { closeAllModals } = useBaseModal();
+  const { displayErrorNotification } = useBaseNotification();
 
   apolloClient
     .query({ query: GetElodyUserDocument })
@@ -48,10 +50,13 @@ export const useAuth = () => {
 
   const performLogout = async (): Promise<void> => {
     try {
-      await auth.logout();
-      clearStorage();
-      setTenantInSessionStorage("");
-      closeAllModals();
+      try {
+        await auth.logout();
+      } finally {
+        clearStorage();
+        setTenantInSessionStorage("");
+        closeAllModals();
+      }
 
       if (route.meta.requiresAuth) {
         await auth.redirectToLogin();
@@ -60,6 +65,10 @@ export const useAuth = () => {
       await initApp(auth, config);
     } catch (error) {
       console.error("[Logout Error]", error);
+      displayErrorNotification(
+        "notifications.errors.generic.title",
+        "notifications.errors.generic.description",
+      );
     }
   };
 

@@ -320,6 +320,20 @@ describe("useErrorCodes", () => {
       },
     );
 
+    it("should end the session locally when the logout request fails", async () => {
+      vi.spyOn(console, "error").mockImplementationOnce(() => undefined);
+      sharedMocks.logout.mockRejectedValueOnce(new Error("network"));
+
+      await errorCodes.handleGraphqlError(createMockGraphQLError("R1001"));
+
+      expect(sharedMocks.clearStorage).toHaveBeenCalled();
+      expect(sharedMocks.setTenantInSessionStorage).toHaveBeenCalledWith("");
+      expect(sharedMocks.closeAllModals).toHaveBeenCalled();
+      expect(sharedMocks.setPageStatus).toHaveBeenCalledWith(
+        PageStatus.Unauthorized,
+      );
+    });
+
     it.each([
       ["R1003", ErrorCodeType.Read],
       ["R1004", ErrorCodeType.Read],

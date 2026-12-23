@@ -49,12 +49,14 @@ const useDynamicForm = () => {
     entity: EntityInput,
   ): Promise<any> => {
     isPerformingAction.value = true;
-    const submitResult = await apolloClient.mutate({
-      mutation: queryDocument,
-      variables: { entity, tenantId: selectedTenant.value },
-    });
-    isPerformingAction.value = false;
-    return submitResult;
+    try {
+      return await apolloClient.mutate({
+        mutation: queryDocument,
+        variables: { entity, tenantId: selectedTenant.value },
+      });
+    } finally {
+      isPerformingAction.value = false;
+    }
   };
 
   const performDownloadAction = async (
