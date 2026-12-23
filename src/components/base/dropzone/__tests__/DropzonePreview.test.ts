@@ -20,6 +20,16 @@ describe("DropzonePreview row template", () => {
     expect(getWrapper().find("[data-dz-size]").exists()).toBe(true);
   });
 
+  it("wraps long file names in the name and messages, so the bin stays in view", () => {
+    const wrapper = getWrapper();
+    expect(wrapper.find("[data-dz-file-preview]").classes()).toContain(
+      "wrap-anywhere",
+    );
+    expect(wrapper.find("[data-dz-name]").classes()).not.toContain(
+      "break-words",
+    );
+  });
+
   it("announces a row's errors", () => {
     expect(
       getWrapper().find(".error-message-container").attributes("role"),
