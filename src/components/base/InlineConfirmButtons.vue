@@ -1,6 +1,7 @@
 <template>
   <div class="flex justify-between pt-8">
     <BaseButtonNew
+      class="w-auto!"
       :label="confirmLabel"
       :button-style="confirmButtonStyle ?? 'danger'"
       :button-size="confirmButtonSize ?? 'sm'"
@@ -8,6 +9,7 @@
       @click="emit('confirm')"
     />
     <BaseButtonNew
+      class="w-auto!"
       :label="cancelLabel"
       :button-style="cancelButtonStyle ?? 'secondary'"
       :button-size="cancelButtonSize ?? 'sm'"
