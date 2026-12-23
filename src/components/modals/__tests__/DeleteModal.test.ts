@@ -75,6 +75,7 @@ const mountModal = async ({
   optedIn = true,
   types = ["mediafile"],
   linkedCount = 22,
+  listLoaded = true,
 } = {}) => {
   modalInfo.deleteQueryOptions = {
     deleteEntityLabel: "asset",
@@ -88,9 +89,10 @@ const mountModal = async ({
       renderStubDefaultSlot: true,
     },
   });
-  wrapper
-    .findComponent({ name: "EntityPickerComponent" })
-    .vm.$emit("entitiesUpdated", linkedCount);
+  if (listLoaded)
+    wrapper
+      .findComponent({ name: "EntityPickerComponent" })
+      .vm.$emit("entitiesUpdated", linkedCount);
   await flushPromises();
   return wrapper;
 };
@@ -136,5 +138,23 @@ describe("DeleteModal linked mediafiles", () => {
   it("offers no option when the client did not opt in", async () => {
     const wrapper = await mountModal({ optedIn: false });
     expect(checkbox(wrapper).exists()).toBe(false);
+  });
+
+  it.each([
+    ["blocks confirming until the list has loaded", { listLoaded: false }, true],
+    ["allows confirming once the list has loaded", {}, false],
+    ["allows confirming when the list is empty", { linkedCount: 0 }, false],
+    [
+      "never blocks a client that did not opt in",
+      { optedIn: false, listLoaded: false },
+      false,
+    ],
+  ])("%s", async (_, options, disabled) => {
+    const wrapper = await mountModal(options);
+    expect(
+      wrapper
+        .findComponent({ name: "InlineConfirmButtons" })
+        .props("confirmDisabled"),
+    ).toBe(disabled);
   });
 });

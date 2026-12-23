@@ -99,6 +99,9 @@
           :confirm-label="deleteConfirmLabel"
           :cancel-label="deleteCancelLabel"
           :confirm-loading="isDeleting"
+          :confirm-disabled="
+            offersLinkedMediafiles && numberOfRelatedEntities === undefined
+          "
           @confirm="deleteButtonClicked"
           @cancel="closeModal(TypeModals.Delete)"
         />
@@ -160,15 +163,18 @@ const deleteQueryOptions = ref<DeleteQueryOptions | undefined>(undefined);
 const numberOfBlockingQueryEntities = ref<number | undefined>(undefined);
 const numberOfRelatedEntities = ref<number | undefined>(undefined);
 const deleteLinkedMediafiles = ref<boolean>(false);
-const canDeleteLinkedMediafiles = computed<boolean>(() => {
+const offersLinkedMediafiles = computed<boolean>(() => {
   const relatedTypes = deleteQueryOptions.value?.customQueryEntityTypes ?? [];
   return (
     !!config?.features?.deleteLinkedMediafilesByDefault &&
-    !!numberOfRelatedEntities.value &&
+    !!deleteQueryOptions.value?.customQueryDeleteRelations &&
     relatedTypes.length > 0 &&
     relatedTypes.every((type) => type === Entitytyping.Mediafile)
   );
 });
+const canDeleteLinkedMediafiles = computed<boolean>(
+  () => offersLinkedMediafiles.value && !!numberOfRelatedEntities.value,
+);
 const parentId = computed(() => getParentId());
 const parentEntityTitle = ref<string | undefined>(undefined);
 

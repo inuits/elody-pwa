@@ -32,7 +32,7 @@
     <div class="flex justify-between mt-4">
       <div>
         <BaseButtonNew
-          :disabled="isDeleting"
+          :disabled="isDeleting || isAwaitingOptions"
           :label="
             t('confirm.delete-entities.confirm', { type: getCurrentRouteTitle })
           "
@@ -96,6 +96,13 @@ const { isBusy: isDeleting, run } = useAsyncAction();
 const modal = computed(() => {
   return getModalInfo(TypeModals.BulkOperationsDeleteEntities);
 });
+
+const isAwaitingOptions = computed<boolean>(
+  () =>
+    !!config?.features?.deleteLinkedMediafilesByDefault &&
+    !!modal.value.formQuery &&
+    !form.value,
+);
 
 const options = ref<{ isSelected: boolean; key: DropdownOption }[]>([]);
 const configuredRouteTitle = ref<string | undefined>(undefined);

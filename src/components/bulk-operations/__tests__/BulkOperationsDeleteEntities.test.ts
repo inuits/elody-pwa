@@ -1,5 +1,5 @@
-import { mount, flushPromises } from "@vue/test-utils";
-import { describe, it, expect, vi, beforeEach } from "vitest";
+import { enableAutoUnmount, mount, flushPromises } from "@vue/test-utils";
+import { afterEach, describe, it, expect, vi, beforeEach } from "vitest";
 import { ref } from "vue";
 import BulkOperationsDeleteEntities from "../BulkOperationsDeleteEntities.vue";
 
@@ -72,8 +72,13 @@ const confirmDelete = async (features = {}) => {
   await flushPromises();
 };
 
+enableAutoUnmount(afterEach);
+
 describe("BulkOperationsDeleteEntities", () => {
-  beforeEach(() => vi.clearAllMocks());
+  beforeEach(() => {
+    vi.clearAllMocks();
+    formQuery.value = undefined;
+  });
 
   it("claims no success when the delete was blocked", async () => {
     deleteEntities.mockResolvedValue(false);
@@ -114,6 +119,27 @@ describe("BulkOperationsDeleteEntities", () => {
       expect(deleteEntities.mock.lastCall![1]).toEqual({
         deleteEntities: { deleteMediafiles },
       });
+    },
+  );
+
+  it.each([
+    [{ deleteLinkedMediafilesByDefault: true }, true],
+    [{}, false],
+  ])(
+    "blocks confirming while the options load only when the client opted in (%o)",
+    async (features, disabled) => {
+      formQuery.value = "GetBulkRemovingAssetsForm";
+      form.value = undefined;
+      mocks.config.features = features;
+
+      const wrapper = mount(BulkOperationsDeleteEntities, {
+        global: { stubs: { SpinnerLoader: true, BaseInputCheckbox: true } },
+      });
+      await flushPromises();
+
+      expect(
+        wrapper.findAllComponents({ name: "BaseButtonNew" })[0].props("disabled"),
+      ).toBe(disabled);
     },
   );
 });

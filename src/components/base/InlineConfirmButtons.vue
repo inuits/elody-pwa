@@ -6,6 +6,7 @@
       :button-style="confirmButtonStyle ?? 'danger'"
       :button-size="confirmButtonSize ?? 'sm'"
       :loading="confirmLoading"
+      :disabled="confirmDisabled"
       @click="emit('confirm')"
     />
     <BaseButtonNew
@@ -34,6 +35,7 @@ defineProps<{
   confirmButtonSize?: ButtonSize;
   cancelButtonSize?: ButtonSize;
   confirmLoading?: boolean;
+  confirmDisabled?: boolean;
 }>();
 
 const emit = defineEmits<{
