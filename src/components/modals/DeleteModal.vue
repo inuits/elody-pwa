@@ -68,6 +68,14 @@
               ])
             }}
           </div>
+          <BaseInputCheckbox
+            v-if="canDeleteLinkedMediafiles"
+            v-model="deleteLinkedMediafiles"
+            class="my-1"
+            :label="translatedDeleteRelationsLabel"
+            :item="{ id: 'deleteMediafiles' }"
+            ignore-bulk-operations
+          />
           <entity-picker-component
             :entity-uuid="parentId"
             :accepted-types="deleteQueryOptions.customQueryEntityTypes"
@@ -102,6 +110,7 @@
 <script setup lang="ts">
 import type { ApolloClient } from "@apollo/client/core";
 import EntityPickerComponent from "@/components/EntityPickerComponent.vue";
+import BaseInputCheckbox from "@/components/base/BaseInputCheckbox.vue";
 import InlineConfirmButtons from "@/components/base/InlineConfirmButtons.vue";
 import { useI18n } from "vue-i18n";
 import { ref, watch, inject, computed } from "vue";
@@ -150,6 +159,16 @@ const modalOpenend = ref<boolean>(false);
 const deleteQueryOptions = ref<DeleteQueryOptions | undefined>(undefined);
 const numberOfBlockingQueryEntities = ref<number | undefined>(undefined);
 const numberOfRelatedEntities = ref<number | undefined>(undefined);
+const deleteLinkedMediafiles = ref<boolean>(false);
+const canDeleteLinkedMediafiles = computed<boolean>(() => {
+  const relatedTypes = deleteQueryOptions.value?.customQueryEntityTypes ?? [];
+  return (
+    !!config?.features?.deleteLinkedMediafilesByDefault &&
+    !!numberOfRelatedEntities.value &&
+    relatedTypes.length > 0 &&
+    relatedTypes.every((type) => type === Entitytyping.Mediafile)
+  );
+});
 const parentId = computed(() => getParentId());
 const parentEntityTitle = ref<string | undefined>(undefined);
 
@@ -215,6 +234,8 @@ const cleanupAfterDeletion = async () => {
 const deleteButtonClicked = () =>
   run(async () => {
     await deleteSelectedItems();
+    const deleteMediafiles =
+      canDeleteLinkedMediafiles.value && deleteLinkedMediafiles.value;
     const callbackFunctions = getCallbackFunctions() ?? [];
     setCallbackFunctions(undefined);
     for (const callback of callbackFunctions) {
@@ -223,7 +244,7 @@ const deleteButtonClicked = () =>
       // cleanup below navigates away. One failing callback must not strand the
       // modal open with the entity already deleted, so cleanup still runs.
       try {
-        await callback();
+        await callback(deleteMediafiles);
       } catch (error) {
         console.error("Delete callback failed:", error);
       }
@@ -260,6 +281,7 @@ watch(
     parentEntityTitle.value = getInformationForDelete()?.title;
     numberOfBlockingQueryEntities.value = undefined;
     numberOfRelatedEntities.value = undefined;
+    deleteLinkedMediafiles.value = true;
     deleteQueryOptions.value = getModalInfo(
       TypeModals.Delete,
     ).deleteQueryOptions;

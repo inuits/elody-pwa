@@ -6,6 +6,9 @@ const confirm = vi.fn().mockResolvedValue("cancel");
 const deleteEntities = vi.fn();
 const displaySuccessNotification = vi.fn();
 const push = vi.fn();
+const openModal = vi.fn();
+const initializeGeneralProperties = vi.fn();
+const modalDeleteQueryOptions = ref<object | undefined>(undefined);
 
 vi.mock("vue-i18n", () => ({
   useI18n: () => ({
@@ -27,12 +30,12 @@ vi.mock("@/composables/usePageInfo", () => ({
   usePageInfo: () => ({ pageInfo: ref({}), previousPageInfo: ref({}), cleanupPreviousPageInfoById: vi.fn() }),
 }));
 vi.mock("@/composables/useBaseModal", () => ({
-  useBaseModal: () => ({ closeModal: vi.fn(), openModal: vi.fn(), deleteQueryOptions: ref(undefined) }),
+  useBaseModal: () => ({ closeModal: vi.fn(), openModal, deleteQueryOptions: modalDeleteQueryOptions }),
 }));
 vi.mock("@/composables/useBulkOperations", () => ({ useBulkOperations: () => ({ dequeueItemForBulkProcessing: vi.fn() }) }));
 vi.mock("@/composables/useTenant", () => ({ default: () => ({ getTenants: vi.fn() }) }));
 vi.mock("@/composables/useModalActions", () => ({
-  useModalActions: () => ({ initializeGeneralProperties: vi.fn(), initializePropertiesForDeletion: vi.fn() }),
+  useModalActions: () => ({ initializeGeneralProperties, initializePropertiesForDeletion: vi.fn() }),
 }));
 vi.mock("@/composables/useConfirmModal", () => ({ useConfirmModal: () => ({ confirm }) }));
 vi.mock("@/composables/useDeleteEntities", () => ({ useDeleteEntities: () => ({ deleteEntities }) }));
@@ -77,4 +80,26 @@ describe("DeleteButton delete", () => {
     expect(displaySuccessNotification).not.toHaveBeenCalled();
     expect(push).not.toHaveBeenCalled();
   });
+
+  it.each([true, false])(
+    "sends the delete modal's mediafile choice (%s) in the shape the mutation expects",
+    async (deleteMediafiles) => {
+      modalDeleteQueryOptions.value = { deleteEntityLabel: "asset" };
+      deleteEntities.mockResolvedValueOnce(false);
+      const wrapper = shallowMount(DeleteButton, {
+        global: { provide: { config: {}, entityFormData: { id: "m1" } } },
+      });
+
+      await wrapper.findComponent({ name: "BaseButtonNew" }).vm.$emit("click");
+      await flushPromises();
+      const [deleteEntity] = initializeGeneralProperties.mock.lastCall![3];
+      await deleteEntity(deleteMediafiles);
+      modalDeleteQueryOptions.value = undefined;
+
+      expect(deleteEntities).toHaveBeenLastCalledWith(
+        [{ id: "m1", type: "manifestation_music" }],
+        { deleteEntities: { deleteMediafiles } },
+      );
+    },
+  );
 });

@@ -86,7 +86,7 @@ const deleteEntity = (deleteMediafiles: boolean = false) =>
     if (context) dequeueItemForBulkProcessing(context, id);
 
     const isDeleted = await deleteEntities([{ id, type }], {
-      deleteMediafiles,
+      deleteEntities: { deleteMediafiles },
     });
 
     if (isDeleted) {

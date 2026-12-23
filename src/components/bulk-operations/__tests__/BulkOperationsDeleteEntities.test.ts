@@ -7,7 +7,17 @@ const deleteEntities = vi.fn();
 const displaySuccessNotification = vi.fn();
 const closeModal = vi.fn();
 const dequeueAllItemsForBulkProcessing = vi.fn();
+const formQuery = ref<string | undefined>(undefined);
+const form = ref<object | undefined>(undefined);
 
+const mocks = vi.hoisted(() => ({
+  config: { features: {} as Record<string, boolean> },
+}));
+
+vi.mock("vue", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("vue")>();
+  return { ...actual, inject: () => mocks.config };
+});
 vi.mock("vue-i18n", () => ({ useI18n: () => ({ t: (key: string) => key }) }));
 vi.mock("@/main", () => ({ router: {} }));
 vi.mock("@/helpers", () => ({ goToEntityPageById: vi.fn() }));
@@ -23,7 +33,7 @@ vi.mock("@/composables/useBaseNotification", () => ({
 vi.mock("@/composables/useBaseModal", () => ({
   useBaseModal: () => ({
     closeModal,
-    getModalInfo: () => ({ open: true, context: "functions" }),
+    getModalInfo: () => ({ open: true, context: "functions", formQuery: formQuery.value }),
   }),
 }));
 vi.mock("@/composables/useBulkOperations", () => ({
@@ -42,7 +52,7 @@ vi.mock("@/composables/useDeleteEntities", () => ({
   useDeleteEntities: () => ({
     deleteEntities,
     getDeletionForm: vi.fn(),
-    form: ref(undefined),
+    form,
   }),
 }));
 vi.mock("@/composables/useAsyncAction", () => ({
@@ -52,10 +62,12 @@ vi.mock("@/composables/useAsyncAction", () => ({
   }),
 }));
 
-const confirmDelete = async () => {
+const confirmDelete = async (features = {}) => {
+  mocks.config.features = features;
   const wrapper = mount(BulkOperationsDeleteEntities, {
     global: { stubs: { SpinnerLoader: true, BaseInputCheckbox: true } },
   });
+  await flushPromises();
   await wrapper.findAllComponents({ name: "BaseButtonNew" })[0].vm.$emit("click");
   await flushPromises();
 };
@@ -81,4 +93,27 @@ describe("BulkOperationsDeleteEntities", () => {
     expect(displaySuccessNotification).toHaveBeenCalled();
     expect(dequeueAllItemsForBulkProcessing).toHaveBeenCalled();
   });
+
+  it.each([
+    [{ deleteLinkedMediafilesByDefault: true }, true],
+    [{}, false],
+  ])(
+    "preselects the linked mediafiles only when the client opted in (%o)",
+    async (features, deleteMediafiles) => {
+      formQuery.value = "GetBulkRemovingAssetsForm";
+      form.value = {
+        label: "label",
+        inputField: {
+          options: [{ label: "mediafiles", value: "deleteMediafiles" }],
+        },
+      };
+      deleteEntities.mockResolvedValue(false);
+
+      await confirmDelete(features);
+
+      expect(deleteEntities.mock.lastCall![1]).toEqual({
+        deleteEntities: { deleteMediafiles },
+      });
+    },
+  );
 });
