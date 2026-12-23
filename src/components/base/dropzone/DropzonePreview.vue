@@ -3,11 +3,11 @@
     <div
       data-dz-file-preview
       ref="dropzonePreview"
-      class="dz-file-preview border border-border-subtle rounded-md w-full mb-2 hover:bg-surface-row-hover relative"
+      class="dz-file-preview border border-border-subtle rounded-md w-full mb-2 hover:bg-surface-row-hover relative wrap-anywhere"
     >
-      <div class="flex flex-row p-3">
+      <div class="flex flex-row items-center p-3">
         <div
-          class="flex justify-center items-center bg-chip-neutral-bg rounded-lg w-10 h-8 mt-1 mr-2"
+          class="flex shrink-0 justify-center items-center bg-chip-neutral-bg rounded-lg w-10 h-8 mr-2"
         >
           <unicon
             :name="Unicons.Image.name"
@@ -16,8 +16,8 @@
           />
         </div>
 
-        <div class="dz-filename text-table mt-2 ml-6 pr-6 w-full">
-          <span class="break-words text-text-body" data-dz-name></span>
+        <div class="dz-filename text-table ml-6 pr-6 w-full">
+          <span class="text-text-body" data-dz-name></span>
           <span
             class="ml-2 text-text-light [&_strong]:font-normal [&_strong]:text-current"
             data-dz-size
@@ -33,7 +33,7 @@
             data-dz-remove
             :aria-label="$t('upload-fields.remove-file')"
             :title="$t('upload-fields.remove-file')"
-            class="cursor-pointer flex justify-center items-center bg-chip-neutral-bg rounded-lg w-10 h-8 mt-1 mr-2"
+            class="cursor-pointer flex justify-center items-center bg-chip-neutral-bg rounded-lg w-10 h-8"
           >
             <unicon :name="Unicons.Trash.name" height="14" />
           </button>
