@@ -68,6 +68,14 @@
               ])
             }}
           </div>
+          <BaseInputCheckbox
+            v-if="canDeleteLinkedMediafiles"
+            v-model="deleteLinkedMediafiles"
+            class="my-1"
+            :label="translatedDeleteRelationsLabel"
+            :item="{ id: 'deleteMediafiles' }"
+            ignore-bulk-operations
+          />
           <entity-picker-component
             :entity-uuid="parentId"
             :accepted-types="deleteQueryOptions.customQueryEntityTypes"
@@ -91,6 +99,9 @@
           :confirm-label="deleteConfirmLabel"
           :cancel-label="deleteCancelLabel"
           :confirm-loading="isDeleting"
+          :confirm-disabled="
+            offersLinkedMediafiles && numberOfRelatedEntities === undefined
+          "
           @confirm="deleteButtonClicked"
           @cancel="closeModal(TypeModals.Delete)"
         />
@@ -102,6 +113,7 @@
 <script setup lang="ts">
 import type { ApolloClient } from "@apollo/client/core";
 import EntityPickerComponent from "@/components/EntityPickerComponent.vue";
+import BaseInputCheckbox from "@/components/base/BaseInputCheckbox.vue";
 import InlineConfirmButtons from "@/components/base/InlineConfirmButtons.vue";
 import { useI18n } from "vue-i18n";
 import { ref, watch, inject, computed } from "vue";
@@ -120,6 +132,7 @@ import {
 import { useEditMode } from "@/composables/useEdit";
 import { useRouter } from "vue-router";
 import { useBaseNotification } from "@/composables/useBaseNotification";
+import { useEntityPageConfig } from "@/composables/useEntityPageConfig";
 import { usePageInfo } from "@/composables/usePageInfo";
 import useTenant from "@/composables/useTenant";
 import { apolloClient } from "@/main";
@@ -143,6 +156,7 @@ const router = useRouter();
 const { pageInfo, previousPageInfo, cleanupPreviousPageInfoById } =
   usePageInfo();
 const { deleteEntities } = useDeleteEntities();
+const { deleteLinkedMediafilesByDefault } = useEntityPageConfig();
 const { displaySuccessNotification } = useBaseNotification();
 const { isBusy: isDeleting, run } = useAsyncAction();
 
@@ -150,6 +164,19 @@ const modalOpenend = ref<boolean>(false);
 const deleteQueryOptions = ref<DeleteQueryOptions | undefined>(undefined);
 const numberOfBlockingQueryEntities = ref<number | undefined>(undefined);
 const numberOfRelatedEntities = ref<number | undefined>(undefined);
+const deleteLinkedMediafiles = ref<boolean>(false);
+const offersLinkedMediafiles = computed<boolean>(() => {
+  const relatedTypes = deleteQueryOptions.value?.customQueryEntityTypes ?? [];
+  return (
+    deleteLinkedMediafilesByDefault.value &&
+    !!deleteQueryOptions.value?.customQueryDeleteRelations &&
+    relatedTypes.length > 0 &&
+    relatedTypes.every((type) => type === Entitytyping.Mediafile)
+  );
+});
+const canDeleteLinkedMediafiles = computed<boolean>(
+  () => offersLinkedMediafiles.value && !!numberOfRelatedEntities.value,
+);
 const parentId = computed(() => getParentId());
 const parentEntityTitle = ref<string | undefined>(undefined);
 
@@ -215,6 +242,8 @@ const cleanupAfterDeletion = async () => {
 const deleteButtonClicked = () =>
   run(async () => {
     await deleteSelectedItems();
+    const deleteMediafiles =
+      canDeleteLinkedMediafiles.value && deleteLinkedMediafiles.value;
     const callbackFunctions = getCallbackFunctions() ?? [];
     setCallbackFunctions(undefined);
     for (const callback of callbackFunctions) {
@@ -223,7 +252,7 @@ const deleteButtonClicked = () =>
       // cleanup below navigates away. One failing callback must not strand the
       // modal open with the entity already deleted, so cleanup still runs.
       try {
-        await callback();
+        await callback(deleteMediafiles);
       } catch (error) {
         console.error("Delete callback failed:", error);
       }
@@ -260,6 +289,7 @@ watch(
     parentEntityTitle.value = getInformationForDelete()?.title;
     numberOfBlockingQueryEntities.value = undefined;
     numberOfRelatedEntities.value = undefined;
+    deleteLinkedMediafiles.value = true;
     deleteQueryOptions.value = getModalInfo(
       TypeModals.Delete,
     ).deleteQueryOptions;

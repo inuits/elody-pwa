@@ -2,6 +2,7 @@ import { useMutation } from "@vue/apollo-composable";
 import {
   Collection,
   BulkDeleteEntitiesDocument,
+  type DeleteEntitiesInput,
   Entitytyping,
   type BulkDeleteEntitiesMutation,
 } from "@/generated-types/queries";
@@ -39,7 +40,7 @@ export const useDeleteEntities = () => {
 
   const deleteEntities = async (
     items: InBulkProcessableItem[] | { id: string; type: string }[],
-    linkedEntitiesToRemove: { [key: string]: boolean } | undefined = {},
+    linkedEntitiesToRemove: { deleteEntities?: DeleteEntitiesInput } = {},
     skipItemsWithRelationDuringBulkDelete: string[] | undefined = undefined,
   ) => {
     if (items.length === 0) return;

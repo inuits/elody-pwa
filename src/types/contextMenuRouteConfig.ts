@@ -100,6 +100,7 @@ export type EntityConfig = {
   actions?: ContextMenuActionRouteConfig[];
   hasEditMetadataButton?: boolean;
   deleteButton?: EntityButtonConfig | ToggleEntityButtonConfig | false;
+  deleteLinkedMediafilesByDefault?: boolean;
   trackSeen?: boolean;
   seenActivityKey?: string;
   seenDisplay?: SeenDisplay;

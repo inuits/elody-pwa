@@ -70,6 +70,10 @@ export const useEntityPageConfig = () => {
     EntityButtonConfig | ToggleEntityButtonConfig | false | undefined
   >(() => entityConfig.value?.deleteButton);
 
+  const deleteLinkedMediafilesByDefault = computed<boolean>(
+    () => entityConfig.value?.deleteLinkedMediafilesByDefault === true,
+  );
+
   const trackSeen = computed<boolean>(
     () => entityConfig.value?.trackSeen === true,
   );
@@ -98,6 +102,7 @@ export const useEntityPageConfig = () => {
     hasEditMetadataButton,
     hasEditMetadataButtonForType,
     deleteButton,
+    deleteLinkedMediafilesByDefault,
     trackSeen,
     seenTracking,
     seenTrackingForType,
