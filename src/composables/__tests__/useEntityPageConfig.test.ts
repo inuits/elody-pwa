@@ -53,6 +53,19 @@ describe("useEntityPageConfig", () => {
     mockRegisteredRoutes.value = [];
   });
 
+  it.each([
+    [{ production: { deleteLinkedMediafilesByDefault: true } }, true],
+    [{ venue: { deleteLinkedMediafilesByDefault: true } }, false],
+    [undefined, false],
+  ])(
+    "deletes linked mediafiles by default only for the type that sets it (%o)",
+    (entityPageConfig, expected) => {
+      mockRoute.value.meta = { entityPageConfig };
+      const { deleteLinkedMediafilesByDefault } = useEntityPageConfig();
+      expect(deleteLinkedMediafilesByDefault.value).toBe(expected);
+    },
+  );
+
   describe("actions", () => {
     it("returns empty array when no entityPageConfig on route", () => {
       mockRoute.value.meta = {};

@@ -9,17 +9,14 @@ const modalInfo = {
   deleteQueryOptions: {} as Record<string, unknown>,
 };
 
-const mocks = vi.hoisted(() => ({
-  config: { features: {} as Record<string, boolean> },
-}));
+const deleteLinkedMediafilesByDefault = ref(false);
 
-vi.mock("vue", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("vue")>();
-  return { ...actual, inject: () => mocks.config };
-});
 vi.mock("vue-i18n", () => ({ useI18n: () => ({ t: (key: string) => key }) }));
 vi.mock("vue-router", () => ({ useRouter: () => ({ push: vi.fn() }) }));
 vi.mock("@/main", () => ({ apolloClient: {} }));
+vi.mock("@/composables/useEntityPageConfig", () => ({
+  useEntityPageConfig: () => ({ deleteLinkedMediafilesByDefault }),
+}));
 vi.mock("@/composables/useBaseModal", () => ({
   useBaseModal: () => ({ closeModal: vi.fn(), getModalInfo: () => modalInfo }),
 }));
@@ -83,7 +80,7 @@ const mountModal = async ({
     customQueryDeleteRelations: "GetAssetDeleteQuery",
     customQueryEntityTypes: types,
   };
-  mocks.config.features = { deleteLinkedMediafilesByDefault: optedIn };
+  deleteLinkedMediafilesByDefault.value = optedIn;
   const wrapper = shallowMount(DeleteModal, {
     global: {
       renderStubDefaultSlot: true,
@@ -108,7 +105,7 @@ const confirm = async (wrapper: Awaited<ReturnType<typeof mountModal>>) => {
 describe("DeleteModal linked mediafiles", () => {
   beforeEach(() => vi.clearAllMocks());
 
-  it("deletes the linked mediafiles by default when the client opted in", async () => {
+  it("deletes the linked mediafiles by default when the entity type opted in", async () => {
     const wrapper = await mountModal();
     expect(checkbox(wrapper).props("modelValue")).toBe(true);
     await confirm(wrapper);
@@ -123,7 +120,7 @@ describe("DeleteModal linked mediafiles", () => {
   });
 
   it.each([
-    ["the client did not opt in", { optedIn: false }],
+    ["the entity type did not opt in", { optedIn: false }],
     [
       "the related entities are not only mediafiles",
       { types: ["asset", "mediafile"] },
@@ -135,7 +132,7 @@ describe("DeleteModal linked mediafiles", () => {
     expect(callback).toHaveBeenCalledWith(false);
   });
 
-  it("offers no option when the client did not opt in", async () => {
+  it("offers no option when the entity type did not opt in", async () => {
     const wrapper = await mountModal({ optedIn: false });
     expect(checkbox(wrapper).exists()).toBe(false);
   });
@@ -145,7 +142,7 @@ describe("DeleteModal linked mediafiles", () => {
     ["allows confirming once the list has loaded", {}, false],
     ["allows confirming when the list is empty", { linkedCount: 0 }, false],
     [
-      "never blocks a client that did not opt in",
+      "never blocks an entity type that did not opt in",
       { optedIn: false, listLoaded: false },
       false,
     ],

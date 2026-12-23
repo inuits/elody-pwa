@@ -132,6 +132,7 @@ import {
 import { useEditMode } from "@/composables/useEdit";
 import { useRouter } from "vue-router";
 import { useBaseNotification } from "@/composables/useBaseNotification";
+import { useEntityPageConfig } from "@/composables/useEntityPageConfig";
 import { usePageInfo } from "@/composables/usePageInfo";
 import useTenant from "@/composables/useTenant";
 import { apolloClient } from "@/main";
@@ -155,6 +156,7 @@ const router = useRouter();
 const { pageInfo, previousPageInfo, cleanupPreviousPageInfoById } =
   usePageInfo();
 const { deleteEntities } = useDeleteEntities();
+const { deleteLinkedMediafilesByDefault } = useEntityPageConfig();
 const { displaySuccessNotification } = useBaseNotification();
 const { isBusy: isDeleting, run } = useAsyncAction();
 
@@ -166,7 +168,7 @@ const deleteLinkedMediafiles = ref<boolean>(false);
 const offersLinkedMediafiles = computed<boolean>(() => {
   const relatedTypes = deleteQueryOptions.value?.customQueryEntityTypes ?? [];
   return (
-    !!config?.features?.deleteLinkedMediafilesByDefault &&
+    deleteLinkedMediafilesByDefault.value &&
     !!deleteQueryOptions.value?.customQueryDeleteRelations &&
     relatedTypes.length > 0 &&
     relatedTypes.every((type) => type === Entitytyping.Mediafile)

@@ -32,7 +32,7 @@
     <div class="flex justify-between mt-4">
       <div>
         <BaseButtonNew
-          :disabled="isDeleting || isAwaitingOptions"
+          :disabled="isDeleting"
           :label="
             t('confirm.delete-entities.confirm', { type: getCurrentRouteTitle })
           "
@@ -59,7 +59,7 @@
 <script lang="ts" setup>
 import BaseButtonNew from "@/components/base/BaseButtonNew.vue";
 import { useI18n } from "vue-i18n";
-import { watch, computed, inject, ref } from "vue";
+import { watch, computed, ref } from "vue";
 import { router } from "@/main";
 import {
   DamsIcons,
@@ -82,7 +82,6 @@ import { goToEntityPageById } from "@/helpers";
 import SpinnerLoader from "@/components/SpinnerLoader.vue";
 
 const { t } = useI18n();
-const config: any = inject("config");
 const { displaySuccessNotification, displayErrorNotification } =
   useBaseNotification();
 const { dequeueAllItemsForBulkProcessing, getEnqueuedItems } =
@@ -97,13 +96,6 @@ const modal = computed(() => {
   return getModalInfo(TypeModals.BulkOperationsDeleteEntities);
 });
 
-const isAwaitingOptions = computed<boolean>(
-  () =>
-    !!config?.features?.deleteLinkedMediafilesByDefault &&
-    !!modal.value.formQuery &&
-    !form.value,
-);
-
 const options = ref<{ isSelected: boolean; key: DropdownOption }[]>([]);
 const configuredRouteTitle = ref<string | undefined>(undefined);
 
@@ -111,9 +103,7 @@ const normalizeOptions = (
   options: DropdownOption[],
 ): { isSelected: boolean; key: DropdownOption }[] => {
   return options.map((item: DropdownOption) => ({
-    isSelected:
-      item.value === "deleteMediafiles" &&
-      !!config?.features?.deleteLinkedMediafilesByDefault,
+    isSelected: false,
     key: item,
   }));
 };
