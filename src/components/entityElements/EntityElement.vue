@@ -142,10 +142,10 @@ import EntityElementComments from "@/components/entityElements/comments/EntityEl
 
 import { computed, watch } from "vue";
 import { useEditMode } from "@/composables/useEdit";
+import { isDisplayConditionMet } from "@/composables/displayCondition";
 import { useRoute } from "vue-router";
 
 import type {
-  DisplayCondition,
   Entity,
   EntityListElement,
   Entitytyping,
@@ -227,15 +227,10 @@ const elements = computed<Elements[]>(() => {
 
 const isElementVisible = (element: Elements): boolean => {
   if (element.__typename !== "EntityListElement") return true;
-  const condition = (element as EntityListElement).displayCondition as
-    | DisplayCondition
-    | undefined;
-  if (!condition?.key) return true;
-  if (condition.value)
-    return (
-      String(props.entityMetadata?.[condition.key]) === String(condition.value)
-    );
-  return props.entityRelations?.[condition.key] !== undefined;
+  return isDisplayConditionMet((element as EntityListElement).displayCondition, {
+    metadata: props.entityMetadata,
+    relations: props.entityRelations,
+  });
 };
 
 const getCollapsedStateForElement = (element: object): boolean => {

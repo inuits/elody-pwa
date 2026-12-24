@@ -82,4 +82,27 @@ describe("EntityHistoryWindow panels", () => {
 
     expect(renderedPanelLabels(wrapper)).toEqual(["Always"]);
   });
+
+  it("hides a field whose display condition does not match", async () => {
+    const wrapper = mountWindow({
+      label: "Window",
+      info: {
+        __typename: "WindowElementPanel",
+        label: "Info",
+        title: { __typename: "PanelMetaData", key: "title" },
+        part: {
+          __typename: "PanelMetaData",
+          key: "part",
+          displayCondition: { key: "ref_uniform_titles" },
+        },
+      },
+    });
+    await flushPromises();
+
+    const panel = wrapper
+      .findComponent({ name: "EntityHistoryWindowPanel" })
+      .props("panel") as Record<string, unknown>;
+    expect(panel.title).toBeDefined();
+    expect(panel.part).toBeUndefined();
+  });
 });

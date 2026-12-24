@@ -59,6 +59,45 @@ describe('EntityElementWindow panels', () => {
     expect(panels[0].props('panel').label).toBe('Info');
   });
 
+  it.each([
+    [{}, ['title']],
+    [{ ref_uniform_titles: [{ key: 'T-1' }] }, ['title', 'part']],
+  ])('hands a panel only the fields whose display condition is met', async (entityRelations, expected) => {
+    const element = {
+      label: 'Test Window',
+      info: {
+        __typename: 'WindowElementPanel',
+        title: { __typename: 'PanelMetaData', key: 'title' },
+        part: {
+          __typename: 'PanelMetaData',
+          key: 'part',
+          displayCondition: { key: 'ref_uniform_titles' },
+        },
+      },
+    };
+
+    const wrapper = mount(EntityElementWindow, {
+      props: { element, identifiers: [], formId: '1', entityRelations },
+      global: {
+        stubs: {
+          EntityElementWindowPanel: {
+            name: 'EntityElementWindowPanel',
+            props: ['panel'],
+            template: '<div />',
+          },
+        },
+      },
+    });
+    await flushPromises();
+
+    const panel = wrapper
+      .findComponent({ name: 'EntityElementWindowPanel' })
+      .props('panel');
+    expect(
+      Object.keys(panel).filter((key) => key !== '__typename'),
+    ).toEqual(expected);
+  });
+
   // Used in dams (and other clients) for things like the refresh-metadata action
   // on the window header. Tests exist to make sure that doesn't happen again
   describe('window header context menu', () => {
