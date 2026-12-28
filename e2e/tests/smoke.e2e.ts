@@ -29,6 +29,7 @@ test("opens an entity from a list", async ({ page }) => {
 });
 
 test("pages to the next set of results", async ({ page }) => {
+  test.skip(!!client.singlePage, "the local data fits on one page");
   await page.goto(`/${client.listEntityType}`);
   const first = visibleResults(page).first();
   const firstOnPageOne = await first.innerText();

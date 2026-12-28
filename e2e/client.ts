@@ -5,6 +5,7 @@ export type ClientConfig = {
   baseURL: string;
   menuItems: string[];
   listEntityType: string;
+  singlePage?: boolean;
   create: {
     dialogName: string;
     pickFirstOption: string[];

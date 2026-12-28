@@ -89,6 +89,9 @@ test.describe("with its own session", () => {
   });
 
   test("logs out and has to log in again", async ({ page }) => {
+    const loginButton = page
+      .getByRole("button", { name: "Sign In" })
+      .or(page.getByTestId("log-in"));
     await logIn(page);
     await page.waitForLoadState("networkidle");
     await page.getByRole("button", { name: "Log out" }).click();
@@ -97,8 +100,8 @@ test.describe("with its own session", () => {
       .getByRole("button", { name: "Confirm" })
       .click();
 
-    await expect(page.getByRole("button", { name: "Sign In" })).toBeVisible();
+    await expect(loginButton).toBeVisible();
     await page.goto(`/${client.listEntityType}`);
-    await expect(page.getByRole("button", { name: "Sign In" })).toBeVisible();
+    await expect(loginButton).toBeVisible();
   });
 });
