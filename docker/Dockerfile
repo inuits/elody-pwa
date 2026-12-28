@@ -1,16 +1,17 @@
 ### Base stage
 FROM node:26.15.1-bookworm-slim AS base
 
-RUN npm install -g pnpm@10.33.4
+RUN npm install -g pnpm@12.31.0
 WORKDIR /app
 
 FROM base AS deps
-COPY package.json pnpm-lock.yaml* .npmrc* ./
+COPY package.json pnpm-lock.yaml* pnpm-workspace.yaml .npmrc* ./
 
 ARG NPM_CONFIG_ALWAYS_AUTH
 ARG NPM_CONFIG_REGISTRY
 ARG NPM_CONFIG__AUTH_TOKEN
 
+RUN echo '//nexus.inuits.io/repository/:_authToken=${NPM_CONFIG__AUTH_TOKEN}' > ~/.npmrc
 RUN --mount=type=cache,id=pnpm,target=/pnpm/store pnpm install
 
 ### Test stage
