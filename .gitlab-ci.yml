@@ -77,7 +77,7 @@ include:
 .storybook:
   stage: .post
   needs: []
-  image: node:22.23.4-bookworm
+  image: node:24.24.0-bookworm
   variables:
     BASE_GRAPHQL_BRANCH: beta/redesign
   before_script:
