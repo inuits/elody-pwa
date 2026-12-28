@@ -40,7 +40,7 @@ show) instead of the text button. In pdf mode the page controls
 (‹ n / N ›) close the capsule. Text and pdf content keep
 `--viewer-float-clearance` free at the bottom so the capsule never covers
 the last lines. The file arrows sit on the edges for every file type.
-Only the old `MediaViewer` still uses the bar.
+Only the embedded viewer page (`EmbeddedViewer`) still uses the bar.
 
 In av mode the capsule sits at the bottom like every other mode and
 replaces the browser's native controls (no `controls` attribute). Order:

@@ -1,12 +1,16 @@
 <template>
   <div class="h-[62vh]">
-    <media-viewer :mediafiles="entities" :loading="entitiesLoading" />
+    <MediaViewerNew
+      :mediafiles="entities"
+      :loading="entitiesLoading"
+      crop-mediafile-coordinates-key=""
+    />
   </div>
 </template>
 
 <script lang="ts" setup>
 import type { Entity } from "@/generated-types/queries";
-import MediaViewer from "@/components/base/MediaViewer.vue";
+import MediaViewerNew from "@/components/base/MediaViewerNew.vue";
 
 defineProps<{
   entities: Entity[];

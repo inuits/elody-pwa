@@ -85,7 +85,7 @@ Kinds:
 | V5 | Deviation | home button | "Reset" text button (catalogue); it does not undo rotation (OpenSeadragon) | — |
 | V2 / V8 | Deviation | AV: play/pause, scrubber, volume, fullscreen in the shared toolbar | native browser controls; toolbar has download only | build custom transport if wanted |
 | V3 | Parked | IIIF manifest = image mode fed by canvases, filmstrip, no separate chrome | Mirador/Tify kept (Mirador backs the manifest comparison) | decide what replaces Mirador's comparison |
-| V9 | Open | — | `base/MediaViewer.vue` (thumbnail column, coghent's media view mode) kept beside `MediaViewerNew` | move `ViewModesMedia` to `MediaViewerNew`? |
+| V9 | Done | — | `ViewModesMedia` uses `MediaViewerNew`; `base/MediaViewer.vue` and its thumbnail column deleted (#147829) | coghent-dams must select `display_filename` on its media files, or images stay on "processing" |
 | V10 | Deviation | no red/green pairs | heat map keeps green → orange → red (user) | — |
 | V10 | Deviation | fit to extent on load | the list map view keeps its initial extent (fitting would trigger the geo filter) | — |
 | V12 | Parked | per-row "Retry" for a failed upload | not built | build |
