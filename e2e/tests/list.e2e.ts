@@ -10,6 +10,7 @@ test.beforeEach(async ({ page }) => {
 });
 
 test("sorts on another field and flips the direction", async ({ page }) => {
+  test.skip(!client.sortOption, "client.ts has no sortOption");
   await page.getByTestId("sort-options").click();
   await page
     .getByRole("option", { name: client.sortOption, exact: true })

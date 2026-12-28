@@ -2,14 +2,16 @@ import { test as base, expect } from "@playwright/test";
 import { client } from "../client";
 import { createEntity, deleteEntity, type CreatedEntity } from "./entities";
 import { serveBuiltFrontend, usesBuiltFrontend } from "./frontend";
+import { startInEnglish } from "./language";
 
 export const test = base.extend<{
   expectedAppError: RegExp | undefined;
   appErrors: string[];
   createdEntity: CreatedEntity;
 }>({
-  context: async ({ context }, use) => {
+  context: async ({ context }, use, testInfo) => {
     if (usesBuiltFrontend) await serveBuiltFrontend(context);
+    if (testInfo.project.name === "generic") await startInEnglish(context);
     await use(context);
   },
   expectedAppError: [undefined, { option: true }],
@@ -47,7 +49,8 @@ export const test = base.extend<{
     },
     { auto: true },
   ],
-  createdEntity: async ({ page }, use) => {
+  createdEntity: async ({ page }, use, testInfo) => {
+    testInfo.skip(!client.create, "client.ts has no create settings");
     const entity = await createEntity(page);
     try {
       await use(entity);

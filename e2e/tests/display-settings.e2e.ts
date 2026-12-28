@@ -17,7 +17,10 @@ test.beforeEach(async ({ page }) => {
 test("switches between light and dark mode and remembers it", async ({
   page,
 }) => {
+  await page.evaluate(() => localStorage.setItem("elody.colorScheme", "light"));
+  await page.reload();
   const toggle = page.getByTestId("color-scheme-toggle");
+  await expect(toggle).toBeVisible();
   const lightBackground = await bodyBackground(page);
   const lightLabel = await toggle.getAttribute("aria-label");
 
@@ -25,12 +28,14 @@ test("switches between light and dark mode and remembers it", async ({
   await expect.poll(() => bodyBackground(page)).not.toBe(lightBackground);
   await expect(toggle).not.toHaveAttribute("aria-label", lightLabel!);
   const darkBackground = await bodyBackground(page);
+  const darkLabel = await toggle.getAttribute("aria-label");
 
   await page.reload();
   await expect(toggle).toBeVisible();
   await expect.poll(() => bodyBackground(page)).toBe(darkBackground);
 
   await toggle.click();
+  await expect(toggle).not.toHaveAttribute("aria-label", darkLabel!);
   await expect.poll(() => bodyBackground(page)).toBe(lightBackground);
 });
 
@@ -47,11 +52,8 @@ test("scales the UI and remembers it", async ({ page }) => {
 });
 
 test("changes the language and remembers it", async ({ page }) => {
-  const navigation = page.getByRole("navigation").first();
-  const firstMenuItem = client.menuItems[0];
-  await expect(
-    navigation.getByRole("link", { name: firstMenuItem }),
-  ).toBeVisible();
+  const logOut = page.getByTestId("log-out");
+  await expect(logOut).toHaveAccessibleName("Log out");
 
   const html = page.locator("html");
   const initialLang = await html.getAttribute("lang");
@@ -65,16 +67,12 @@ test("changes the language and remembers it", async ({ page }) => {
     .first()
     .click();
 
-  await expect(
-    navigation.getByRole("link", { name: firstMenuItem, exact: true }),
-  ).toBeHidden();
+  await expect(logOut).not.toHaveAccessibleName("Log out");
   await expect(languageSelect).not.toHaveText(currentLanguage);
   await expect(html).not.toHaveAttribute("lang", initialLang!);
 
   await page.reload();
   await expect(languageSelect).toBeVisible();
   await expect(html).not.toHaveAttribute("lang", initialLang!);
-  await expect(
-    navigation.getByRole("link", { name: firstMenuItem, exact: true }),
-  ).toBeHidden();
+  await expect(logOut).not.toHaveAccessibleName("Log out");
 });

@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { flushPromises, shallowMount, type VueWrapper } from "@vue/test-utils";
 import {
   ActionType,
+  BulkEditModes,
   ModalStyle,
   RouteNames,
   TypeModals,
@@ -327,7 +328,10 @@ describe("DynamicForm - bulk edit", () => {
       .map((item) => item.id);
   const refetchListing = vi.fn();
 
-  const mountBulkEdit = async (items: { id: string; type?: string }[]) => {
+  const mountBulkEdit = async (
+    items: { id: string; type?: string }[],
+    formFields: Record<string, any> = fields,
+  ) => {
     const { enqueueItemForBulkProcessing, dequeueAllItemsForBulkProcessing } =
       useBulkOperations();
     dequeueAllItemsForBulkProcessing(context);
@@ -341,7 +345,7 @@ describe("DynamicForm - bulk edit", () => {
       false,
       context,
     );
-    await mountForm(fields, { modalFormFields: fields });
+    await mountForm(formFields, { modalFormFields: formFields });
   };
   const isModalOpen = () =>
     useBaseModal().getModalInfo(TypeModals.BulkOperationsEdit).open;
@@ -434,5 +438,139 @@ describe("DynamicForm - bulk edit", () => {
     expect(isModalOpen()).toBe(true);
     expect(mocks.success).toHaveBeenCalledTimes(1);
     expect(mocks.error).toHaveBeenCalledTimes(1);
+  });
+
+  const refuseJson = () =>
+    mocks.bulkUpdateWithJson.mockResolvedValue({
+      data: { bulkUpdateEntitiesWithJson: { succeededIds: [], failedIds: [] } },
+    });
+  const succeedPerEntity = () =>
+    mocks.bulkEdit.mockImplementation(async ({ ids }) => ({
+      data: { bulkEditEntities: { succeededIds: ids, failedIds: [] } },
+    }));
+
+  it("saves through the per-entity route when the client has no json route", async () => {
+    await mountBulkEdit([
+      { id: "1", type: "asset" },
+      { id: "2", type: "set" },
+    ]);
+    await fillIn({ title: "Sheep" });
+    mocks.confirm.mockResolvedValue("confirm");
+    refuseJson();
+    succeedPerEntity();
+
+    pressSubmit();
+    await flushPromises();
+
+    const change = {
+      metadata: [{ key: "title", value: "Sheep" }],
+      relationsToAdd: [],
+      relationsToRemove: [],
+      relationsToReplace: [],
+      collection: "entities",
+    };
+    expect(mocks.bulkEdit.mock.calls).toEqual([
+      [{ ids: ["1"], ...change }],
+      [{ ids: ["2"], ...change }],
+    ]);
+    expect(selection()).toEqual([]);
+    expect(isModalOpen()).toBe(false);
+  });
+
+  it("leaves entities alone whose type does not have the edited field", async () => {
+    await mountBulkEdit(
+      [
+        { id: "1", type: "asset" },
+        { id: "2", type: "set" },
+      ],
+      {
+        title: { ...field("title"), onlyForEntityTypes: ["asset"] },
+        submit: action(ActionType.BulkUpdateMetadata),
+      },
+    );
+    await fillIn({ title: "Sheep" });
+    mocks.confirm.mockResolvedValue("confirm");
+    refuseJson();
+    succeedPerEntity();
+
+    pressSubmit();
+    await flushPromises();
+
+    expect(mocks.bulkEdit.mock.calls.map(([{ ids }]) => ids)).toEqual([["1"]]);
+    expect(mocks.success).toHaveBeenCalledTimes(1);
+    expect(mocks.warning).toHaveBeenCalledTimes(1);
+  });
+
+  it("keeps what was saved apart from what was not when a later request breaks", async () => {
+    await mountBulkEdit([
+      { id: "1", type: "asset" },
+      { id: "2", type: "set" },
+      { id: "3", type: "story" },
+    ]);
+    await fillIn({ title: "Sheep" });
+    mocks.confirm.mockResolvedValue("confirm");
+    refuseJson();
+    mocks.bulkEdit.mockImplementation(async ({ ids }) => {
+      if (ids.includes("2")) throw new Error("Failed to fetch");
+      return { data: { bulkEditEntities: { succeededIds: ids } } };
+    });
+
+    pressSubmit();
+    await flushPromises();
+
+    expect(selection()).toEqual(["2"]);
+    expect(isModalOpen()).toBe(true);
+    expect(refetchListing).toHaveBeenCalledTimes(1);
+    expect(mocks.success).toHaveBeenCalledTimes(1);
+    expect(mocks.error).toHaveBeenCalledTimes(1);
+  });
+
+  it("does not send the change a second way when the json request breaks", async () => {
+    await mountBulkEdit([{ id: "1", type: "asset" }]);
+    await fillIn({ title: "Sheep" });
+    mocks.confirm.mockResolvedValue("confirm");
+    mocks.bulkUpdateWithJson.mockRejectedValue(new Error("Failed to fetch"));
+
+    pressSubmit();
+    await flushPromises();
+
+    expect(mocks.bulkEdit).not.toHaveBeenCalled();
+    expect(selection()).toEqual(["1"]);
+    expect(isModalOpen()).toBe(true);
+    expect(mocks.success).not.toHaveBeenCalled();
+  });
+
+  describe("relations", () => {
+    const relation = { key: "tag-1", type: "hasTag", editStatus: "new" };
+    const submitRelation = async (mode: BulkEditModes) => {
+      await mountBulkEdit([{ id: "1", type: "asset" }]);
+      const { getForm, setBulkEditRelationMode } = useFormHelper();
+      getForm(FORM)!.setFieldValue("relationValues.hasTag", [relation]);
+      setBulkEditRelationMode(FORM, mode);
+      mocks.confirm.mockResolvedValue("confirm");
+      refuseJson();
+      succeedPerEntity();
+      await flushPromises();
+      pressSubmit();
+      await flushPromises();
+      expect(mocks.bulkEdit).toHaveBeenCalledTimes(1);
+      const [{ relationsToAdd, relationsToRemove, relationsToReplace }] =
+        mocks.bulkEdit.mock.calls[0];
+      const keys = (relations: { key: string }[]) =>
+        relations.map(({ key }) => key);
+      return {
+        add: keys(relationsToAdd),
+        remove: keys(relationsToRemove),
+        replace: keys(relationsToReplace),
+      };
+    };
+
+    it.each([
+      [BulkEditModes.Add, { add: ["tag-1"], remove: [], replace: [] }],
+      [BulkEditModes.Remove, { add: [], remove: ["tag-1"], replace: [] }],
+      [BulkEditModes.Replace, { add: [], remove: [], replace: ["tag-1"] }],
+    ])("only does what the chosen mode %s says", async (mode, expected) => {
+      expect(await submitRelation(mode)).toEqual(expected);
+    });
   });
 });
