@@ -207,6 +207,50 @@ describe("deleting an entity from its row menu", () => {
 describe("deleting a relation from the row menu", () => {
   const { DeleteRelation } = ContextMenuElodyActionEnum;
 
+  it("deletes nothing until the user has confirmed", async () => {
+    let answer: (choice: string) => void = () => {};
+    mocks.confirm.mockReturnValue(
+      new Promise((resolve) => {
+        answer = resolve;
+      }),
+    );
+
+    await click(
+      mountAction(DeleteRelation, {
+        props: {
+          relation: { idx: 0, relation: { key: "A-1", type: "hasAsset" } },
+        } as any,
+      }),
+    );
+
+    expect(mocks.confirm).toHaveBeenCalledTimes(1);
+    expect(mocks.deleteRelations).not.toHaveBeenCalled();
+    expect(selectedIds()).toEqual(["A-1", "A-2"]);
+
+    answer("confirm");
+    await flushPromises();
+
+    expect(mocks.deleteRelations).toHaveBeenCalledTimes(1);
+  });
+
+  it("leaves the link, the selection and the lists alone when the user cancels", async () => {
+    mocks.confirm.mockResolvedValue("cancel");
+
+    await click(
+      mountAction(DeleteRelation, {
+        props: {
+          relation: { idx: 0, relation: { key: "A-1", type: "hasAsset" } },
+        } as any,
+      }),
+    );
+
+    expect(mocks.deleteRelations).not.toHaveBeenCalled();
+    expect(selectedIds()).toEqual(["A-1", "A-2"]);
+    expect(refetchParent).not.toHaveBeenCalled();
+    expect(refetchEntities).not.toHaveBeenCalled();
+    expect(mocks.error).not.toHaveBeenCalled();
+  });
+
   it("deletes the relation the parent holds and refreshes both sides", async () => {
     const relation = { key: "A-1", type: "hasAsset" };
 
