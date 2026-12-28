@@ -101,7 +101,7 @@ export const typeUrlMapping = { mapping: {}, reverseMapping: {} };
 //
 // Stories render component chrome, not translated product copy: an unknown key
 // renders as itself so a story never depends on the translation service. The
-// catalogue is the base-graphql translation files the app is served from.
+// catalogue is the @elody/base-graphql translation files the app is served from.
 export const i18n = createI18n({
   legacy: false,
   globalInjection: true,

@@ -68,7 +68,7 @@
     "prosemirror-state": "^1.4.3",
     "prosemirror-transform": "^1.10.2",
     "prosemirror-view": "^1.37.1",
-    "session-vue-3-oidc-library": "0.1.55",
+    "@elody/session-vue-3-oidc-library": "0.1.56",
     "simple-keyboard": "^3.8.66",
     "tify": "^0.28.1",
     "tiny-cookie": "^2.5.1",

@@ -36,7 +36,7 @@ vi.mock("vue-i18n", () => ({
   }),
 }));
 
-vi.mock("session-vue-3-oidc-library", () => ({
+vi.mock("@elody/session-vue-3-oidc-library", () => ({
   useAuth: () => ({
     isAuthenticated: { value: true },
   }),
