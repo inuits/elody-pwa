@@ -261,7 +261,8 @@ const fetchEntity = async (item: InBulkProcessableItem) => {
     variables: { id: item.id, type: item.type },
     fetchPolicy: "no-cache",
   });
-  return data?.Entity;
+  if (!data?.Entity) throw new Error(`${item.id} could not be loaded`);
+  return data.Entity;
 };
 
 const fetchMergePreview = async (id: string) => {
@@ -328,7 +329,9 @@ const loadComparison = async () => {
 // Informational, so it must never hold up the comparison.
 const loadMergePreview = async () => {
   if (!victim.value) return;
-  const preview = await fetchMergePreview(victim.value.id).catch(() => null);
+  const id = victim.value.id;
+  const preview = await fetchMergePreview(id).catch(() => null);
+  if (victim.value?.id !== id) return;
   inboundReferenceCount.value = preview?.inboundReferenceCount ?? 0;
 };
 

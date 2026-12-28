@@ -29,7 +29,7 @@ import { useModalActions } from "@/composables/useModalActions";
 import { Unicons } from "@/types";
 import BaseContextMenuItem from "@/components/base/BaseContextMenuItem.vue";
 import { useEditMode } from "@/composables/useEdit";
-import { inject, computed, type Ref } from "vue";
+import { inject, computed, unref, type Ref } from "vue";
 import { useShareLink } from "@/composables/useShareLink";
 import { DefaultApolloClient, useMutation } from "@vue/apollo-composable";
 import type { ApolloClient } from "@apollo/client/core";
@@ -70,7 +70,8 @@ const props = defineProps<{
 const { deleteRelations, submit } = useDeleteRelations();
 const { dequeueItemForBulkProcessing } = useBulkOperations();
 const { confirm } = useConfirmModal();
-const { displaySuccessNotification } = useBaseNotification();
+const { displaySuccessNotification, displayErrorNotification } =
+  useBaseNotification();
 const { openModal } = useBaseModal();
 const {
   initializeGeneralProperties,
@@ -117,7 +118,7 @@ const entityTypeLabel = computed(() =>
 );
 const isDisabled = computed(() => {
   return (
-    useEditHelper.isEdit.value &&
+    unref(useEditHelper.isEdit) &&
     (props.action === ContextMenuElodyActionEnum.DeleteRelation ||
       props.action === ContextMenuElodyActionEnum.DeleteEntity)
   );
@@ -152,6 +153,10 @@ const deleteRelation = async () => {
           `inverse relation on the library entity's relationValues.`,
       );
     }
+    displayErrorNotification(
+      "notifications.errors.generic.title",
+      "notifications.errors.generic.description",
+    );
     return;
   }
 
@@ -165,26 +170,29 @@ const deleteRelation = async () => {
   }
 
   setLibraryEntities(libraryEntities);
-  await deleteRelations(
-    entityFormData.id,
-    resolvedRelationType.value,
-    hasRelation
-      ? [(props.relation as { idx: number; relation: any }).relation]
-      : [{ key: props.entityId }],
-    props.bulkOperationsContext,
-    true,
-    props.entityId,
-  );
+  try {
+    await deleteRelations(
+      entityFormData.id,
+      resolvedRelationType.value,
+      hasRelation
+        ? [(props.relation as { idx: number; relation: any }).relation]
+        : [{ key: props.entityId }],
+      props.bulkOperationsContext,
+      true,
+      props.entityId,
+    );
+  } catch (error) {
+    console.error("[ElodyAction] Could not delete the relation", error);
+    displayErrorNotification(
+      "notifications.errors.generic.title",
+      "notifications.errors.generic.description",
+    );
+  }
   await refetchParentEntity();
   await props.refetchEntities();
 };
 
 const deleteEntity = async () => {
-  dequeueItemForBulkProcessing(
-    props.bulkOperationsContext,
-    props.relation.relation?.key,
-  );
-
   const mappedEntityType =
     typeUrlMapping?.reverseMapping?.[props.entityType] ?? props.entityType;
   const isMediaType = mediaTypes.includes(mappedEntityType.toLowerCase());
@@ -198,17 +206,24 @@ const deleteEntity = async () => {
       path: collection,
       deleteMediafiles: false,
     });
-    await props.refetchEntities();
-    displaySuccessNotification(
-      "notifications.success.entityDeleted.title",
-      "notifications.success.entityDeleted.description",
-    );
   } catch (e) {
-    console.log(e);
-    displaySuccessNotification(
+    console.error(e);
+    displayErrorNotification(
       "notifications.errors.entityDeleted.title",
       "notifications.errors.entityDeleted.description",
     );
+    return;
+  }
+
+  dequeueItemForBulkProcessing(props.bulkOperationsContext, props.entityId);
+  displaySuccessNotification(
+    "notifications.success.entityDeleted.title",
+    "notifications.success.entityDeleted.description",
+  );
+  try {
+    await props.refetchEntities();
+  } catch (error) {
+    console.error(error);
   }
 };
 
