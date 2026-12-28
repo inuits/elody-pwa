@@ -2,6 +2,7 @@ import type { Page } from "@playwright/test";
 import { test, expect, client, visibleResults } from "../fixtures/test";
 
 const { filters } = client;
+test.skip(!filters, "client.ts has no filters");
 
 const resultCount = async (page: Page) =>
   Number(

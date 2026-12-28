@@ -90,6 +90,7 @@ test.describe("with its own session", () => {
 
   test("logs out and has to log in again", async ({ page }) => {
     await logIn(page);
+    await page.waitForLoadState("networkidle");
     await page.getByRole("button", { name: "Log out" }).click();
     await page
       .getByRole("dialog", { name: "Logout" })

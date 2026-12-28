@@ -43,5 +43,7 @@ export const deleteEntity = (page: Page, id: string) =>
         variables: { id, path: "entities", deleteMediafiles: false },
       }),
     });
-    if (!response.ok) throw new Error(`deleteData ${id}: ${response.status}`);
+    const { errors } = await response.json();
+    if (!response.ok || errors)
+      throw new Error(`deleteData ${id}: ${JSON.stringify(errors)}`);
   }, id);

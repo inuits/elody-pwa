@@ -1494,6 +1494,18 @@ const bulkUpdateMetadataActionFunction = async () => {
       });
       (outcome?.failedIds ?? []).forEach((id: string) => failedIds.add(id));
     };
+    const editAndCollect = async (
+      variables: BulkEditEntitiesMutationVariables,
+    ) => {
+      const carriedIds = variables.ids as string[];
+      try {
+        const result = await bulkEdit(variables);
+        collectOutcome(carriedIds, result?.data?.bulkEditEntities);
+      } catch (error) {
+        console.error("Bulk edit: request failed for", carriedIds, error);
+        collectOutcome(carriedIds, { failedIds: carriedIds });
+      }
+    };
 
     const documents = buildJsonDocuments(
       byType,
@@ -1515,7 +1527,7 @@ const bulkUpdateMetadataActionFunction = async () => {
           );
           if (documentsOfType.length === 0) continue;
           const [{ metadata, relations }] = documentsOfType as any[];
-          const fallbackResult = await bulkEdit({
+          await editAndCollect({
             ids: documentsOfType.map((document: any) => document.id),
             metadata,
             relationsToAdd: [],
@@ -1523,10 +1535,6 @@ const bulkUpdateMetadataActionFunction = async () => {
             relationsToReplace: relations ?? [],
             collection: Collection.Entities,
           });
-          collectOutcome(
-            documentsOfType.map((document: any) => document.id),
-            fallbackResult?.data?.bulkEditEntities,
-          );
         }
       } else {
         collectOutcome(documentIds, jsonOutcome);
@@ -1557,7 +1565,7 @@ const bulkUpdateMetadataActionFunction = async () => {
       )
         continue;
 
-      const mutationResult = await bulkEdit({
+      await editAndCollect({
         ids: idsOfType,
         metadata: [],
         relationsToAdd: addForType,
@@ -1566,7 +1574,6 @@ const bulkUpdateMetadataActionFunction = async () => {
         relationTypesToClear: clearForType,
         collection: Collection.Entities,
       });
-      collectOutcome(idsOfType, mutationResult?.data?.bulkEditEntities);
     }
 
     const carriedIds = new Set<string>(
