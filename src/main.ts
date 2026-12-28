@@ -24,7 +24,7 @@ import {
   setupI18n,
   graphqlErrorInterceptor,
 } from "@/helpers";
-import { OpenIdConnectClient } from "session-vue-3-oidc-library";
+import { OpenIdConnectClient } from "@elody/session-vue-3-oidc-library";
 import { setListingCountCap } from "@/composables/useResultCount";
 import { Unicons } from "./types";
 import { addRouterNavigationGuards } from "./routerNavigationGuards";

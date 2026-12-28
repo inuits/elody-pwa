@@ -9,7 +9,7 @@ import { getFromExpressEndpoint } from "@/helpers";
 import { ElodyServices, RouteNames } from "@/generated-types/queries";
 import { useServiceVersionManager } from "@/composables/useServiceVersionManager";
 import { getChildrenOfHomeRoutes, requiresAuthForEntity } from "@/helpers";
-import type { OpenIdConnectClient } from "session-vue-3-oidc-library";
+import type { OpenIdConnectClient } from "@elody/session-vue-3-oidc-library";
 import { usePageStatus } from "@/composables/usePageStatus";
 import { rememberPostLoginRoute } from "@/postLoginRoute";
 
