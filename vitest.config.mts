@@ -19,6 +19,8 @@ export default defineConfig({
     hookTimeout: 30000,
     silent: "passed-only",
     environment: "jsdom",
+    // Node 25+ defines its own (undefined) localStorage, which hides the one from jsdom.
+    execArgv: ["--no-experimental-webstorage"],
     deps: {
       optimizer: {
         web: {
