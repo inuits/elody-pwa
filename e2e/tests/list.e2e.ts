@@ -28,6 +28,7 @@ test("sorts on another field and flips the direction", async ({ page }) => {
 });
 
 test("shows more results per page", async ({ page }) => {
+  test.skip(!!client.singlePage, "the local data fits on one page");
   await expect(visibleResults(page)).toHaveCount(20);
   const pageCount = page.getByRole("navigation", { name: "Pagination" });
   const pagesBefore = await pageCount.innerText();

@@ -192,6 +192,20 @@ const deleteRelation = async () => {
   await props.refetchEntities();
 };
 
+const openDeleteRelationConfirmation = async () => {
+  const choice = await confirm({
+    title: t("confirm.delete-relation.title"),
+    message: t("confirm.delete-relation.message"),
+    confirmLabel: t("confirm.delete-relation.confirm"),
+    cancelLabel: t("confirm.delete-relation.cancel"),
+  });
+  if (choice !== "confirm") return;
+  useEditHelper.setSubmitFunction(() =>
+    submit(entityFormData.id, entityFormData.collection),
+  );
+  await deleteRelation();
+};
+
 const deleteEntity = async () => {
   const mappedEntityType =
     typeUrlMapping?.reverseMapping?.[props.entityType] ?? props.entityType;
@@ -268,10 +282,7 @@ const doAction = async () => {
   }
 
   if (props.action === ContextMenuElodyActionEnum.DeleteRelation) {
-    useEditHelper.setSubmitFunction(() =>
-      submit(entityFormData.id, entityFormData.collection),
-    );
-    deleteRelation();
+    openDeleteRelationConfirmation();
   }
   if (props.action === ContextMenuElodyActionEnum.UpdateMetadata) {
     openModal(
