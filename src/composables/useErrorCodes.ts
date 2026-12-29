@@ -99,6 +99,13 @@ export const useErrorCodes = (): {
     }
   };
 
+  // Backend format: "<code> |var:value| - <human-readable text>"
+  const __getFallbackMessage = (errorMessage: string, code: string): string => {
+    const withoutCode = errorMessage.replace(code, "").trim();
+    const text = withoutCode.match(/(?:^|\s)-\s(.*)/s)?.[1] ?? withoutCode;
+    return text.trim() || errorMessage;
+  };
+
   const extractErrorComponentsFromErrorResponse = async (
     errorMessage: string,
   ): Promise<{
@@ -116,11 +123,9 @@ export const useErrorCodes = (): {
       const variableObjects =
         __parseVariableStringToVariableObject(stringVariables);
 
-      const messageParts: string[] = errorMessage.split("-", 2);
-      const message: string = messageParts[1] ? messageParts[1].trim() : "";
       const translatedMessage = await getTranslatedErrorMessageForCode(
         errorCode,
-        message || errorMessage,
+        __getFallbackMessage(errorMessage, errorCode),
         variableObjects,
       );
 
@@ -302,17 +307,10 @@ export const useErrorCodes = (): {
       translationKey,
       variableObjects,
     ) as string;
-    // Fall back to the backend's free text when no translation exists yet: drop
-    // the code token and any "|var:value|" block, keeping the human-readable
-    // part after the " - " separator (or the plain text if there is none).
-    const withoutCode = error.replace(code, "").trim();
-    const separatorIndex = withoutCode.indexOf(" - ");
-    const fallbackMessage =
-      separatorIndex !== -1
-        ? withoutCode.slice(separatorIndex + 3).trim()
-        : withoutCode;
     const message =
-      translated !== translationKey ? translated : fallbackMessage;
+      translated !== translationKey
+        ? translated
+        : __getFallbackMessage(error, code);
 
     return { code, message, severity: "warning" };
   };

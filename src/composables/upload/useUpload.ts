@@ -647,9 +647,11 @@ const useUpload = (config: any = {}) => {
     });
 
     if (!response.ok) {
-      const { message, severity } = await getSeverityFromErrorString(
-        await response.text(),
-      );
+      // storage-api answers with a JSON-encoded string
+      const errorText = (await response.text())
+        .trim()
+        .replace(/^"(.*)"$/s, "$1");
+      const { message, severity } = await getSeverityFromErrorString(errorText);
 
       if (severity === "warning") {
         updateFileThumbnails(
