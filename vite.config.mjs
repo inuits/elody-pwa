@@ -92,6 +92,7 @@ const viteConfig = defineConfig(({ mode }) => ({
   server: {
     host: "0.0.0.0",
     port: parsePort("8080"),
+    fs: { allow: [".."] },
     hmr: {
       clientPort: parsePort(process.env.PROJECT_PORT || "8000"),
     },
