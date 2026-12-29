@@ -557,6 +557,17 @@ describe("useErrorCodes", () => {
       });
     });
     describe("getMessageAndCodeFromErrorString", () => {
+      it("keeps hyphenated words intact when the code has no translation", async () => {
+        const result = await errorCodes.getMessageAndCodeFromErrorString(
+          "W0002 Something went wrong, check the storage-api logs",
+        );
+
+        expect(result).toEqual({
+          code: "W0002",
+          message: "Something went wrong, check the storage-api logs",
+        });
+      });
+
       it("should extract message from error string", async () => {
         const result =
           await errorCodes.getMessageAndCodeFromErrorString("W5014 | id:999");

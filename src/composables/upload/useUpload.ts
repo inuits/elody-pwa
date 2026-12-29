@@ -657,7 +657,10 @@ const useUpload = (config: any = {}) => {
     });
 
     if (!response.ok) {
-      const errorText = await response.text();
+      // storage-api answers with a JSON-encoded string
+      const errorText = (await response.text())
+        .trim()
+        .replace(/^"(.*)"$/s, "$1");
       const { code, message, severity } =
         await getSeverityFromErrorString(errorText);
 
