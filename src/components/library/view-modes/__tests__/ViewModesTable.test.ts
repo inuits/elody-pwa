@@ -432,3 +432,18 @@ describe("ViewModesTable rows while the preview beside them is open", () => {
     expect(rows(wrapper)[0].attributes("tabindex")).toBeUndefined();
   });
 });
+
+describe("ViewModesTable selection", () => {
+  it("shows the checkboxes when selection becomes available after the rows", async () => {
+    const wrapper = mountTable({ enableSelection: false });
+    await flushPromises();
+    const selectable = () =>
+      wrapper
+        .findAllComponents({ name: "TableViewRow" })
+        .map((row) => row.props("hasSelection"));
+    expect(selectable()).toEqual([false, false]);
+
+    await wrapper.setProps({ enableSelection: true });
+    expect(selectable()).toEqual([true, true]);
+  });
+});

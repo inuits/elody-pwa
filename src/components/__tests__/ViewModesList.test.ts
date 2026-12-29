@@ -525,3 +525,24 @@ describe("ViewModesList actions column", () => {
     expect(wrapper.vm.hasRowActions).toBe(true);
   });
 });
+
+describe("ViewModesList selection", () => {
+  it("shows the checkboxes when selection becomes available after the rows", async () => {
+    const wrapper = shallowMount(ViewModesList, {
+      props: {
+        entities: [{ id: "entity1" }, { id: "entity2" }],
+        mode: "list",
+        enableSelection: false,
+      } as any,
+    });
+    await flushPromises();
+    const selectable = () =>
+      wrapper
+        .findAllComponents({ name: "ListItem" })
+        .map((item) => item.props("hasSelection"));
+    expect(selectable()).toEqual([false, false]);
+
+    await wrapper.setProps({ enableSelection: true });
+    expect(selectable()).toEqual([true, true]);
+  });
+});

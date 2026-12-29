@@ -429,6 +429,7 @@ const processedEntities = computed(() => {
       currentMode,
       previewEnabled,
       props.entitiesLoading,
+      props.enableSelection,
     ];
 
     return {

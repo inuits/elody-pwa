@@ -493,6 +493,7 @@ const processedEntities = computed(() => {
       isNew,
       previewEnabled,
       props.entitiesLoading,
+      props.enableSelection,
       actionsColumnWidth.value,
     ];
 
