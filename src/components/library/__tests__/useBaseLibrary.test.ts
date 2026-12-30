@@ -1,4 +1,4 @@
-import { describe, it, expect, vi } from "vitest";
+import { describe, it, expect, vi, beforeEach } from "vitest";
 import { nextTick } from "vue";
 
 // useBaseLibrary calls these at setup time; mock them so the composable can be
@@ -553,7 +553,7 @@ describe("useBaseLibrary – fetchAllPromises", () => {
       ran++;
     });
 
-    await expect(fetchAllPromises()).resolves.toBeUndefined();
+    await expect(fetchAllPromises()).resolves.toHaveLength(1);
     expect(ran).toBe(1);
   });
 });
@@ -677,6 +677,88 @@ describe("useBaseLibrary – failing and empty responses", () => {
 
     expect(consoleError).not.toHaveBeenCalled();
     expect(library.entitiesLoading.value).toBe(false);
+  });
+});
+
+describe("useBaseLibrary – telling a failed load from an empty list", () => {
+  const route = { name: "TestRoute", path: "/assets", meta: {} } as any;
+  const loaded = {
+    data: { Entities: { results: [{ id: "a" }], count: 60, facets: [] } },
+  };
+  const networkError = new Error("network");
+
+  beforeEach(() => {
+    window.sessionStorage.clear();
+    vi.spyOn(console, "error").mockImplementation(() => undefined);
+  });
+
+  it("reports a failed load and clears it once a later fetch succeeds", async () => {
+    const query = vi
+      .fn()
+      .mockRejectedValueOnce(networkError)
+      .mockResolvedValue(loaded);
+    const library = useBaseLibrary({ query } as any);
+
+    await library.getEntities(route);
+    expect(library.loadFailed.value).toBe(true);
+
+    await library.getEntities(route);
+    expect(library.loadFailed.value).toBe(false);
+  });
+
+  it("does not report a request the app itself cancelled", async () => {
+    const query = vi
+      .fn()
+      .mockRejectedValue(new DOMException("Aborted", "AbortError"));
+    const library = useBaseLibrary({ query } as any);
+
+    await library.getEntities(route);
+
+    expect(library.loadFailed.value).toBe(false);
+  });
+
+  it("keeps the rows when refreshing the same list fails", async () => {
+    const query = vi
+      .fn()
+      .mockResolvedValueOnce(loaded)
+      .mockRejectedValue(networkError);
+    const library = useBaseLibrary({ query } as any);
+
+    await library.getEntities(route);
+    await library.getEntities(route);
+
+    expect(library.loadFailed.value).toBe(true);
+    expect(library.entities.value).toEqual([{ id: "a" }]);
+  });
+
+  it("drops the rows of the previous page when the next one fails, but keeps the total for the pager", async () => {
+    const query = vi
+      .fn()
+      .mockResolvedValueOnce(loaded)
+      .mockRejectedValue(networkError);
+    const library = useBaseLibrary({ query } as any);
+
+    await library.getEntities(route);
+    await library.setSkip(2, true);
+
+    expect(library.entities.value).toEqual([]);
+    expect(library.totalEntityCount.value).toBe(60);
+  });
+
+  it("runs the setup steps that failed along with the list again on the next fetch", async () => {
+    const setup = vi.fn().mockRejectedValueOnce(networkError).mockResolvedValue(undefined);
+    const query = vi
+      .fn()
+      .mockRejectedValueOnce(networkError)
+      .mockResolvedValue(loaded);
+    const library = useBaseLibrary({ query } as any);
+    library.enqueuePromise(setup);
+
+    await library.getEntities(route);
+    await library.getEntities(route);
+    await library.getEntities(route);
+
+    expect(setup).toHaveBeenCalledTimes(2);
   });
 });
 

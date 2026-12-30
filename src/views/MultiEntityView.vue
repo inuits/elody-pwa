@@ -6,6 +6,7 @@
     >
       <spinner-loader theme="accent" />
     </div>
+    <load-failed-message v-else-if="loadFailed" @retry="loadEntities" />
     <div
       v-else-if="!entities.length"
       class="min-h-[30vh] flex justify-center items-center text-text-light"
@@ -39,6 +40,7 @@ import { asString } from "@/helpers";
 import { useImport } from "@/composables/useImport";
 import { useBreadcrumbs } from "@/composables/useBreadcrumbs";
 import MultiEntityColumn from "@/components/MultiEntityColumn.vue";
+import LoadFailedMessage from "@/components/LoadFailedMessage.vue";
 import SpinnerLoader from "@/components/SpinnerLoader.vue";
 
 const route = useRoute();
@@ -52,6 +54,7 @@ const { determineBreadcrumbsFromRouteConfig } = useBreadcrumbs(config);
 
 const entities = ref<BaseEntity[]>([]);
 const loading = ref<boolean>(true);
+const loadFailed = ref<boolean>(false);
 const renderVersions = ref<Record<string, number>>({});
 
 const id = computed(() => asString(route.params["id"]));
@@ -74,12 +77,14 @@ const fetchEntities = async (): Promise<BaseEntity[]> => {
 
 const loadEntities = async () => {
   loading.value = true;
+  loadFailed.value = false;
   try {
     entities.value = await fetchEntities();
     await determineBreadcrumbs();
   } catch (error) {
     console.error("Failed to load multi-entity overview:", error);
     entities.value = [];
+    loadFailed.value = true;
   } finally {
     loading.value = false;
   }

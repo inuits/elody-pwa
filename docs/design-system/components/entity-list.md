@@ -57,6 +57,13 @@ total; the selection bar and pager don't repeat it.
   `aria-label`). The list's toolbar then holds only sort, view switch and
   add pills, so a side column keeps it on one row.
 
+### Failed load
+`src/components/LoadFailedMessage.vue` replaces the empty state when the list
+request fails: a `role="alert"` message (`search.load-failed`) and a "Try
+again" button (`search.retry`). Rows stay when a refresh of the same list
+fails; rows of another page, filter or route are dropped. The pager keeps its
+page, so a retry loads the page that failed.
+
 ### In a detail panel
 Panels sit `--gutter-panels` apart, the same as the columns. A panel
 narrower than 42rem (a side column) pads its body with

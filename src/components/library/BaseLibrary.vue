@@ -314,8 +314,12 @@
               @refetch="async () => await refetchEntities()"
             />
           </div>
+          <LoadFailedMessage
+            v-if="loadFailed && !entitiesLoading && !awaitingFirstFetch"
+            @retry="refetchEntities()"
+          />
           <div
-            v-if="
+            v-else-if="
               entities?.length === 0 && !entitiesLoading && !awaitingFirstFetch
             "
             :class="[
@@ -559,6 +563,7 @@ import EntityReorder from "@/components/library/entity-reorder/EntityReorder.vue
 import type { FiltersBaseAPI } from "@/components/filters/FiltersBase.vue";
 import { buildSimpleSearchFilters } from "@/components/library/buildSimpleSearchFilters";
 import FiltersBase from "@/components/filters/FiltersBase.vue";
+import LoadFailedMessage from "@/components/LoadFailedMessage.vue";
 import LibraryBar from "@/components/library/LibraryBar.vue";
 import ResultCountChip from "@/components/library/ResultCountChip.vue";
 import type { PanelCount } from "@/composables/useResultCount";
@@ -935,6 +940,7 @@ const {
   placeholderEntitiesAmount,
   entitiesLoading,
   accessDenied,
+  loadFailed,
   fetchAllPromises,
   getEntities,
   getEntityById,
@@ -1155,6 +1161,7 @@ const showCountChip = computed(
   () =>
     !props.disableLibraryBar &&
     !isInitialLoading.value &&
+    !(loadFailed.value && !entities.value.length) &&
     (props.baseLibraryMode === BaseLibraryModes.NormalBaseLibrary ||
       props.baseLibraryMode === BaseLibraryModes.PreviewBaseLibrary),
 );
@@ -1681,7 +1688,8 @@ watch(
     [oldEntities, oldCount, oldFetchSequence],
   ) => {
     const wasFetch = newFetchSequence !== oldFetchSequence;
-    if (!wasFetch)
+    const rowsWereDropped = loadFailed.value && !newEntities.length;
+    if (!wasFetch && !rowsWereDropped)
       syncTotalCountWithOptimisticChange(
         newEntities as Entity[],
         oldEntities as Entity[],

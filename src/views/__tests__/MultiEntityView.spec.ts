@@ -107,6 +107,25 @@ describe("MultiEntityView", () => {
     wrapper.unmount();
   });
 
+  it("shows a failure instead of the empty state, and loads again on retry", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => undefined);
+    mocks.queryResult.data.WemOverview = [{ id: "W-1", type: "work_word" }];
+    mocks.query.mockRejectedValueOnce(new Error("network"));
+    const wrapper = getWrapper();
+    await flushPromises();
+
+    const failure = wrapper.findComponent({ name: "LoadFailedMessage" });
+    expect(failure.exists()).toBe(true);
+    expect(wrapper.text()).not.toContain("multi-entity.no-results");
+
+    failure.vm.$emit("retry");
+    await flushPromises();
+    expect(
+      wrapper.findAllComponents({ name: "MultiEntityColumn" }),
+    ).toHaveLength(1);
+    wrapper.unmount();
+  });
+
   it("falls back to English when the client has no translation for the empty state", async () => {
     i18n.hasKey = false;
     mocks.queryResult.data.WemOverview = [];

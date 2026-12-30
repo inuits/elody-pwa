@@ -23,6 +23,7 @@ const libFetchSequence = ref(0);
 const libGetEntities = vi.fn().mockResolvedValue([]);
 const libEnqueuePromise = vi.fn();
 const libEntitiesLoading = ref(false);
+const libLoadFailed = ref(false);
 const libManipulationQuery = ref<any>(undefined);
 const libDetermineViewModes = vi.fn();
 const libGetUserPreferredViewModeConfiguration = vi.fn();
@@ -70,6 +71,7 @@ vi.mock("@/components/library/useBaseLibrary", () => ({
     placeholderEntities: ref([]),
     placeholderEntitiesAmount: ref(0),
     entitiesLoading: libEntitiesLoading,
+    loadFailed: libLoadFailed,
     fetchAllPromises: vi.fn().mockResolvedValue(undefined),
     getEntities: libGetEntities,
     getQueryVariables: libGetQueryVariables,
@@ -2099,5 +2101,67 @@ describe("BaseLibrary.vue before its first fetch", () => {
     const wrapper = getWrapper();
     await flushPromises();
     expect(wrapper.text()).toContain("search.noresult");
+  });
+});
+
+describe("BaseLibrary.vue when loading the list fails", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mocks.addRefetchFunction = vi.fn();
+    mocks.addMutationCallback = vi.fn();
+    mockRoute.path = "/test";
+    libEntities.value = [];
+    libTotalEntityCount.value = 0;
+    libEntitiesLoading.value = false;
+    libLoadFailed.value = true;
+  });
+  afterEach(() => {
+    libLoadFailed.value = false;
+    libEntities.value = [];
+    libTotalEntityCount.value = 0;
+  });
+  const failure = (wrapper: ReturnType<typeof getWrapper>) =>
+    wrapper.findComponent({ name: "LoadFailedMessage" });
+
+  it("shows the failure instead of an empty result", async () => {
+    const wrapper = getWrapper();
+    await flushPromises();
+    expect(failure(wrapper).exists()).toBe(true);
+    expect(wrapper.text()).not.toContain("search.noresult");
+    wrapper.unmount();
+  });
+
+  it("fetches the list again on retry", async () => {
+    const wrapper = getWrapper();
+    await flushPromises();
+    libGetEntities.mockClear();
+    failure(wrapper).vm.$emit("retry");
+    await flushPromises();
+    expect(libGetEntities).toHaveBeenCalledTimes(1);
+    wrapper.unmount();
+  });
+
+  it("hides the failure while the list loads again", async () => {
+    const wrapper = getWrapper();
+    await flushPromises();
+    libEntitiesLoading.value = true;
+    await flushPromises();
+    expect(failure(wrapper).exists()).toBe(false);
+    wrapper.unmount();
+  });
+
+  it("does not subtract the dropped rows from the total", async () => {
+    libLoadFailed.value = false;
+    libEntities.value = [{ id: "a" }, { id: "b" }];
+    libTotalEntityCount.value = 60;
+    const wrapper = getWrapper();
+    await flushPromises();
+
+    libLoadFailed.value = true;
+    libEntities.value = [];
+    await flushPromises();
+
+    expect(libTotalEntityCount.value).toBe(60);
+    wrapper.unmount();
   });
 });

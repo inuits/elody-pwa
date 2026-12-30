@@ -80,6 +80,7 @@ export const useBaseLibrary = (
   const placeholderEntitiesAmount = ref<number>(0);
   const entitiesLoading = ref<boolean>(false);
   const accessDenied = ref<boolean>(false);
+  const loadFailed = ref<boolean>(false);
   const isSearchLibrary = ref<boolean>(false);
   const parentEntityId = ref<string>();
   const manipulateQuery = ref<boolean>(false);
@@ -116,6 +117,9 @@ export const useBaseLibrary = (
   let pendingFetchRoute: RouteLocationNormalizedLoaded | undefined;
   let requestInFlight:
     | { controller: AbortController; variables: GetEntitiesQueryVariables }
+    | undefined;
+  let loadedList:
+    | { path?: string; variables: GetEntitiesQueryVariables }
     | undefined;
 
   const setManipulationOfQuery = (
@@ -268,14 +272,16 @@ export const useBaseLibrary = (
   };
 
   const fetchAllPromises = async () => {
+    const promises = [...promiseQueue.value];
     const results = await Promise.allSettled(
-      promiseQueue.value.map((promise) => promise(entityType)),
+      promises.map((promise) => promise(entityType)),
     );
     while (promiseQueue.value.length > 0) promiseQueue.value.shift();
     results.forEach((result) => {
       if (result.status === "rejected")
         console.error("Failed to load list setup:", result.reason);
     });
+    return promises.filter((_, index) => results[index].status === "rejected");
   };
 
   const determineEntitiesQuery = async (
@@ -324,7 +330,7 @@ export const useBaseLibrary = (
     exactTotalCount.value = null;
     exactCountLoading.value = false;
 
-    await fetchAllPromises();
+    const failedPromises = await fetchAllPromises();
 
     _route = route;
     let variables = getStoredQueryVariables(_route);
@@ -365,8 +371,10 @@ export const useBaseLibrary = (
       if (limitForEntityPicker) return fetchedEntities;
 
       accessDenied.value = false;
+      loadFailed.value = false;
       totalEntityCount.value = fetchedEntities?.count || 0;
       facets.value = fetchedEntities.facets || [];
+      loadedList = { path: _route?.path, variables: sentVariables };
       fetchSequence.value += 1;
       const fetchedResults = (fetchedEntities?.results ?? []) as Entity[];
       const results = localSortKey
@@ -384,10 +392,22 @@ export const useBaseLibrary = (
     } catch (error: any) {
       if (parentEntityId.value && isForbidden(error)) {
         accessDenied.value = true;
+        loadFailed.value = false;
         entities.value = [];
         totalEntityCount.value = 0;
       } else if (!isAbortError(error)) {
         console.error("Failed to get entities:", error);
+        if (generation === listingGeneration && !limitForEntityPicker) {
+          loadFailed.value = true;
+          failedPromises.forEach(enqueuePromise);
+          // Rows of another page, filter or route don't belong under this list.
+          // The total stays: dropping it sends the pager back to page 1.
+          const isSameList = isEqual(loadedList, {
+            path: _route?.path,
+            variables: sentVariables,
+          });
+          if (!isSameList) entities.value = [];
+        }
       }
     } finally {
       if (requestInFlight?.controller === controller) requestInFlight = undefined;
@@ -526,6 +546,7 @@ export const useBaseLibrary = (
     placeholderEntitiesAmount,
     entitiesLoading,
     accessDenied,
+    loadFailed,
     fetchAllPromises,
     getEntities,
     getEntityById,
