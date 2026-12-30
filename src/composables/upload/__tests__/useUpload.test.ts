@@ -568,3 +568,39 @@ describe("useUpload - CSV reordering upload", () => {
     expect(failedStep?.classList.contains("hidden")).toBe(false);
   });
 });
+
+describe("closing or reloading the tab", () => {
+  const mediafile = { name: "sheep.JPEG", type: "image/jpeg", size: 1 } as any;
+  const unload = () => {
+    const event = new Event("beforeunload", { cancelable: true });
+    window.dispatchEvent(event);
+    return event;
+  };
+
+  it("asks before leaving while files are uploading", () => {
+    const { files, uploadStatus } = useUpload();
+    files.value = [mediafile];
+    uploadStatus.value = UploadStatus.Uploading;
+
+    expect(unload().defaultPrevented).toBe(true);
+  });
+
+  it.each([UploadStatus.NoUpload, UploadStatus.Finished])(
+    "lets the tab close when the upload status is %s",
+    (status) => {
+      const { files, uploadStatus } = useUpload();
+      files.value = [mediafile];
+      uploadStatus.value = status;
+
+      expect(unload().defaultPrevented).toBe(false);
+    },
+  );
+
+  it("lets the tab close when the form was closed and its files cleared", () => {
+    const { files, uploadStatus } = useUpload();
+    files.value = [];
+    uploadStatus.value = UploadStatus.Uploading;
+
+    expect(unload().defaultPrevented).toBe(false);
+  });
+});
