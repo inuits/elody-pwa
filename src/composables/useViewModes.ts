@@ -253,8 +253,7 @@ export const useViewModes = (options: UseViewModesOptions) => {
       return;
     }
 
-    const displayPreferences = getGlobalState("_displayPreferences");
-    if (!displayPreferences) return;
+    const displayPreferences = getGlobalState("_displayPreferences") ?? {};
 
     const availableViewModes = hasMixedTeaserMetadata.value
       ? viewModes.filter((viewMode) => viewMode !== ViewModes.Table)
@@ -333,15 +332,18 @@ export const useViewModes = (options: UseViewModesOptions) => {
       !displayMap.value &&
       !displayTable.value &&
       !displayPipeline.value;
-
-    if (options.persistPreferences !== false) {
-      updateGlobalState("_displayPreferences", {
-        grid: displayPreview.value ? false : displayGrid.value,
-        table: displayTable.value,
-        pipeline: displayPreview.value ? false : displayPipeline.value,
-      });
-    }
   });
+
+  // Only for a view the user picked: a view the page falls back to must not
+  // replace the preference every other page uses.
+  const savePreferredViewMode = (viewMode?: string): void => {
+    if (options.persistPreferences === false) return;
+    updateGlobalState("_displayPreferences", {
+      grid: viewMode === ViewModes.ViewModesGrid,
+      table: viewMode === ViewModes.Table,
+      pipeline: viewMode === ViewModes.ViewModesPipeline,
+    });
+  };
 
   // ── Public API ────────────────────────────────────────────────────────────
 
@@ -361,6 +363,7 @@ export const useViewModes = (options: UseViewModesOptions) => {
     showViewModesList,
     determineViewModes,
     getUserPreferredViewModeConfiguration,
+    savePreferredViewMode,
     resetToListView,
   };
 };

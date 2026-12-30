@@ -187,7 +187,10 @@
               <BaseToggleGroup
                 :toggles="toggles"
                 @selected="
-                  (toggle) => trackViewMode(toggle.viewMode, entityType)
+                  (toggle) => {
+                    savePreferredViewMode(toggle.viewMode);
+                    trackViewMode(toggle.viewMode, entityType);
+                  }
                 "
               />
             </div>
@@ -1108,6 +1111,7 @@ const {
   showViewModesList,
   determineViewModes,
   getUserPreferredViewModeConfiguration,
+  savePreferredViewMode,
   resetToListView,
 } = useViewModes({
   entities,

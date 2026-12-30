@@ -46,6 +46,7 @@ vi.mock("@/components/library/useBaseLibrary", () => ({
     placeholderEntities: ref([]),
     placeholderEntitiesAmount: ref(0),
     entitiesLoading: libEntitiesLoading,
+    loadFailed: ref(false),
     fetchAllPromises: vi.fn().mockResolvedValue(undefined),
     getEntities: libGetEntities,
     getEntityById: vi.fn().mockResolvedValue(undefined),
@@ -252,7 +253,7 @@ describe("BaseLibrary.vue expandFilters persistence (real useViewModes)", () => 
     wrapper.unmount();
   });
 
-  it("still persists grid/table view mode by default (saveViewPreferences omitted), without persisting expandFilters (persistExpandFilters omitted)", async () => {
+  it("leaves the saved view preference alone when the filter panel opens", async () => {
     const wrapper = getWrapper();
     await flushPromises();
 
@@ -260,12 +261,7 @@ describe("BaseLibrary.vue expandFilters persistence (real useViewModes)", () => 
     filtersBase.vm.$emit("expandFilters", false);
     await flushPromises();
 
-    const stored = JSON.parse(
-      window.localStorage.getItem("_displayPreferences") || "{}",
-    );
-    expect(stored).toHaveProperty("grid");
-    expect(stored).toHaveProperty("table");
-    expect(stored.expandFilters).not.toBe(true);
+    expect(window.localStorage.getItem("_displayPreferences")).toBeNull();
 
     wrapper.unmount();
   });

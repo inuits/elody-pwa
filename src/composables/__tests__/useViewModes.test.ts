@@ -622,19 +622,6 @@ describe("useViewModes", () => {
       expect(displayPipeline.value).toBe(false);
     });
 
-    it("persists the pipeline preference when displayPipeline changes", async () => {
-      const entities = ref<Entity[]>([]);
-      const { displayPipeline } = useViewModes({ entities });
-
-      displayPipeline.value = true;
-      await nextTick();
-
-      expect(mockUpdateGlobalState).toHaveBeenCalledWith(
-        "_displayPreferences",
-        expect.objectContaining({ pipeline: true }),
-      );
-    });
-
     it("turns displayList off while displayPipeline is on, and back on after", async () => {
       const entities = ref<Entity[]>([]);
       const { displayPipeline, displayList } = useViewModes({ entities });
@@ -847,48 +834,6 @@ describe("useViewModes", () => {
   // ── persist watcher ───────────────────────────────────────────────────────
 
   describe("persist watcher", () => {
-    it("calls updateGlobalState when displayGrid changes", async () => {
-      const entities = ref<Entity[]>([]);
-      const { displayGrid } = useViewModes({ entities });
-
-      displayGrid.value = true;
-      await nextTick();
-
-      expect(mockUpdateGlobalState).toHaveBeenCalledWith(
-        "_displayPreferences",
-        expect.objectContaining({ grid: true, table: false }),
-      );
-    });
-
-    it("calls updateGlobalState when displayTable changes", async () => {
-      const entities = ref<Entity[]>([]);
-      const { displayTable } = useViewModes({ entities });
-
-      displayTable.value = true;
-      await nextTick();
-
-      expect(mockUpdateGlobalState).toHaveBeenCalledWith(
-        "_displayPreferences",
-        expect.objectContaining({ grid: false, table: true }),
-      );
-    });
-
-    it("saves grid as false when displayPreview is active even if displayGrid is true", async () => {
-      const entities = ref<Entity[]>([]);
-      const { displayGrid } = useViewModes({
-        entities,
-        enablePreview: true,
-      });
-
-      displayGrid.value = true;
-      await nextTick();
-
-      expect(mockUpdateGlobalState).toHaveBeenCalledWith(
-        "_displayPreferences",
-        expect.objectContaining({ grid: false }),
-      );
-    });
-
     it("sets displayList to true when all view modes are turned off", async () => {
       const entities = ref<Entity[]>([]);
       const { displayGrid, displayList } = useViewModes({
@@ -917,10 +862,7 @@ describe("useViewModes", () => {
       await nextTick();
 
       expect(window.sessionStorage.getItem("_expandFilters")).toBe("true");
-      expect(mockUpdateGlobalState).toHaveBeenCalledWith(
-        "_displayPreferences",
-        expect.not.objectContaining({ expandFilters: expect.anything() }),
-      );
+      expect(mockUpdateGlobalState).not.toHaveBeenCalled();
       window.sessionStorage.clear();
     });
 
@@ -941,39 +883,88 @@ describe("useViewModes", () => {
       window.sessionStorage.clear();
     });
 
-    it("does not call updateGlobalState when persistPreferences is false and displayTable changes", async () => {
-      const entities = ref<Entity[]>([]);
-      const { displayTable } = useViewModes({ entities, persistPreferences: false });
+  });
 
-      displayTable.value = true;
-      await nextTick();
+  // ── saved preference ──────────────────────────────────────────────────────
 
-      expect(mockUpdateGlobalState).not.toHaveBeenCalled();
-    });
+  describe("saved view preference", () => {
+    it.each([
+      [ViewModes.Table, { grid: false, table: true, pipeline: false }],
+      [ViewModes.ViewModesGrid, { grid: true, table: false, pipeline: false }],
+      [
+        ViewModes.ViewModesPipeline,
+        { grid: false, table: false, pipeline: true },
+      ],
+      [ViewModes.ViewModesList, { grid: false, table: false, pipeline: false }],
+      [
+        ViewModes.ViewModesMedia,
+        { grid: false, table: false, pipeline: false },
+      ],
+    ])("saves the %s view the user picked", (viewMode, preferences) => {
+      const { savePreferredViewMode } = useViewModes({
+        entities: ref<Entity[]>([]),
+      });
 
-    it("does not call updateGlobalState when persistPreferences is false and displayGrid changes", async () => {
-      const entities = ref<Entity[]>([]);
-      const { displayGrid } = useViewModes({ entities, persistPreferences: false });
-
-      displayGrid.value = true;
-      await nextTick();
-
-      expect(mockUpdateGlobalState).not.toHaveBeenCalled();
-    });
-
-    it("still calls updateGlobalState when persistPreferences is true", async () => {
-      const entities = ref<Entity[]>([]);
-      const { displayTable } = useViewModes({ entities, persistPreferences: true });
-
-      displayTable.value = true;
-      await nextTick();
+      savePreferredViewMode(viewMode);
 
       expect(mockUpdateGlobalState).toHaveBeenCalledWith(
         "_displayPreferences",
-        expect.objectContaining({ table: true }),
+        preferences,
       );
     });
+
+    it("does not save when persistPreferences is false", () => {
+      const { savePreferredViewMode } = useViewModes({
+        entities: ref<Entity[]>([]),
+        persistPreferences: false,
+      });
+
+      savePreferredViewMode(ViewModes.Table);
+
+      expect(mockUpdateGlobalState).not.toHaveBeenCalled();
+    });
+
+    it("keeps the saved preference when a mixed list falls back to another view", async () => {
+      vi.spyOn(console, "error").mockImplementation(() => {});
+      mockGetGlobalState.mockReturnValue({ table: true });
+      const viewModes = [ViewModes.Table, ViewModes.ViewModesGrid];
+      const entities = ref<Entity[]>([
+        makeEntity("media", viewModes, { title: {} }),
+      ]);
+      const {
+        determineViewModes,
+        getUserPreferredViewModeConfiguration,
+        displayTable,
+        toggles,
+      } = useViewModes({ entities });
+      getUserPreferredViewModeConfiguration(viewModes);
+      await nextTick();
+      expect(displayTable.value).toBe(true);
+
+      entities.value = [
+        makeEntity("media", viewModes, { title: {} }),
+        makeEntity("mediafile", viewModes, { filename: {} }),
+      ];
+      determineViewModes(viewModes);
+      toggles.value[0].isOn = true as never; // the switch turns its first button on
+      await nextTick();
+
+      expect(displayTable.value).toBe(false);
+      expect(mockUpdateGlobalState).not.toHaveBeenCalled();
+    });
+
+    it("shows the only configured view when nothing is saved yet", () => {
+      const { getUserPreferredViewModeConfiguration, displayTable } =
+        useViewModes({
+          entities: ref<Entity[]>([makeEntity("job", [ViewModes.Table])]),
+        });
+
+      getUserPreferredViewModeConfiguration([ViewModes.Table]);
+
+      expect(displayTable.value).toBe(true);
+    });
   });
+
   // ── mixed teaserMetadata watcher ──────────────────────────────────────────
 
   describe("mixed teaserMetadata watcher", () => {

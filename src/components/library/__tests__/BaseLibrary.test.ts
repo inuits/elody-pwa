@@ -26,6 +26,7 @@ const libEntitiesLoading = ref(false);
 const libLoadFailed = ref(false);
 const libManipulationQuery = ref<any>(undefined);
 const libDetermineViewModes = vi.fn();
+const libSavePreferredViewMode = vi.fn();
 const libGetUserPreferredViewModeConfiguration = vi.fn();
 
 // Reactive route object — allows triggering the route watcher in BaseLibrary
@@ -215,6 +216,7 @@ vi.mock("@/composables/useViewModes", () => ({
     showViewModesList: ref(false),
     determineViewModes: libDetermineViewModes,
     getUserPreferredViewModeConfiguration: libGetUserPreferredViewModeConfiguration,
+    savePreferredViewMode: libSavePreferredViewMode,
     resetToListView: vi.fn(),
   }),
 }));
@@ -1015,6 +1017,21 @@ describe("BaseLibrary.vue pager and page size", () => {
     expect(children.indexOf(toggle.parentElement!)).toBe(
       children.indexOf(barWrapper) + 1,
     );
+    mocks.toggles = [];
+  });
+
+  it("saves the view as the preference only when the user picks one", async () => {
+    mocks.toggles = [{}, {}];
+    wrapper = getWrapper({
+      baseLibraryMode: BaseLibraryModes.NormalBaseLibrary,
+    });
+    await flushPromises();
+    expect(libSavePreferredViewMode).not.toHaveBeenCalled();
+
+    wrapper
+      .findComponent({ name: "BaseToggleGroup" })
+      .vm.$emit("selected", { viewMode: ViewModes.Table });
+    expect(libSavePreferredViewMode).toHaveBeenCalledWith(ViewModes.Table);
     mocks.toggles = [];
   });
 
