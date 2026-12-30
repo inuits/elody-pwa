@@ -1434,4 +1434,13 @@ watch(
   { immediate: true },
 );
 
+window.addEventListener("beforeunload", (event: BeforeUnloadEvent) => {
+  // Closing the form clears the files, but its upload loop can still flip the status back
+  const isUploading =
+    uploadStatus.value === UploadStatus.Uploading && files.value.length > 0;
+  if (!isUploading) return;
+  event.preventDefault();
+  event.returnValue = "";
+});
+
 export default useUpload;
