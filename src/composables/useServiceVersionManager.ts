@@ -1,10 +1,11 @@
 import { ref, type Ref } from "vue";
 import { ElodyServices } from "@/generated-types/queries";
-import { useStateManagement } from "@/composables/useStateManagement";
 import { useBaseNotification } from "@/composables/useBaseNotification";
 
 const pwaVersion = ref<string>("");
 const apolloGraphqlVersion = ref<string>("");
+const UNKNOWN_VERSION = "no-version-found";
+let lastNotifiedVersion = "";
 
 const { displaySuccessNotification } = useBaseNotification();
 
@@ -33,16 +34,9 @@ export const useServiceVersionManager = (): {
   };
 
   const setVersion = (newVersion: string, service: ElodyServices) => {
-    const { setGlobalState } = useStateManagement();
     __setServiceVersionMapper[service](newVersion);
     compareServiceVersions();
-    setGlobalState(`${service}Version`, newVersion, "sessionStorage");
     return { [service]: newVersion };
-  };
-
-  const getCurrentVersion = (service: ElodyServices) => {
-    const { getGlobalState } = useStateManagement();
-    return getGlobalState(`${service}Version`, "sessionStorage");
   };
 
   const getPwaVersion = async (): Promise<string> => {
@@ -55,7 +49,7 @@ export const useServiceVersionManager = (): {
       return data["elody-pwa-version"];
     } catch (error) {
       console.error("There was a problem with the fetch operation:", error);
-      return "no-version-found";
+      return UNKNOWN_VERSION;
     }
   };
 
@@ -63,21 +57,19 @@ export const useServiceVersionManager = (): {
     displaySuccessNotification(
       "notifications.default.new-version-available.title",
       "notifications.default.new-version-available.description",
-      { group: "serviceVersionManager" },
+      { group: "serviceVersionManager", duration: -1 },
     );
   };
 
   const compareServiceVersions = () => {
-    const services: string[] = Object.values(ElodyServices);
-    const versions: string[] = services.map((service: string) =>
-      getCurrentVersion(service),
-    );
+    const loadedVersion = pwaVersion.value;
+    const deployedVersion = apolloGraphqlVersion.value;
+    if (!loadedVersion || loadedVersion === UNKNOWN_VERSION) return;
+    if (!deployedVersion || deployedVersion === loadedVersion) return;
+    if (deployedVersion === lastNotifiedVersion) return;
 
-    const equalVersions = versions.every(
-      (version: string) => version === versions[0],
-    );
-
-    if (!equalVersions) __showNewVersionAvailableToUser();
+    lastNotifiedVersion = deployedVersion;
+    __showNewVersionAvailableToUser();
   };
 
   return {
