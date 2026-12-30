@@ -113,7 +113,7 @@
             "
             :is-primary-mediafile="primaryMediafileId === entity.id"
             :is-primary-thumbnail="primaryThumbnailId === entity.id"
-            :highlight-label="entity.isHighlighted ? highlightLabel : undefined"
+            :highlight-label="entity.highlightLabel"
             :multi-line="multiLine"
             :multi-line-columns="multiLineColumns"
             @navigate-to="
@@ -170,6 +170,7 @@ import {
   Entitytyping,
   MediaTypeEntities,
   type Metadata,
+  type ResultLabel,
   ModalStyle,
   RelationActions,
   TypeModals,
@@ -179,6 +180,7 @@ import { useListItemHelper } from "@/composables/useListItemHelper";
 import useThumbnailHelper from "@/composables/useThumbnailHelper";
 import { formatTeaserMetadata, getMappedSlug } from "@/helpers";
 import { computed, ref, watch } from "vue";
+import { useI18n } from "vue-i18n";
 import { useFormHelper } from "@/composables/useFormHelper";
 import { useScopedEntityNavigation } from "@/composables/useScopedEntityNavigation";
 import PreviewWrapper from "@/components/previews/PreviewWrapper.vue";
@@ -202,6 +204,7 @@ const props = withDefaults(
     idsOfNonSelectableEntities?: string[];
     highlightedEntityIds?: string[];
     highlightLabel?: string;
+    resultLabels?: ResultLabel[];
     relationType?: string;
     enableSelection: boolean;
     baseLibraryMode?: BaseLibraryModes;
@@ -226,6 +229,7 @@ const props = withDefaults(
     idsOfNonSelectableEntities: () => [],
     highlightedEntityIds: () => [],
     highlightLabel: undefined,
+    resultLabels: () => [],
     enableSelection: true,
     baseLibraryMode: BaseLibraryModes.NormalBaseLibrary,
     entityListElements: undefined,
@@ -253,6 +257,7 @@ watch(
   },
 );
 
+const { t } = useI18n();
 const { openModal } = useBaseModal();
 const { navigate } = useScopedEntityNavigation();
 const {
@@ -326,6 +331,10 @@ const processedEntities = computed(() => {
     const isSeen = isEntitySeen(entity.id);
     const isNew = isEntityNew(entity.id, entity.intialValues);
     const isHighlighted = props.highlightedEntityIds.includes(entity.id);
+    const resultLabel = props.resultLabels.find(({ id }) => id === entity.id);
+    const highlightLabel = isHighlighted
+      ? props.highlightLabel
+      : resultLabel && t(resultLabel.label);
     const formattedMetadata = formatTeaserMetadata(
       entity.teaserMetadata,
       entity.intialValues,
@@ -345,6 +354,7 @@ const processedEntities = computed(() => {
       isSeen,
       isNew,
       isHighlighted,
+      highlightLabel,
       currentMode,
       previewEnabled,
       props.entitiesLoading,
@@ -376,6 +386,7 @@ const processedEntities = computed(() => {
       isDisabled: isDisabled,
       isNew,
       isHighlighted,
+      highlightLabel,
       relation: relation,
       isPreviewActive: isPreviewActive,
 

@@ -10,7 +10,8 @@ vi.mock("@/helpers", async () => {
     setCssVariable: () => {},
     getEntityPageRoute: () => {},
     getMappedSlug: () => {},
-    formatTeaserMetadata: () => {},
+    formatTeaserMetadata: (metadata: unknown) =>
+      Array.isArray(metadata) ? metadata : undefined,
     updateEntityMediafileOnlyForMediafiles: () => {},
   };
 });
@@ -220,6 +221,72 @@ describe("ViewModesTable", () => {
       expect(
         wrapper.findComponent({ name: "TableViewRow" }).props("mediaNativeSize"),
       ).toBe(true);
+    });
+  });
+
+  describe("result labels", () => {
+    const mountWithResultLabel = async () => {
+      const wrapper = shallowMount(ViewModesTable, {
+        props: {
+          entities: [{ id: "entity1" }, { id: "entity2" }],
+          resultLabels: [{ id: "entity2", label: "found-elsewhere" }],
+        } as any,
+      });
+      await flushPromises();
+      return wrapper;
+    };
+
+    it("shows a label only on the result it belongs to", async () => {
+      const wrapper = await mountWithResultLabel();
+      const rows = wrapper.findAllComponents({ name: "TableViewRow" });
+
+      expect(rows[0].props("resultLabel")).toBeUndefined();
+      expect(rows[1].props("resultLabel")).toBe("found-elsewhere");
+      expect(rows[0].props("hasResultLabels")).toBe(true);
+    });
+
+    describe("column widths", () => {
+      const columnWidths = async (resultLabels: object[]) => {
+        const measureText = (text: string) => ({ width: text.length * 10 });
+        const getContext = vi
+          .spyOn(HTMLCanvasElement.prototype, "getContext")
+          .mockReturnValue({ measureText } as any);
+        const teaserMetadata = [{ key: "title", label: "Original title" }];
+        const wrapper = shallowMount(ViewModesTable, {
+          props: {
+            entities: [{ id: "entity1", teaserMetadata }],
+            resultLabels,
+          } as any,
+        });
+        await flushPromises();
+        getContext.mockRestore();
+        const header = wrapper.find("[data-cy='table-header-column']");
+        const rowWidths = wrapper
+          .findComponent({ name: "TableViewRow" })
+          .props("colMinWidths");
+        return [(header.element as HTMLElement).style.minWidth, ...rowWidths];
+      };
+
+      it("gives header and rows the same minimum width", async () => {
+        expect(await columnWidths([])).toEqual(["140px", "140px"]);
+      });
+
+      it("only needs room for the longest word next to a label column", async () => {
+        const labels = [{ id: "entity1", label: "found-elsewhere" }];
+
+        expect(await columnWidths(labels)).toEqual(["80px", "80px"]);
+      });
+    });
+
+    it("rerenders every row when the label column disappears", async () => {
+      const wrapper = await mountWithResultLabel();
+      const before = wrapper.vm.processedEntities.map((e: any) => e.memoKey);
+      await wrapper.setProps({ resultLabels: [] });
+      const rows = wrapper.findAllComponents({ name: "TableViewRow" });
+
+      expect(wrapper.vm.processedEntities[0].memoKey).not.toEqual(before[0]);
+      expect(wrapper.vm.processedEntities[1].memoKey).not.toEqual(before[1]);
+      expect(rows[0].props("hasResultLabels")).toBe(false);
     });
   });
 });

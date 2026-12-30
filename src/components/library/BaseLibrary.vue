@@ -284,6 +284,7 @@
             :ids-of-non-selectable-entities="idsOfNonSelectableEntities"
             :highlighted-entity-ids="highlightedEntityIds"
             :highlight-label="highlightLabel"
+            :result-labels="resultLabels"
             :relation-type="relationType"
             :enable-selection="enableSelection"
             :base-library-mode="baseLibraryMode"
@@ -334,6 +335,7 @@
             :parent-entity-identifiers="parentEntityIdentifiers"
             :parent-entity-type="parentEntityType"
             :ids-of-non-selectable-entities="idsOfNonSelectableEntities"
+            :result-labels="resultLabels"
             :relation-type="relationType"
             :enable-selection="enableSelection"
             :base-library-mode="baseLibraryMode"
@@ -733,6 +735,7 @@ const setPaginationLimit = (limit: number, forceFetch: boolean = false) => {
 const {
   enqueuePromise,
   entities,
+  resultLabels,
   placeholderEntities,
   placeholderEntitiesAmount,
   entitiesLoading,

@@ -565,3 +565,25 @@ describe("useBaseLibrary – local sort key", () => {
     expect(entities.value.map((entity) => entity.id)).toEqual(["c", "a"]);
   });
 });
+
+describe("useBaseLibrary – result labels", () => {
+  const mockRoute = { name: "TestRoute", meta: {} } as any;
+
+  it("exposes the labels of the latest response and clears them afterwards", async () => {
+    const resultLabels = [{ id: "a", label: "found-elsewhere" }];
+    const Entities = { results: [{ id: "a" }], count: 1, facets: [] };
+    const query = vi
+      .fn()
+      .mockResolvedValueOnce({
+        data: { Entities: { ...Entities, resultLabels } },
+      })
+      .mockResolvedValueOnce({ data: { Entities } });
+    const library = useBaseLibrary({ query } as any);
+
+    await library.getEntities(mockRoute);
+    expect(library.resultLabels.value).toEqual(resultLabels);
+
+    await library.getEntities(mockRoute);
+    expect(library.resultLabels.value).toEqual([]);
+  });
+});

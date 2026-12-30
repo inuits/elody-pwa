@@ -88,6 +88,19 @@
     </div>
 
     <div
+      v-if="hasResultLabels"
+      data-cy="table-row-result-label"
+      class="w-32 shrink-0 flex justify-end"
+    >
+      <span
+        v-if="resultLabel"
+        class="rounded-full px-3 py-1 text-sm text-center font-semibold bg-accent-light text-text-body"
+      >
+        {{ resultLabel }}
+      </span>
+    </div>
+
+    <div
       class="shrink-0 flex justify-center"
       :style="{ width: actionsColumnWidth }"
       @click.stop
@@ -206,6 +219,8 @@ const props = withDefaults(
     previewComponentListItemsCoverage?: ListItemCoverageTypes;
     loading?: boolean;
     colMinWidths?: string[];
+    resultLabel?: string;
+    hasResultLabels?: boolean;
   }>(),
   {
     itemType: undefined,
@@ -226,6 +241,8 @@ const props = withDefaults(
     previewComponentListItemsCoverage: undefined,
     loading: false,
     colMinWidths: () => [],
+    resultLabel: undefined,
+    hasResultLabels: false,
   },
 );
 
@@ -306,6 +323,7 @@ const wrapperClasses = computed(() => [
     "font-semibold": isNew.value,
     "animate-pulse": props.loading,
     "bg-background-light": !isActiveListItem.value,
+    "!border-accent-accent": !!props.resultLabel && !isActiveListItem.value,
     "border-4 border-neutral-800 bg-accent-light/30": isActiveListItem.value,
   },
 ]);

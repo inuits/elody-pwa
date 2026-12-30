@@ -272,7 +272,7 @@
     <span
       v-if="highlightLabel"
       data-cy="list-item-highlight"
-      class="shrink-0 whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-semibold bg-accent-light text-text-body"
+      class="shrink-0 whitespace-nowrap rounded-full px-3 py-1 text-sm font-semibold bg-accent-light text-text-body"
     >
       {{ highlightLabel }}
     </span>

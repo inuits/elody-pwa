@@ -9,6 +9,7 @@ import {
   type GetEntitiesQueryVariables,
   GetEntityByIdDocument,
   type GetEntityByIdQueryVariables,
+  type ResultLabel,
   BaseLibraryModes,
 } from "@/generated-types/queries";
 import { useEditMode } from "@/composables/useEdit";
@@ -63,6 +64,7 @@ export const useBaseLibrary = (
   const entities = shallowRef<Entity[]>([]);
   let localSortKey: string | undefined;
   const facets = shallowRef<any>([]);
+  const resultLabels = shallowRef<ResultLabel[]>([]);
   const placeholderEntities = shallowRef<Entity[]>([]);
   const placeholderEntitiesAmount = ref<number>(0);
   const entitiesLoading = ref<boolean>(false);
@@ -359,6 +361,7 @@ export const useBaseLibrary = (
       accessDenied.value = false;
       totalEntityCount.value = fetchedEntities?.count || 0;
       facets.value = fetchedEntities.facets || [];
+      resultLabels.value = fetchedEntities.resultLabels ?? [];
       fetchSequence.value += 1;
       const fetchedResults = (fetchedEntities?.results ?? []) as Entity[];
       const results = localSortKey
@@ -512,6 +515,7 @@ export const useBaseLibrary = (
     enqueuePromise,
     entities,
     facets,
+    resultLabels,
     placeholderEntities,
     placeholderEntitiesAmount,
     entitiesLoading,

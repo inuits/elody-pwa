@@ -151,4 +151,37 @@ describe("TableViewRow", () => {
       expect(cell).toEqual(expect.arrayContaining(["w-52", "justify-start"]));
     });
   });
+
+  describe("result label", () => {
+    const column = "[data-cy='table-row-result-label']";
+
+    it("shows the label of the result", () => {
+      const wrapper = shallowMount(TableViewRow, {
+        props: {
+          ...props,
+          hasResultLabels: true,
+          resultLabel: "Found elsewhere",
+        },
+      });
+
+      expect(wrapper.find(column).text()).toBe("Found elsewhere");
+      expect(row(wrapper).classes()).toContain("!border-accent-accent");
+    });
+
+    it("keeps the column empty when only other rows have a label", () => {
+      const wrapper = shallowMount(TableViewRow, {
+        props: { ...props, hasResultLabels: true },
+      });
+
+      expect(wrapper.find(column).exists()).toBe(true);
+      expect(wrapper.find(column).text()).toBe("");
+      expect(row(wrapper).classes()).not.toContain("!border-accent-accent");
+    });
+
+    it("has no column when no row has a label", () => {
+      const wrapper = shallowMount(TableViewRow, { props });
+
+      expect(wrapper.find(column).exists()).toBe(false);
+    });
+  });
 });

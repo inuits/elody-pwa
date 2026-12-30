@@ -270,6 +270,46 @@ describe("ViewModesList", () => {
     });
   });
 
+  describe("result labels", () => {
+    const mountWithResultLabel = async (props = {}) => {
+      const wrapper = shallowMount(ViewModesList, {
+        props: {
+          entities: [{ id: "entity1" }, { id: "entity2" }],
+          resultLabels: [{ id: "entity2", label: "found-elsewhere" }],
+          ...props,
+        },
+      });
+      await flushPromises();
+      return wrapper;
+    };
+
+    it("shows a label only on the result it belongs to", async () => {
+      const wrapper = await mountWithResultLabel();
+      const items = wrapper.findAllComponents({ name: "ListItem" });
+
+      expect(items[0].props("highlightLabel")).toBeUndefined();
+      expect(items[1].props("highlightLabel")).toBe("found-elsewhere");
+    });
+
+    it("prefers the highlight label when both apply", async () => {
+      const wrapper = await mountWithResultLabel({
+        highlightedEntityIds: ["entity2"],
+        highlightLabel: "current",
+      });
+      const items = wrapper.findAllComponents({ name: "ListItem" });
+
+      expect(items[1].props("highlightLabel")).toBe("current");
+    });
+
+    it("rerenders the item when its label changes", async () => {
+      const wrapper = await mountWithResultLabel();
+      const before = wrapper.vm.processedEntities[1].memoKey;
+      await wrapper.setProps({ resultLabels: [] });
+
+      expect(wrapper.vm.processedEntities[1].memoKey).not.toEqual(before);
+    });
+  });
+
   describe("highlighted entities", () => {
     const mountWithHighlight = async () => {
       const wrapper = shallowMount(ViewModesList, {

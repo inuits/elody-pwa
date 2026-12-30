@@ -35,11 +35,15 @@
             <div
               v-for="(col, idx) in headerColumns"
               :key="'header-' + idx"
+              data-cy="table-header-column"
               :class="headerColumnClass(idx)"
+              :style="{ minWidth: colMinWidths[idx] }"
             >
               {{ col.label ? t(col.label) : "" }}
             </div>
           </div>
+
+          <div v-if="hasResultLabels" class="w-32 shrink-0" />
 
           <div class="shrink-0" :style="{ width: actionsColumnWidth }" />
 
@@ -99,6 +103,8 @@
               :loading="entitiesLoading"
               :is-disabled="entity.isDisabled"
               :relation="entity.relation"
+              :result-label="entity.resultLabel"
+              :has-result-labels="hasResultLabels"
               :parent-entity-id="parentEntityIdentifiers[0]"
               :relation-type="relationType"
               :has-selection="enableSelection"
@@ -175,6 +181,7 @@ import {
   type Metadata,
   ModalStyle,
   RelationActions,
+  type ResultLabel,
   TypeModals,
 } from "@/generated-types/queries";
 import TableViewRow from "@/components/library/view-modes/TableViewRow.vue";
@@ -207,6 +214,7 @@ const props = withDefaults(
     parentEntityIdentifiers?: string[];
     parentEntityType?: Entitytyping;
     idsOfNonSelectableEntities?: string[];
+    resultLabels?: ResultLabel[];
     relationType?: string;
     enableSelection: boolean;
     baseLibraryMode?: BaseLibraryModes;
@@ -225,6 +233,7 @@ const props = withDefaults(
     actionOnClick: ActionOnClick.Navigate,
     parentEntityIdentifiers: () => [],
     idsOfNonSelectableEntities: () => [],
+    resultLabels: () => [],
     enableSelection: true,
     baseLibraryMode: BaseLibraryModes.NormalBaseLibrary,
     allowedActionsOnRelations: () => [],
@@ -294,6 +303,8 @@ const anyEntityHasNativeSizeMedia = computed(() =>
   processedEntities.value.some((e) => e.mediaNativeSize),
 );
 
+const hasResultLabels = computed(() => props.resultLabels.length > 0);
+
 // Header column definitions from first entity's metadata
 const headerColumns = computed(() => {
   const first = refEntities.value[0];
@@ -330,7 +341,10 @@ const measureColWidths = () => {
   colMinWidths.value = headerColumns.value.map((col) => {
     if (!ctx || !col.label) return "";
     ctx.font = font;
-    return `${Math.ceil(ctx.measureText(t(col.label)).width)}px`;
+    const label = t(col.label);
+    const unbreakableParts = hasResultLabels.value ? label.split(" ") : [label];
+    const widths = unbreakableParts.map((part) => ctx.measureText(part).width);
+    return `${Math.ceil(Math.max(...widths))}px`;
   });
 };
 
@@ -383,6 +397,8 @@ const processedEntities = computed(() => {
     const isDisabled = isEntityDisabled(entity);
     const isSeen = isEntitySeen(entity.id);
     const isNew = isEntityNew(entity.id, entity.intialValues);
+    const labelOfResult = props.resultLabels.find(({ id }) => id === entity.id);
+    const resultLabel = labelOfResult && t(labelOfResult.label);
     const formattedMetadata = formatTeaserMetadata(
       entity.teaserMetadata,
       entity.intialValues,
@@ -401,6 +417,8 @@ const processedEntities = computed(() => {
       isDisabled,
       isSeen,
       isNew,
+      resultLabel,
+      hasResultLabels.value,
       previewEnabled,
       props.entitiesLoading,
       actionsColumnWidth.value,
@@ -408,6 +426,7 @@ const processedEntities = computed(() => {
 
     return {
       originalEntity: entity,
+      resultLabel,
       id: entity.id,
       type: entity.type,
       componentTag: linkSettings.tag,
@@ -453,7 +472,7 @@ const openEntityInModal = (entityId: string, entityType: Entitytyping) => {
   );
 };
 
-watch(headerColumns, measureColWidths, { immediate: true });
+watch([headerColumns, hasResultLabels], measureColWidths, { immediate: true });
 watch(
   () => props.entities,
   (newValue) => {
