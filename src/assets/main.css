@@ -317,6 +317,12 @@
   --scale-press: 0.97;
   --scale-press-tight: 0.92;
   --spinner-duration: 0.8s;
+
+  /* Progress bar */
+  --progress-bar-segment-width: 25%;
+  --progress-bar-segment-color: color-mix(in srgb, var(--color-white) 50%, transparent);
+  --progress-bar-busy-duration: 1.2s;
+
   --focus-ring-width: 2px;
   --focus-ring-offset: 1px;
 

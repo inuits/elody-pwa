@@ -56,6 +56,21 @@ vi.mock("@/composables/useEntitySingle", () => ({
 
 const entityRefetch = vi.hoisted(() => vi.fn());
 
+const progressMock = vi.hoisted(() => ({
+  onRequest: vi.fn<(onProgress: (fraction: number) => void) => void>(),
+}));
+vi.mock("../postWithProgress", () => ({
+  postWithProgress: (
+    url: string,
+    body: FormData,
+    signal: AbortSignal,
+    onProgress: (fraction: number) => void,
+  ) => {
+    progressMock.onRequest(onProgress);
+    return global.fetch(url, { method: "POST", body, signal });
+  },
+}));
+
 const uploadUrlMock = vi.hoisted(() => ({
   getUploadUrl: async (): Promise<string> =>
     "http://storage.test/upload/ticket?x=1",
@@ -101,6 +116,7 @@ vi.mock("../useUploadState", async () => {
   const lastUploadedFileIndex = ref(-1);
   const currentUploadAbortController = ref(undefined);
   const uploadProgressPercentage = ref(0);
+  const isAwaitingUploadResponse = ref(false);
   const uploadType = ref("");
   const duplicateMediafiles = ref([]);
 
@@ -127,6 +143,7 @@ vi.mock("../useUploadState", async () => {
       lastUploadedFileIndex,
       currentUploadAbortController,
       uploadProgressPercentage,
+      isAwaitingUploadResponse,
       uploadType,
       duplicateMediafiles,
       reinitializeDynamicFormFunc: ref(() => {}),
@@ -692,6 +709,44 @@ describe("useUpload - per-file progressbar", () => {
     const file = createRow("scan_001.tiff");
     useUpload().updateFileThumbnails(file, "upload" as any, "loading" as any);
     expect(bar(file).getAttribute("aria-valuetext")).toBe("upload loading");
+  });
+});
+
+describe("useUpload - sent bytes", () => {
+  it("weighs progress by file size and is busy while waiting for the response", async () => {
+    global.fetch = vi.fn(() => Promise.resolve({ ok: true } as Response));
+    const upload = useUpload({ api: { storageApiUrl: "http://storage.test" } });
+    upload.resetUpload();
+    upload.uploadFlow.value = UploadFlow.MediafilesOnly;
+    const createFile = (name: string, size: number) =>
+      ({
+        name,
+        size,
+        type: "image/jpeg",
+        previewTemplate: document.createElement("div"),
+      }) as any;
+    upload.files.value = [createFile("a.jpg", 300), createFile("b.jpg", 100)];
+
+    const seen: [number, boolean][] = [];
+    progressMock.onRequest.mockImplementation((onProgress) =>
+      [0.5, 1].forEach((fraction) => {
+        onProgress(fraction);
+        seen.push([
+          upload.uploadProgressPercentage.value,
+          upload.isAwaitingUploadResponse.value,
+        ]);
+      }),
+    );
+    await upload.upload(false, {} as any, {} as any);
+    progressMock.onRequest.mockReset();
+
+    expect(seen).toEqual([
+      [37.5, false],
+      [75, true],
+      [87.5, false],
+      [100, true],
+    ]);
+    expect(upload.isAwaitingUploadResponse.value).toBe(false);
   });
 });
 

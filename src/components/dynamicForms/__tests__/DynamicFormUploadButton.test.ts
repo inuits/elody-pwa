@@ -28,6 +28,8 @@ const setState = (overrides: Record<string, unknown>) => {
     uploadProgress: ref([]),
     uploadStatus: ref("uploading"),
     amountUploaded: ref(0),
+    uploadProgressPercentage: ref(0),
+    isAwaitingUploadResponse: ref(false),
     mediafiles: ref([{}, {}, {}]),
     resetUpload: vi.fn(),
     failedUploads: ref([]),
@@ -54,6 +56,12 @@ describe("DynamicFormUploadButton - status banner", () => {
     expect(status().text()).toBe(
       'upload-fields.uploaded-of {"done":1,"total":3}',
     );
+  });
+
+  it("passes the sent percentage and the busy state to the bar", () => {
+    setState({ uploadProgressPercentage: 40, isAwaitingUploadResponse: true });
+    const bar = getWrapper().findComponent({ name: "ProgressBar" });
+    expect(bar.props()).toMatchObject({ progress: 40, busy: true });
   });
 
   it("is a success when every file went up", () => {

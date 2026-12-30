@@ -10,7 +10,7 @@
     <unicon
       v-if="status === ProgressStepStatus.Empty"
       :name="Unicons.Circle.name"
-      class="fill-neutral-black"
+      class="fill-text-body"
       height="16"
     />
     <unicon
@@ -79,7 +79,7 @@ const labelColor = computed(() => {
     return "text-neutral-white";
   if (props.status === ProgressStepStatus.Paused) return "text-neutral-white";
   if (props.status === ProgressStepStatus.Failed) return "text-neutral-white";
-  return "text-black";
+  return "text-text-body";
 });
 const bgColor = computed(() => {
   if (props.status === ProgressStepStatus.Loading) return "bg-accent-accent";

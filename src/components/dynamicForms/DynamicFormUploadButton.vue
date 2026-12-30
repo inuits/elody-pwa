@@ -13,9 +13,8 @@
         <progress-bar
           v-if="isUploading && mediafiles.length > 0"
           class="w-full"
-          :progress="amountUploaded"
-          progress-bar-type="steps"
-          :total-amount-of-steps="mediafiles.length"
+          :progress="uploadProgressPercentage"
+          :busy="isAwaitingUploadResponse"
         />
         <template v-if="uploadStatus === UploadStatus.Finished">
           <div class="w-1/5 @max-6xl/modal:hidden">
@@ -80,7 +79,7 @@
         <unicon
           v-if="index !== uploadProgress.length - 1"
           :name="Unicons.EllipsisH.name"
-          fill="text-neutral-black"
+          class="fill-text-body"
           :height="18"
         />
       </div>
@@ -127,6 +126,8 @@ const {
   uploadProgress,
   uploadStatus,
   amountUploaded,
+  uploadProgressPercentage,
+  isAwaitingUploadResponse,
   mediafiles,
   resetUpload,
   failedUploads,

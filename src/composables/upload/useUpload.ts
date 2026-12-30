@@ -23,6 +23,7 @@ import {
   type UploadFlowConfiguration,
   useUploadFlowConfiguration,
 } from "@/composables/upload/useUploadFlowConfiguration";
+import { postWithProgress } from "./postWithProgress";
 import { useUploadState } from "./useUploadState";
 import {
   DuplicateMediafileError,
@@ -91,6 +92,7 @@ const {
   lastUploadedFileIndex,
   currentUploadAbortController,
   uploadProgressPercentage,
+  isAwaitingUploadResponse,
   uploadType,
   requiredMediafiles,
   uploadFlow,
@@ -630,6 +632,19 @@ const useUpload = (config: any = {}) => {
     }
   };
 
+  // Every file before this one has been handled, whether it went up or failed
+  const __updateSentPercentage = (file: DropzoneFile, sentFraction: number) => {
+    const sumSizes = (files: DropzoneFile[]) =>
+      files.reduce((sum, { size }) => sum + size, 0);
+    const total = sumSizes(mediafiles.value);
+    const handled = sumSizes(
+      mediafiles.value.slice(0, mediafiles.value.indexOf(file)),
+    );
+    setUploadProgressPercentage(
+      total ? ((handled + file.size * sentFraction) / total) * 100 : 0,
+    );
+  };
+
   const __uploadFile = async (
     file: DropzoneFile,
     url: string,
@@ -650,11 +665,15 @@ const useUpload = (config: any = {}) => {
     );
     currentUploadAbortController.value = new AbortController();
     const signal = currentUploadAbortController.value.signal;
-    const response = await fetch(extUrl, {
+    const response = await postWithProgress(
+      extUrl,
+      formData,
       signal,
-      method: "POST",
-      body: formData,
-    });
+      (sentFraction) => {
+        __updateSentPercentage(file, sentFraction);
+        isAwaitingUploadResponse.value = sentFraction === 1;
+      },
+    ).finally(() => (isAwaitingUploadResponse.value = false));
 
     if (!response.ok) {
       // storage-api answers with a JSON-encoded string
@@ -737,6 +756,7 @@ const useUpload = (config: any = {}) => {
         lastUploadedFileIndex.value = files.value.indexOf(file);
         file.status = "uploading";
         if (uploadStatus.value === UploadStatus.Paused) break;
+        __updateSentPercentage(file, 0);
         updateFileThumbnails(
           file,
           ProgressStepType.Prepare,
@@ -1298,6 +1318,7 @@ const useUpload = (config: any = {}) => {
     uploadStatus,
     setUploadProgressPercentage,
     uploadProgressPercentage,
+    isAwaitingUploadResponse,
     files,
     uploadType,
     enableUploadButton,

@@ -69,6 +69,10 @@ vi.mock("@vue/apollo-composable", async () => {
 vi.mock("@/composables/useImport", () => ({
   useImport: () => ({ loadDocument: async (name: string) => name }),
 }));
+vi.mock("@/composables/upload/postWithProgress", () => ({
+  postWithProgress: (url: string, body: FormData) =>
+    global.fetch(url, { method: "POST", body }),
+}));
 vi.mock("@/composables/useTenant", () => ({
   default: () => ({
     getTenants: vi.fn(),

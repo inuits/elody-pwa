@@ -20,6 +20,7 @@ const files = ref<DropzoneFile[]>([]);
 const lastUploadedFileIndex = ref<number>(-1);
 const currentUploadAbortController = ref<AbortController | undefined>(undefined);
 const uploadProgressPercentage = ref<number>(0);
+const isAwaitingUploadResponse = ref<boolean>(false);
 const uploadType = ref<UploadFieldType>(UploadFieldType.Batch);
 const requiredMediafiles = ref<string[]>([]);
 const uploadFlow = ref<UploadFlow>(UploadFlow.MediafilesOnly);
@@ -63,6 +64,7 @@ export const useUploadState = () => {
     lastUploadedFileIndex,
     currentUploadAbortController,
     uploadProgressPercentage,
+    isAwaitingUploadResponse,
     uploadType,
     requiredMediafiles,
     uploadFlow,

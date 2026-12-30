@@ -46,6 +46,7 @@ To change what a role means everywhere, change the role token.
   - [Checkbox](components/checkbox.md)
   - [Input](components/input.md)
   - [Tooltip](components/tooltip.md)
+  - [Progress bar](components/progress-bar.md)
   - [Spinner](components/spinner.md)
   - [Chip and badge](components/chip-and-badge.md)
   - [Dropdown](components/dropdown.md)
