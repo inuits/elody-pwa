@@ -4,7 +4,9 @@
     type="button"
     data-testid="search-trigger"
     aria-haspopup="dialog"
+    aria-keyshortcuts="/"
     :aria-label="t('library.search')"
+    :title="`${t('library.search')} (/)`"
     class="flex items-center justify-center shrink-0 size-(--control-height) rounded-round bg-accent text-text-on-accent cursor-pointer hover:bg-accent-hover"
     @click="openSearchModal"
   >
@@ -33,7 +35,7 @@
 
 <script lang="ts" setup>
 import { ModalStyle, TypeModals } from "@/generated-types/queries";
-import { computed, inject, onUnmounted, ref, useId, watch } from "vue";
+import { computed, inject, onMounted, onUnmounted, ref, useId, watch } from "vue";
 import debounce from "lodash.debounce";
 import { Unicons } from "@/types";
 import BaseVirtualKeyboard from "@/components/base/BaseVirtualKeyboard.vue";
@@ -41,6 +43,7 @@ import BaseSearchPill from "@/components/base/BaseSearchPill.vue";
 import { useBaseModal } from "@/composables/useBaseModal";
 import { useI18n } from "vue-i18n";
 import { trackSearch } from "@/analytics/usageAnalytics";
+import { isTypingTarget } from "@/utils/isTypingTarget";
 
 const props = withDefaults(
   defineProps<{
@@ -58,7 +61,7 @@ const emit = defineEmits<{
 }>();
 
 const { t } = useI18n();
-const { openModal } = useBaseModal();
+const { openModal, topmostOpenDialog } = useBaseModal();
 const config = inject<any>("config", undefined);
 const inputValue = ref<string>("");
 
@@ -88,4 +91,17 @@ const submitSearch = () => {
 const openSearchModal = () => {
   openModal(TypeModals.Search, ModalStyle.CenterWide);
 };
+
+// Shift is allowed: AZERTY keyboards need it to type a slash
+const openSearchOnSlash = (event: KeyboardEvent) => {
+  if (event.key !== "/" || event.ctrlKey || event.metaKey || event.altKey)
+    return;
+  if (props.inputEnabled || topmostOpenDialog.value || isTypingTarget(event))
+    return;
+  event.preventDefault();
+  openSearchModal();
+};
+
+onMounted(() => document.addEventListener("keydown", openSearchOnSlash));
+onUnmounted(() => document.removeEventListener("keydown", openSearchOnSlash));
 </script>

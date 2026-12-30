@@ -3,10 +3,12 @@ import { shallowMount } from "@vue/test-utils";
 import { defineComponent, h, inject, ref } from "vue";
 import SearchModal from "@/components/modals/SearchModal.vue";
 
+const translations = vi.hoisted(() => ({ hasKey: true }));
 vi.mock("vue-i18n", () => ({
   useI18n: () => ({
     t: (key: string, values?: unknown) =>
       typeof values === "object" ? `${key} ${JSON.stringify(values)}` : key,
+    te: () => translations.hasKey,
   }),
 }));
 const customization = vi.hoisted(
@@ -70,6 +72,20 @@ describe("SearchModal", () => {
       wrapper.findComponent({ name: "BaseModal" }).props("title"),
     ).toBe('search.simple-search {"applicationTitle":"Podiumnet"}');
     delete customization.applicationTitle;
+  });
+
+  it("tells in the footer that / opens search", () => {
+    const footer = getWrapper().find("[data-testid='search-footer']");
+    expect(footer.findAll("kbd").map((key) => key.text())).toContain("/");
+    expect(footer.text()).toContain("search.hint-open");
+  });
+
+  it("falls back to English when the client has no translation for the / hint", () => {
+    translations.hasKey = false;
+    const footer = getWrapper().find("[data-testid='search-footer']").text();
+    translations.hasKey = true;
+    expect(footer).toContain("Open search from any page");
+    expect(footer).not.toContain("search.hint-open");
   });
 
   it("sits on the white surface", () => {

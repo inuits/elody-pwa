@@ -1,4 +1,4 @@
-import { mount } from "@vue/test-utils";
+import { enableAutoUnmount, mount } from "@vue/test-utils";
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import SearchBar from "../SearchBar.vue";
 
@@ -6,14 +6,20 @@ vi.mock("vue-i18n", () => ({
   useI18n: () => ({ t: (key: string) => key }),
 }));
 
+const modal = vi.hoisted(() => ({
+  openModal: vi.fn(),
+  topmostOpenDialog: { value: undefined as HTMLElement | undefined },
+}));
 vi.mock("@/composables/useBaseModal", () => ({
-  useBaseModal: () => ({ openModal: vi.fn() }),
+  useBaseModal: () => modal,
 }));
 
 vi.mock("@/generated-types/queries", () => ({
   ModalStyle: { CenterWide: "CenterWide" },
   TypeModals: { Search: "Search" },
 }));
+
+enableAutoUnmount(afterEach);
 
 const mountSearchBar = () =>
   mount(SearchBar, {
@@ -81,5 +87,82 @@ describe("SearchBar.vue handoff shape", () => {
     expect(pill.exists()).toBe(true);
     expect(pill.props("label")).toBe("library.search");
     expect(wrapper.find("button").exists()).toBe(false);
+  });
+});
+
+describe("SearchBar.vue / shortcut", () => {
+  let wrapper: ReturnType<typeof mount>;
+  const press = (
+    init: KeyboardEventInit = {},
+    target: EventTarget = document.body,
+  ) => {
+    const event = new KeyboardEvent("keydown", {
+      key: "/",
+      bubbles: true,
+      cancelable: true,
+      ...init,
+    });
+    target.dispatchEvent(event);
+    return event;
+  };
+
+  beforeEach(() => {
+    modal.openModal.mockClear();
+    modal.topmostOpenDialog.value = undefined;
+    wrapper = mount(SearchBar, {
+      props: { inputEnabled: false },
+      global: { stubs: { unicon: true } },
+    });
+  });
+
+  // on a Belgian AZERTY keyboard the slash itself needs Shift
+  it.each([{}, { shiftKey: true }])("opens search on / (%o)", (init) => {
+    expect(press(init).defaultPrevented).toBe(true);
+    expect(modal.openModal).toHaveBeenCalledWith("Search", "CenterWide");
+  });
+
+  it.each(["input", "textarea", "select"])(
+    "leaves / alone while typing in a %s",
+    (tag) => {
+      const field = document.body.appendChild(document.createElement(tag));
+      expect(press({}, field).defaultPrevented).toBe(false);
+      expect(modal.openModal).not.toHaveBeenCalled();
+      field.remove();
+    },
+  );
+
+  it("leaves / alone in a rich text editor", () => {
+    const editor = document.body.appendChild(document.createElement("div"));
+    editor.setAttribute("contenteditable", "true");
+    const paragraph = editor.appendChild(document.createElement("p"));
+    press({}, paragraph);
+    expect(modal.openModal).not.toHaveBeenCalled();
+    editor.remove();
+  });
+
+  it.each([{ ctrlKey: true }, { metaKey: true }, { altKey: true }])(
+    "leaves browser shortcuts alone (%o)",
+    (init) => {
+      press(init);
+      expect(modal.openModal).not.toHaveBeenCalled();
+    },
+  );
+
+  it("does nothing while a dialog is open", () => {
+    modal.topmostOpenDialog.value = document.createElement("dialog");
+    press();
+    expect(modal.openModal).not.toHaveBeenCalled();
+  });
+
+  it("stops listening once the trigger is gone", () => {
+    wrapper.unmount();
+    press();
+    expect(modal.openModal).not.toHaveBeenCalled();
+  });
+
+  it("announces the shortcut on the trigger", () => {
+    const trigger = wrapper.find("[data-testid='search-trigger']");
+    expect(trigger.attributes("aria-keyshortcuts")).toBe("/");
+    expect(trigger.attributes("title")).toBe("library.search (/)");
   });
 });

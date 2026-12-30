@@ -57,6 +57,9 @@
       <span class="flex items-center gap-1">
         <kbd :class="keyHintClass">Esc</kbd>{{ t("search.hint-close") }}
       </span>
+      <span class="flex items-center gap-1">
+        <kbd :class="keyHintClass">/</kbd>{{ openHint }}
+      </span>
       <span class="ml-auto">{{ scopeLine }}</span>
     </div>
   </BaseModal>
@@ -79,7 +82,10 @@ import { useBaseModal } from "@/composables/useBaseModal";
 import { useSimpleSearch } from "@/composables/useSimpleSearch";
 import { useI18n } from "vue-i18n";
 
-const { t } = useI18n();
+const { t, te } = useI18n();
+const openHint = computed(() =>
+  te("search.hint-open") ? t("search.hint-open") : "Open search from any page",
+);
 const config: any = inject("config");
 const applicationTitle = config?.customization?.applicationTitle || "Elody";
 const { closeModal, getModalInfo } = useBaseModal();

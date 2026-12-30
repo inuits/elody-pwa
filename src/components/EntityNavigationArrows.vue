@@ -49,6 +49,7 @@
 </template>
 
 <script lang="ts" setup>
+import { isTypingTarget } from "@/utils/isTypingTarget";
 import { computed, inject, onBeforeUnmount, onMounted, ref } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { useI18n } from "vue-i18n";
@@ -114,8 +115,7 @@ const navigate = async (direction: 1 | -1) => {
 // Alt + ← / → steps, except where the keys move the caret in a field.
 const onKeydown = (event: KeyboardEvent) => {
   if (!visible.value || !event.altKey) return;
-  const target = event.target as HTMLElement | null;
-  if (target?.closest?.("input, textarea, select, [contenteditable]")) return;
+  if (isTypingTarget(event)) return;
   if (event.key === "ArrowLeft") navigate(-1);
   else if (event.key === "ArrowRight") navigate(1);
 };
