@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { enableAutoUnmount } from "@vue/test-utils";
+import { enableAutoUnmount, flushPromises } from "@vue/test-utils";
 
 vi.mock("@/generated-types/queries", async () => {
   const mocked = await import("@/__mocks__/queries");
@@ -115,22 +115,107 @@ describe("R3 contexts (metadata)", () => {
 });
 
 describe("R6 search (metadata, client-side)", () => {
-  it("narrows the options to the ones matching the search", async () => {
-    const field = await edit({
+  const colours = (value?: string[]) =>
+    edit({
       key: "colours",
       inputField: fields.metadataMulti,
+      value,
+      realSelect: true,
     });
-    await field.search("green");
-    expect(field.options()).toEqual(["Green", "Light green"]);
+  type Field = Awaited<ReturnType<typeof mountField>>;
+  const multiselect = (field: Field) =>
+    field.wrapper.findComponent({ name: "Multiselect" });
+  const search = async (field: Field, term: string) => {
+    (multiselect(field).vm as any).search = term;
+    await flushPromises();
+  };
+  const offered = (field: Field): string[] =>
+    (multiselect(field).vm as any).fo.map(
+      ({ label }: { label: string }) => label,
+    );
+
+  it("narrows the options to the ones matching the search", async () => {
+    const field = await colours();
+    await search(field, "green");
+    expect(offered(field)).toEqual(["Green", "Light green"]);
+  });
+
+  it("searches on the label, ignoring case", async () => {
+    const field = await colours();
+    await search(field, "LIGHT G");
+    expect(offered(field)).toEqual(["Light green"]);
+  });
+
+  it("keeps the label of a chosen value while searching", async () => {
+    const field = await colours(["light_green"]);
+    await search(field, "red");
+    expect(field.chips()).toEqual(["Light green"]);
+  });
+
+  it("offers all options again when the search is emptied", async () => {
+    const field = await colours();
+    await search(field, "red");
+    await search(field, "");
+    expect(offered(field)).toEqual(["Red", "Green", "Light green"]);
   });
 
   it("never asks the server for static options", async () => {
+    const field = await colours();
+    await search(field, "red");
+    expect(server.requests).toEqual([]);
+  });
+});
+
+describe("R4 options that change after the field is shown (metadata)", () => {
+  it("offers the new options", async () => {
     const field = await edit({
       key: "colours",
       inputField: fields.metadataMulti,
     });
-    await field.search("red");
-    expect(server.requests).toEqual([]);
+    await field.updateInputField({
+      options: [
+        ...fields.metadataMulti.options,
+        { label: "Blue", value: "blue" },
+      ],
+    });
+    expect(field.options()).toContain("Blue");
+  });
+
+  it("shows the label of a stored value once its option arrives", async () => {
+    const field = await edit({
+      inputField: { ...fields.metadataSingle, options: [] },
+      value: "venue_admin",
+      realSelect: true,
+    });
+    await field.updateInputField({ options: fields.metadataSingle.options });
+    const select = field.wrapper.findComponent({ name: "Multiselect" });
+    expect(select.text()).toContain("Admin");
+    expect(select.text()).not.toContain("venue_admin");
+    expect(field.value()).toBe("venue_admin");
+  });
+
+  it("shows the image of a stored value once its option arrives", async () => {
+    const field = await edit({
+      inputField: { ...fields.metadataSingle, options: [] },
+      value: "a",
+      realSelect: true,
+    });
+    await field.updateInputField({
+      options: [{ label: "Alpha", value: "a", image: "alpha.jpg" }],
+    });
+    expect(field.wrapper.findComponent({ name: "ImageViewer" }).exists()).toBe(
+      true,
+    );
+  });
+
+  it("keeps a stored value that is not among the options when adding one", async () => {
+    const field = await edit({
+      key: "colours",
+      inputField: fields.metadataMulti,
+      value: ["purple"],
+    });
+    await field.pick("Red");
+    expect(field.value()).toEqual(["purple", "red"]);
   });
 });
 
@@ -230,33 +315,5 @@ describe("R19 translation", () => {
     io.locale.value = "nl";
     await field.search("");
     expect(field.options()).toEqual(["Niet geverifieerd"]);
-  });
-});
-
-describe("known bugs (metadata; it.fails until fixed)", () => {
-  it.fails(
-    "B3 offers options that change after the field is shown",
-    async () => {
-      const field = await edit({
-        key: "colours",
-        inputField: fields.metadataMulti,
-      });
-      await field.updateInputField({
-        options: [
-          ...fields.metadataMulti.options,
-          { label: "Blue", value: "blue" },
-        ],
-      });
-      expect(field.options()).toContain("Blue");
-    },
-  );
-
-  it.fails("B3 searches on the label, ignoring case", async () => {
-    const field = await edit({
-      key: "colours",
-      inputField: fields.metadataMulti,
-    });
-    await field.search("Light");
-    expect(field.options()).toEqual(["Light green"]);
   });
 });

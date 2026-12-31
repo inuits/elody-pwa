@@ -56,6 +56,7 @@ const autocompleteStub = defineComponent({
 
 const simpleStubs = {
   unicon: { template: "<i />" },
+  ImageViewer: true,
   BaseTooltip: {
     template: '<div><slot name="activator" :on="{}" /><slot /></div>',
   },

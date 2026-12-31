@@ -13,11 +13,6 @@
       editOnTagClick: canCreateOption,
     }"
     :disable-virtual-keyboard-context="disableVirtualKeyboardContext"
-    @search-change="
-      (value: string) => {
-        filterAutocompleteOptions(value);
-      }
-    "
     @add-option="handleCreatingFromTag"
   />
   <p v-else data-cy="metadata-value" class="opacity-[var(--opacity-empty)]">
@@ -27,7 +22,7 @@
 
 <script lang="ts" setup>
 import { type DropdownOption } from "@/generated-types/queries";
-import { ref, computed } from "vue";
+import { computed } from "vue";
 import { useI18n } from "vue-i18n";
 import { useEmptyValueLabel } from "@/composables/useEmptyValueLabel";
 import BaseInputAutocomplete from "@/components/base/BaseInputAutocomplete.vue";
@@ -46,7 +41,6 @@ const props = withDefaults(
     metadataDropdownOptions: any[];
     formId?: string;
     selectType?: "multi" | "single";
-    autoSelectable?: boolean;
     disabled?: boolean;
     labelledBy?: string;
     canCreateOption?: boolean;
@@ -55,7 +49,6 @@ const props = withDefaults(
   }>(),
   {
     selectType: "multi",
-    autoSelectable: false,
     disabled: false,
     canCreateOption: false,
     mode: "view",
@@ -63,12 +56,8 @@ const props = withDefaults(
   },
 );
 
-const filteredOptions = ref<DropdownOption[]>(
-  props.metadataDropdownOptions || [],
-);
-
 const dropdownOptions = computed<DropdownOption[]>(() =>
-  filteredOptions.value.map((option) => ({
+  (props.metadataDropdownOptions ?? []).map((option) => ({
     ...option,
     label: t(option.label),
   })),
@@ -96,12 +85,6 @@ const inputValue = computed<DropdownOption[] | undefined>({
     );
   },
 });
-
-const filterAutocompleteOptions = (value: string): void => {
-  filteredOptions.value = props.metadataDropdownOptions.filter(
-    (option: DropdownOption) => option.value.includes(value),
-  );
-};
 
 const handleCreatingFromTag = async (option: any) => {
   if (!props.canCreateOption) return;

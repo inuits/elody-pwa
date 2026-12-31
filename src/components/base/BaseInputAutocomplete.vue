@@ -320,18 +320,9 @@ const inputValue = computed<DropdownOption[] | undefined>({
   },
 });
 
-const labelsById = (options: DropdownOption[] | undefined) =>
-  new Map(options?.map(({ value, label }) => [value, label]));
-
 watch(
   () => props.modelValue,
-  (current, previous) => {
-    const shown = labelsById(previous);
-    const isRelabelled = current?.some(
-      ({ value, label }) => shown.has(value) && shown.get(value) !== label,
-    );
-    if (isRelabelled) multiselectRef.value?.update(current, false);
-  },
+  (current) => multiselectRef.value?.update?.(current, false),
   { flush: "post" },
 );
 
