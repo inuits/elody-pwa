@@ -1032,6 +1032,91 @@ describe("formatTeaserMetadata", () => {
   });
 });
 
+describe("formatTeaserMetadata hideWhenCoveredBy", () => {
+  const link = (label: string) => ({ label, formatter: "link|work" });
+  const links = (...labels: string[]) => ({
+    label: labels.join(", "),
+    formatter: "link|work",
+    links: labels.map(link),
+  });
+  const visibleKeys = (
+    titles: unknown,
+    works: unknown,
+    hideWhenCoveredBy: string | null = "works",
+  ) =>
+    (
+      formatTeaserMetadata(
+        {
+          titles: { label: "Titles", key: "titles", hideWhenCoveredBy },
+          works: { label: "Works", key: "works" },
+        } as any,
+        { titles, works } as any,
+      ) as any[]
+    ).map(({ key }) => key);
+
+  it.each([
+    ["one title, one work", ["Odyssee"], link("Odyssee")],
+    ["a title stored as a string", "Odyssee", link("Odyssee")],
+    ["no title, one work", "", link("Odyssee")],
+    ["two titles, two works", ["Ilias", "Odyssee"], links("Ilias", "Odyssee")],
+    ["one title, two works", ["Ilias"], links("Ilias", "Odyssee")],
+    ["blank titles do not count", ["Ilias", " "], link("Ilias")],
+  ])("hides the field: %s", (_name, titles, works) => {
+    expect(visibleKeys(titles, works)).toEqual(["works"]);
+  });
+
+  it.each([
+    ["no works as a list", ["Ilias"], []],
+    ["no works as a string", ["Ilias"], ""],
+    ["works not loaded", ["Ilias"], undefined],
+    ["nothing at all", "", []],
+    ["more titles than works", ["Ilias", "Odyssee"], link("Odyssee")],
+  ])("keeps the field: %s", (_name, titles, works) => {
+    expect(visibleKeys(titles, works)).toEqual(["titles", "works"]);
+  });
+
+  it("keeps the field when nothing is configured", () => {
+    expect(visibleKeys(["Odyssee"], link("Odyssee"), null)).toEqual([
+      "titles",
+      "works",
+    ]);
+  });
+});
+
+describe("formatTeaserMetadata hideWhenEmpty", () => {
+  const visibleKeys = (works: unknown, hideWhenEmpty: boolean | null = true) =>
+    (
+      formatTeaserMetadata(
+        {
+          name: { label: "Name", key: "name" },
+          works: { label: "Works", key: "works", hideWhenEmpty },
+        } as any,
+        { name: "Homerus", works } as any,
+      ) as any[]
+    ).map(({ key }) => key);
+
+  it.each([
+    ["an empty list", []],
+    ["an empty string", ""],
+    ["no value", undefined],
+    ["an empty label", { label: "", formatter: "link|work" }],
+  ])("hides the field for %s", (_name, works) => {
+    expect(visibleKeys(works)).toEqual(["name"]);
+  });
+
+  it.each([
+    ["a link", { label: "Odyssee", formatter: "link|work" }],
+    ["false", false],
+    ["zero", 0],
+  ])("keeps the field for %s", (_name, works) => {
+    expect(visibleKeys(works)).toEqual(["name", "works"]);
+  });
+
+  it("keeps an empty field when nothing is configured", () => {
+    expect(visibleKeys([], null)).toEqual(["name", "works"]);
+  });
+});
+
 describe("tagMultilingualMetadata", () => {
   const fields = [
     { key: "name", isMultilingual: true },

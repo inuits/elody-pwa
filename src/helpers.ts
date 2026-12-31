@@ -14,6 +14,7 @@ import {
   type MetadataInput,
   type PanelInfo,
   type PanelMetaData,
+  type PanelRelationMetaData,
   RouteNames,
   type Unit,
   type WindowElementPanel,
@@ -402,6 +403,28 @@ export const getMetadataFields = (
   return fields;
 };
 
+const countFilledValues = (value: any): number => {
+  if (Array.isArray(value)) return value.filter(countFilledValues).length;
+  if (value?.links) return countFilledValues(value.links);
+  const text = value?.label ?? value ?? "";
+  return String(text).trim() ? 1 : 0;
+};
+
+const isTeaserFieldHidden = (
+  key: string,
+  field: Partial<PanelMetaData & PanelRelationMetaData>,
+  intialValues: Record<string, any>,
+): boolean => {
+  const ownCount = countFilledValues(intialValues[key]);
+  if (field.hideWhenEmpty && ownCount === 0) return true;
+  if (!field.hideWhenCoveredBy) return false;
+
+  const coveringCount = countFilledValues(
+    intialValues[field.hideWhenCoveredBy],
+  );
+  return coveringCount > 0 && coveringCount >= ownCount;
+};
+
 export const formatTeaserMetadata = (
   teaserMetadata: Record<string, Metadata>,
   intialValues: Record<string, IntialValues>,
@@ -411,6 +434,7 @@ export const formatTeaserMetadata = (
   for (const key in teaserMetadata) {
     if (teaserMetadata[key]?.permitted === false) continue;
     if (key !== "__typename" && intialValues && teaserMetadata[key].label) {
+      if (isTeaserFieldHidden(key, teaserMetadata[key], intialValues)) continue;
       const newTeaserMetadata = {
         ...teaserMetadata[key],
         value: intialValues[key],
