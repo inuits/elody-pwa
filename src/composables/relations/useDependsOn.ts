@@ -1,4 +1,4 @@
-import { watch } from "vue";
+import { shallowRef, watch } from "vue";
 import { dequal as isEqual } from "dequal";
 import {
   type BaseRelationValuesInput,
@@ -13,6 +13,22 @@ const chosenKeys = (links: Link[]): string[] =>
     .filter(({ editStatus }) => editStatus !== EditStatus.Deleted)
     .map(({ key }) => key)
     .sort();
+
+const savedRelation = shallowRef<{ formId: string; relationType: string }>();
+
+export const announceSavedRelation = (formId: string, relationType: string) => {
+  savedRelation.value = { formId, relationType };
+};
+
+export const useDependsOnSaved = (
+  formId: () => string,
+  relationType: () => string | undefined | null,
+  onSaved: () => void,
+) =>
+  watch(savedRelation, (saved) => {
+    if (saved?.formId === formId() && saved.relationType === relationType())
+      onSaved();
+  });
 
 export const useDependsOn = (
   formId: () => string,

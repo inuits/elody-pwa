@@ -538,6 +538,7 @@ import {
   useSavedFlash,
 } from "@/composables/useSavedFlash";
 import { useEditMode } from "@/composables/useEdit";
+import { useEditScope } from "@/composables/useEditScope";
 import { canEditFieldInPlace } from "@/components/metadata/fieldEditability";
 import InlineFieldEditor from "@/components/metadata/InlineFieldEditor.vue";
 import ListItemEditableValue from "@/components/ListItemEditableValue.vue";
@@ -548,6 +549,10 @@ import {
   toMetadataValue,
   validateScope,
 } from "@/composables/useScopedSave";
+import {
+  announceSavedRelation,
+  useDependsOnSaved,
+} from "@/composables/relations/useDependsOn";
 import { useRelationSave } from "@/composables/relations/useRelationSave";
 import {
   hasValidationRule,
@@ -750,6 +755,7 @@ const editScopeId = computed(
     (repeatableRow.value ? `[${repeatableRow.value.index}]` : ""),
 );
 const inPlaceScope = useInPlaceScope(() => editScopeId.value);
+const { activeScope } = useEditScope();
 const entityEditState = useEditMode(props.formId);
 const entityCanUpdate = computed<boolean>(() =>
   canUpdateEntity(entityEditState),
@@ -937,6 +943,7 @@ const saveRelationsInline = async () => {
     inlineError.value = error;
     return;
   }
+  const linksChanged = relationSave.changesLinks();
   inlineSaving.value = true;
   inlineError.value = undefined;
   try {
@@ -946,7 +953,9 @@ const saveRelationsInline = async () => {
     savedCheck.flash();
     flashPanel();
     closeEditor();
-    focusFieldValue();
+    await focusFieldValue();
+    if (linksChanged)
+      announceSavedRelation(props.formId, relationTypeOfField.value!);
   } catch {
     inlineError.value = inPlaceScope.messages.saveFailed();
   } finally {
@@ -972,7 +981,7 @@ const isRelationChipClick = (event?: Event): boolean => {
   return true;
 };
 
-const startEditing = async (event?: Event) => {
+const startEditing = async (event?: Event, startEmpty = false) => {
   if (!canEditInPlace.value || isEditingInPlace.value) return;
   // A link or the copy button inside the value keeps its own click.
   if (
@@ -985,19 +994,32 @@ const startEditing = async (event?: Event) => {
   const opened = await inPlaceScope.open({
     isDirty: () =>
       savesAsRelations.value ? relationDirty.value : inlineDirty.value,
-    close: closeEditor,
+    close: () => {
+      if (savesAsRelations.value) relationSave.cancel();
+      closeEditor();
+    },
     save: async () => {
       await saveInline(latestDraft.value);
       return !isEditingInPlace.value;
     },
   });
   if (!opened) return;
-  if (savesAsRelations.value) relationSave.start();
+  if (startEmpty) relationSave.startEmpty();
+  else if (savesAsRelations.value) relationSave.start();
   valueBeforeEditing.value = fieldValueProxy.value;
   latestDraft.value = fieldValueProxy.value;
   savedAnnouncement.value = "";
   isEditingInPlace.value = true;
 };
+useDependsOnSaved(
+  () => props.formId,
+  () => props.metadata.inputField?.dependsOn,
+  () => {
+    if (!isRelationField.value || !relationSave.hasLinks()) return;
+    if (!fieldValueRef.value || activeScope.value) return;
+    startEditing(undefined, true);
+  },
+);
 const toggleValue = singleFlight(async () => {
   const before = fieldValueProxy.value;
   const opened = await inPlaceScope.open({

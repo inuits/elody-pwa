@@ -36,8 +36,9 @@ export const useRelationSave = ({
   entity,
 }: RelationSaveScope) => {
   const { getForm } = useFormHelper();
-  const { links, reset } = useRelationLinks(formId, relationType);
+  const { links, replace, reset } = useRelationLinks(formId, relationType);
   const before = ref<any[]>([]);
+  const startedEmpty = ref(false);
 
   const toStoredLinks = (
     relations: any[],
@@ -74,12 +75,28 @@ export const useRelationSave = ({
       toStoredLinks(links(), existingKeys),
     );
   });
-  const isDirty = computed<boolean>(() => formInput.value.relations.length > 0);
+  const hasLinks = (): boolean => toStoredLinks(links()).length > 0;
+  const isDirty = computed<boolean>(
+    () =>
+      formInput.value.relations.length > 0 &&
+      (!startedEmpty.value || hasLinks()),
+  );
+
+  const changesLinks = (): boolean =>
+    formInput.value.relations.some(({ editStatus }) =>
+      [EditStatus.New, EditStatus.Deleted].includes(editStatus as EditStatus),
+    );
 
   const start = () => {
     before.value = JSON.parse(JSON.stringify(links()));
+    startedEmpty.value = false;
   };
   const cancel = () => reset(before.value);
+  const startEmpty = () => {
+    start();
+    startedEmpty.value = true;
+    replace([]);
+  };
 
   const tableCellPaths = (fields: TableField[]): string[] => {
     const metadataKeys = fields
@@ -128,5 +145,14 @@ export const useRelationSave = ({
     return saved;
   };
 
-  return { isDirty, start, cancel, validate, save };
+  return {
+    isDirty,
+    hasLinks,
+    changesLinks,
+    start,
+    cancel,
+    startEmpty,
+    validate,
+    save,
+  };
 };

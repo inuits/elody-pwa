@@ -21,6 +21,9 @@ export type FieldScenario = {
   linkedEntityId?: string;
   provide?: Record<string | symbol, unknown>;
   realSelect?: boolean;
+  metadataProps?: Record<string, unknown>;
+  showTwice?: boolean;
+  otherField?: { key: string; inputField: Record<string, unknown> };
 };
 
 const autocompleteStub = defineComponent({
@@ -117,7 +120,15 @@ export const mountField = async (input: FieldScenario) => {
       provide("ParentEntityProvider", parent);
       provide("entityFormData", { onSaved: () => undefined });
       Object.entries(scenario.provide ?? {}).forEach(([k, v]) => provide(k, v));
-      return () =>
+      const renderField = ({
+        key,
+        inputField,
+        value,
+        metadataProps,
+      }: Pick<
+        FieldScenario,
+        "key" | "inputField" | "value" | "metadataProps"
+      >) =>
         h(MetadataWrapper as any, {
           formId,
           isEdit,
@@ -125,12 +136,22 @@ export const mountField = async (input: FieldScenario) => {
           linkedEntityId: scenario.linkedEntityId,
           metadata: {
             __typename: "PanelMetaData",
-            key: scenario.key,
-            label: `metadata.labels.${scenario.key}`,
-            value: scenario.value,
-            inputField: { __typename: "InputField", ...scenario.inputField },
+            key,
+            label: `metadata.labels.${key}`,
+            value,
+            ...metadataProps,
+            inputField: {
+              __typename: "InputField",
+              options: [],
+              ...inputField,
+            },
           },
         });
+      return () => [
+        renderField(scenario),
+        scenario.showTwice && renderField(scenario),
+        scenario.otherField && renderField(scenario.otherField),
+      ];
     },
   });
 
