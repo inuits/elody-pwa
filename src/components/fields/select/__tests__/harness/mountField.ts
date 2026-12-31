@@ -20,6 +20,7 @@ export type FieldScenario = {
   parentEntity?: Record<string, unknown>;
   linkedEntityId?: string;
   provide?: Record<string | symbol, unknown>;
+  realSelect?: boolean;
 };
 
 const autocompleteStub = defineComponent({
@@ -135,7 +136,9 @@ export const mountField = async (input: FieldScenario) => {
   const wrapper = mount(Harness, {
     global: {
       stubs: {
-        BaseInputAutocomplete: autocompleteStub,
+        ...(scenario.realSelect
+          ? {}
+          : { BaseInputAutocomplete: autocompleteStub }),
         ...simpleStubs,
         RelationPickerModal: pickerStub,
       },

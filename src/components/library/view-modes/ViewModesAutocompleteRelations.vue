@@ -66,6 +66,7 @@ import {
   mapDropdownOptionsToBulkProcessableItem,
 } from "./mapDropdownOptionsToBulkProcessableItem";
 import debounce from "lodash.debounce";
+import { dequal as isEqual } from "dequal";
 import useEntitySingle from "@/composables/useEntitySingle";
 import {
   computed,
@@ -82,7 +83,6 @@ import {
 } from "@/helpers";
 import { formattersSettings } from "@/main";
 import { useEditMode } from "@/composables/useEdit";
-import { useFormHelper } from "@/composables/useFormHelper";
 import { useScopedEntityNavigation } from "@/composables/useScopedEntityNavigation";
 import { useAutoSelect } from "@/composables/relations/useAutoSelect";
 import { useDependsOn } from "@/composables/relations/useDependsOn";
@@ -145,7 +145,6 @@ const relationLinks = useRelationLinks(
   () => props.formId,
   () => props.relationType,
 );
-const { getForm } = useFormHelper();
 const optionEntityType = (): string | undefined =>
   props.metadataKeyToGetOptionsFor === "no-key"
     ? undefined
@@ -187,7 +186,6 @@ const debouncedUpdateRelationsWithMetadata = debounce(() => {
 }, 250);
 
 let isUnmounted = false;
-const ownForm = getForm(props.formId);
 onBeforeUnmount(() => {
   isUnmounted = true;
   debouncedGetAutocompleteOptions.cancel();
@@ -244,9 +242,10 @@ const initAutocompleteOption = async () => {
           ({ value }) => !options.some((option) => option.value === value),
         ),
       ]);
-      handleSelect(
-        await resolveSelection(options, () => selectedDropdownOptions.value),
-      );
+      populateTagInputValuesFromForm();
+      const resolved = await resolveSelection(options, selectionWithMetadata);
+      if (!formHoldsSelection()) return;
+      handleSelect(resolved);
     }
     populateTagInputValuesFromForm();
     return;
@@ -291,6 +290,23 @@ const toBulkProcessableItems = (
     props.metadataOnRelationConfig,
     tagInputValues.value,
   );
+
+const selectionWithMetadata = () => {
+  const items = toBulkProcessableItems(selectedDropdownOptions.value);
+  return selectedDropdownOptions.value.map((option, index) => ({
+    ...option,
+    metadata: items[index].metadata,
+  }));
+};
+
+const formHoldsSelection = (): boolean => {
+  const linked = relationLinks
+    .links()
+    .filter(({ editStatus }) => editStatus !== EditStatus.Deleted)
+    .map(({ key }) => key);
+  const selected = selectedDropdownOptions.value.map(({ value }) => value);
+  return isEqual(new Set(linked), new Set(selected));
+};
 
 const populateTagInputValuesFromForm = () => {
   if (!props.metadataOnRelationConfig?.enabled || !props.formId) return;
@@ -340,10 +356,6 @@ const restoreTagInputValues = (options: DropdownOption[]) => {
     tagInputValues.value = new Map([...tagInputValues.value, ...stored]);
 };
 
-const canStillWrite = (): boolean =>
-  !isUnmounted ||
-  (props.mode === "create" && getForm(props.formId) === ownForm);
-
 const handleSelect = (
   options: DropdownOption[] | undefined,
   isPreSelect = false,
@@ -351,7 +363,7 @@ const handleSelect = (
     ? undefined
     : selectedDropdownOptions.value.map(({ value }) => value),
 ) => {
-  if (options === undefined || !canStillWrite()) return;
+  if (options === undefined || isUnmounted) return;
   restoreTagInputValues(options);
   const bulkProcessableItems: InBulkProcessableItem[] = toBulkProcessableItems([
     ...options,

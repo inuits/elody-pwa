@@ -320,6 +320,21 @@ const inputValue = computed<DropdownOption[] | undefined>({
   },
 });
 
+const labelsById = (options: DropdownOption[] | undefined) =>
+  new Map(options?.map(({ value, label }) => [value, label]));
+
+watch(
+  () => props.modelValue,
+  (current, previous) => {
+    const shown = labelsById(previous);
+    const isRelabelled = current?.some(
+      ({ value, label }) => shown.has(value) && shown.get(value) !== label,
+    );
+    if (isRelabelled) multiselectRef.value?.update(current, false);
+  },
+  { flush: "post" },
+);
+
 const safeOptions = computed(() => props.options?.map((o) => ({ ...o })) ?? []);
 
 const repositionDropdown = async () => {
@@ -432,6 +447,7 @@ watch(
       emit("update:tagInputValues", new Map(tagInputValues.value));
     }
   },
+  { flush: "post" },
 );
 
 const handleTagCreate = async (option: any) => {

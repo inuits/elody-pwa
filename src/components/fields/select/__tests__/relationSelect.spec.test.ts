@@ -796,7 +796,7 @@ describe("R13 autoSelectable (relations)", () => {
     expect(field.relationKeys("ref_booking_agency")).toEqual([]);
   });
 
-  it("finishes the lookup in its own form after the field is gone", async () => {
+  it("writes nothing after the field is gone", async () => {
     server.entities = agencies();
     server.hold = true;
     const field = await create({
@@ -806,7 +806,90 @@ describe("R13 autoSelectable (relations)", () => {
     await releaseReplies(1);
     field.wrapper.unmount();
     await releaseReplies(3);
-    expect(field.relationKeys("ref_booking_agency")).toEqual(["ORG-1"]);
+    expect(field.relationKeys("ref_booking_agency")).toEqual([]);
+  });
+
+  it("shows the name of a value copied by id in the real select, also after another pick", async () => {
+    server.entities = agencies();
+    io.entitiesById["ORG-1001"] = {
+      id: "ORG-1001",
+      intialValues: { title: "Agency Z" },
+    };
+    const field = await create({
+      inputField: multiAgency,
+      relationValues: {
+        ref_booking_agency: [rel("ORG-1001", "ref_booking_agency", "new")],
+      },
+      realSelect: true,
+    });
+    const select = field.wrapper.findComponent({ name: "Multiselect" });
+    expect(select.text()).toContain("Agency Z");
+    expect(select.text()).not.toContain("ORG-1001");
+    (select.vm as any).select({ label: "Agency B", value: "ORG-2" });
+    await flushPromises();
+    expect(field.chips()).toEqual(["Agency Z", "Agency B"]);
+  });
+
+  it.each([false, true])(
+    "keeps metadata typed into a chip while its value is looked up (real select: %s)",
+    async (realSelect) => {
+      server.entities = agencies();
+      server.hold = true;
+      const field = await create({
+        inputField: {
+          ...multiAgency,
+          metadataOnRelationFieldConfig: { enabled: true, key: "role" },
+        },
+        relationValues: prefilledAgencyA({
+          metadata: [{ key: "role", value: "main" }],
+        }),
+        realSelect,
+      });
+      await releaseReplies(1);
+      expect(field.props("initialTagInputValues")).toEqual(
+        new Map([["Agency A", "main"]]),
+      );
+      await field.setChipInputs(new Map([["Agency A", "second"]]));
+      await releaseReplies(3);
+      expect(field.relations("ref_booking_agency")).toEqual([
+        expect.objectContaining({
+          key: "ORG-1",
+          metadata: [{ key: "role", value: "second" }],
+        }),
+      ]);
+      expect(field.props("initialTagInputValues")).toEqual(
+        new Map([["ORG-1", "second"]]),
+      );
+    },
+  );
+
+  it("does not overwrite a newer choice with a late lookup", async () => {
+    server.entities = agencies();
+    server.hold = true;
+    const field = await create({
+      inputField: multiAgency,
+      relationValues: prefilledAgencyA(),
+    });
+    await releaseReplies(1);
+    field.wrapper.unmount();
+    await field.setRelations("ref_booking_agency", [
+      rel("ORG-2", "ref_booking_agency", "new"),
+    ]);
+    await releaseReplies(3);
+    expect(field.relationKeys("ref_booking_agency")).toEqual(["ORG-2"]);
+  });
+
+  it("does not write a late lookup into a form that replaced its own under a visible field", async () => {
+    server.entities = agencies();
+    server.hold = true;
+    await create({
+      inputField: multiAgency,
+      relationValues: prefilledAgencyA(),
+    });
+    await releaseReplies(1);
+    const next = await create({ inputField: fields.plainRelationMulti });
+    await releaseReplies(3);
+    expect(next.relationKeys("ref_booking_agency")).toEqual([]);
   });
 
   it("does not write into a form that replaced its own before the field is gone", async () => {

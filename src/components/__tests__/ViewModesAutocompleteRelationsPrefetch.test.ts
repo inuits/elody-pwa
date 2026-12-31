@@ -33,7 +33,6 @@ vi.mock("@/composables/useEdit", () => ({
 
 vi.mock("@/composables/useFormHelper", () => ({
   useFormHelper: () => ({
-    getForm: vi.fn(),
     replaceRelationsFromSameType: mocks.replaceRelationsFromSameType,
     addRelations: vi.fn(),
     getRelationsBasedOnType: vi.fn(() => undefined),
