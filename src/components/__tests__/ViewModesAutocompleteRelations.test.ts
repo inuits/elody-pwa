@@ -10,10 +10,10 @@ import type {
 } from "@/generated-types/queries";
 import { EditStatus } from "@/generated-types/queries";
 
-const makeOption = (
-  value: string,
-  label: string,
-): DropdownOption => ({ value, label });
+const makeOption = (value: string, label: string): DropdownOption => ({
+  value,
+  label,
+});
 
 describe("mapDropdownOptionsToBulkProcessableItem", () => {
   const options: DropdownOption[] = [
@@ -64,9 +64,7 @@ describe("mapDropdownOptionsToBulkProcessableItem", () => {
 
   it("does not attach metadata when config is disabled", () => {
     const config = { enabled: false, key: "role" };
-    const tagValues = new Map<string | number, string>([
-      ["id-1", "author"],
-    ]);
+    const tagValues = new Map<string | number, string>([["id-1", "author"]]);
 
     const result = mapDropdownOptionsToBulkProcessableItem(
       options,
@@ -79,9 +77,7 @@ describe("mapDropdownOptionsToBulkProcessableItem", () => {
   });
 
   it("does not attach metadata when config is undefined", () => {
-    const tagValues = new Map<string | number, string>([
-      ["id-1", "author"],
-    ]);
+    const tagValues = new Map<string | number, string>([["id-1", "author"]]);
 
     const result = mapDropdownOptionsToBulkProcessableItem(
       options,
@@ -92,7 +88,7 @@ describe("mapDropdownOptionsToBulkProcessableItem", () => {
     expect(result[0]).not.toHaveProperty("metadata");
   });
 
-  it("does not attach metadata when tag value is empty string", () => {
+  it("passes on an empty tag value, so clearing it can be saved", () => {
     const config = { enabled: true, key: "role" };
     const tagValues = new Map<string | number, string>([["id-1", ""]]);
 
@@ -102,14 +98,12 @@ describe("mapDropdownOptionsToBulkProcessableItem", () => {
       tagValues,
     );
 
-    expect(result[0]).not.toHaveProperty("metadata");
+    expect(result[0].metadata).toEqual([{ key: "role", value: "" }]);
   });
 
   it("does not attach metadata when tag value is missing for an option", () => {
     const config = { enabled: true, key: "role" };
-    const tagValues = new Map<string | number, string>([
-      ["id-1", "author"],
-    ]);
+    const tagValues = new Map<string | number, string>([["id-1", "author"]]);
 
     const result = mapDropdownOptionsToBulkProcessableItem(
       options,
@@ -136,9 +130,7 @@ describe("mapDropdownOptionsToBulkProcessableItem", () => {
 
   it("does not attach metadata when config key is empty string", () => {
     const config = { enabled: true, key: "" };
-    const tagValues = new Map<string | number, string>([
-      ["id-1", "author"],
-    ]);
+    const tagValues = new Map<string | number, string>([["id-1", "author"]]);
 
     const result = mapDropdownOptionsToBulkProcessableItem(
       options,
@@ -232,9 +224,7 @@ describe("extractTagInputValuesFromRelations", () => {
   });
 
   it("converts non-string metadata values to strings", () => {
-    const relations = [
-      makeRelation("id-1", [{ key: "count", value: 42 }]),
-    ];
+    const relations = [makeRelation("id-1", [{ key: "count", value: 42 }])];
 
     const result = extractTagInputValuesFromRelations(relations, "count");
 

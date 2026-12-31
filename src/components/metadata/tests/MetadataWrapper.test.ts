@@ -39,10 +39,7 @@ import { useBaseModal } from "@/composables/useBaseModal";
 import { useFormHelper } from "@/composables/useFormHelper";
 import { useEditMode } from "@/composables/useEdit";
 import { useEditScope } from "@/composables/useEditScope";
-import {
-  SAVED_FLASH_MS,
-  provideSavedFlash,
-} from "@/composables/useSavedFlash";
+import { SAVED_FLASH_MS, provideSavedFlash } from "@/composables/useSavedFlash";
 import {
   copyFromParentContextKey,
   type CopyFromParentContext,
@@ -187,7 +184,7 @@ const mountWrapper = async (
         },
         RelationPickerModal: {
           name: "RelationPickerModal",
-          props: ["acceptedType", "optionsConfig", "single", "canCreate"],
+          props: ["acceptedType", "relationConfig", "single", "canCreate"],
           emits: ["picked", "create"],
           template: "<div data-cy='relation-picker-stub'></div>",
         },
@@ -1042,9 +1039,9 @@ describe("MetadataWrapper — checkbox toggle", () => {
     scopedSave.saveScope.mockResolvedValue({ id: "MW-TEST" });
     const wrapper = await mountWrapper(props(false));
     await toggle(wrapper);
-    expect(
-      wrapper.findComponent({ name: "InlineFieldEditor" }).exists(),
-    ).toBe(false);
+    expect(wrapper.findComponent({ name: "InlineFieldEditor" }).exists()).toBe(
+      false,
+    );
     expect(scopedSave.saveScope.mock.calls[0][0].formInput.metadata).toEqual([
       { key: "year", value: true },
     ]);
@@ -1179,7 +1176,8 @@ describe("MetadataWrapper — inline relation editing", () => {
   });
 
   describe("Blader… (the entity picker)", () => {
-    const browse = (wrapper: any) => wrapper.find('[data-cy="relation-browse"]');
+    const browse = (wrapper: any) =>
+      wrapper.find('[data-cy="relation-browse"]');
     const pickerModal = (wrapper: any) =>
       wrapper.findComponent({ name: "RelationPickerModal" });
 
@@ -1196,10 +1194,7 @@ describe("MetadataWrapper — inline relation editing", () => {
         acceptedType: "person",
         single: false,
         canCreate: false,
-        optionsConfig: expect.objectContaining({
-          dropdownOptionsStateName: expect.stringMatching(/-fetchAll$/),
-          entityType: "person",
-        }),
+        relationConfig: expect.objectContaining({ entityType: "person" }),
       });
       await browse(wrapper).trigger("click");
       expect(useBaseModal().getModalInfo(TypeModals.RelationPicker).open).toBe(
@@ -1794,8 +1789,10 @@ describe("MetadataWrapper — a multilingual field", () => {
     (p.metadata as any).isMultilingual = true;
     return p;
   };
-  const mountMultilingual = (field = multilingualField(), p = multilingualProps()) =>
-    mountWrapper(p, undefined, {}, { "multilingual:year": field });
+  const mountMultilingual = (
+    field = multilingualField(),
+    p = multilingualProps(),
+  ) => mountWrapper(p, undefined, {}, { "multilingual:year": field });
 
   beforeEach(() => {
     scopedSave.saveScope.mockReset();
@@ -1816,7 +1813,9 @@ describe("MetadataWrapper — a multilingual field", () => {
     const field = multilingualField();
     const wrapper = await mountMultilingual(field);
     await wrapper.find('[data-cy="field-value"]').trigger("click");
-    wrapper.findComponent({ name: "InlineFieldEditor" }).vm.$emit("save", "salut");
+    wrapper
+      .findComponent({ name: "InlineFieldEditor" })
+      .vm.$emit("save", "salut");
     await flushPromises();
     expect(scopedSave.saveScope.mock.calls[0][0].formInput.metadata).toEqual([
       { key: "year", value: "salut", lang: "fr" },
@@ -1833,7 +1832,9 @@ describe("MetadataWrapper — a multilingual field", () => {
     expect(
       wrapper.findComponent({ name: "MultilingualLocaleSelector" }).exists(),
     ).toBe(false);
-    expect(wrapper.find('[data-cy="field-editing-locale"]').text()).toBe("Frans");
+    expect(wrapper.find('[data-cy="field-editing-locale"]').text()).toBe(
+      "Frans",
+    );
   });
 
   it("saves without a language when multilingual editing is off", async () => {
@@ -1853,7 +1854,11 @@ describe("MetadataWrapper — a multilingual field", () => {
       isRepeatable: true,
       index: 0,
       field: undefined,
-      repeatableFieldsHelper: { fieldKey: "g", rowsForSave: vi.fn(), markSaved: vi.fn() },
+      repeatableFieldsHelper: {
+        fieldKey: "g",
+        rowsForSave: vi.fn(),
+        markSaved: vi.fn(),
+      },
     };
     const value = (await mountMultilingual(multilingualField(), p)).find(
       '[data-cy="field-value"]',
@@ -1885,9 +1890,14 @@ describe("MetadataWrapper — compact preview row", () => {
   it("keeps an empty field in the preview", async () => {
     const props = buildProps("credit", false);
     (props.metadata as any).value = undefined;
-    const wrapper = await mountWrapper(props, undefined, {}, {
-      CompactPreview: true,
-    });
+    const wrapper = await mountWrapper(
+      props,
+      undefined,
+      {},
+      {
+        CompactPreview: true,
+      },
+    );
 
     expect(wrapper.find('[data-cy="metadata-wrapper"]').exists()).toBe(true);
   });
@@ -1895,9 +1905,9 @@ describe("MetadataWrapper — compact preview row", () => {
   it("keeps the stacked field row outside a preview", async () => {
     const wrapper = await mountWrapper(buildProps("unlocked_key", false));
 
-    expect(wrapper.find('[data-cy="metadata-wrapper"]').classes()).not.toContain(
-      "grid-cols-subgrid",
-    );
+    expect(
+      wrapper.find('[data-cy="metadata-wrapper"]').classes(),
+    ).not.toContain("grid-cols-subgrid");
   });
 });
 

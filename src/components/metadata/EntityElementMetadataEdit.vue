@@ -18,15 +18,6 @@
       :advanced-filter-input-for-retrieving-options="
         field.advancedFilterInputForRetrievingOptions
       "
-      :advanced-filter-input-for-retrieving-related-options="
-        field.advancedFilterInputForRetrievingRelatedOptions
-      "
-      :advanced-filter-input-for-retrieving-all-options="
-        field.advancedFilterInputForRetrievingAllOptions
-      "
-      :advanced-filter-input-for-searching-options="
-        field.advancedFilterInputForSearchingOptions
-      "
       :is-metadata-field="field.isMetadataField"
       :relation-filter="relationFilter"
       :mode="formFlow"
@@ -37,9 +28,7 @@
       :metadataKeyToCreateEntityFromOption="
         field.metadataKeyToCreateEntityFromOption
       "
-      :metadataToCreateEntityFromOption="
-        field.metadataToCreateEntityFromOption
-      "
+      :metadataToCreateEntityFromOption="field.metadataToCreateEntityFromOption"
       :depends-on="field.dependsOn"
       :metadataOnRelationConfig="field?.metadataOnRelationFieldConfig"
       :labelled-by="labelledBy"
@@ -101,7 +90,9 @@
       :described-by="hasError ? errorId : undefined"
       :mask="field.validation?.mask"
       :mask-tokens="field.validation?.maskTokens"
-      :adds-url-scheme="hasValidationRule(field.validation, ValidationRules.Url)"
+      :adds-url-scheme="
+        hasValidationRule(field.validation, ValidationRules.Url)
+      "
     />
     <p
       v-if="hasError"

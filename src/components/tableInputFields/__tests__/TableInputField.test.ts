@@ -65,16 +65,15 @@ vi.mock("@/components/metadata/useFieldValidation", () => ({
   })),
 }));
 
-// ─── useGetDropdownOptions mock ───────────────────────────────────────────────
+// ─── useRelationQuery mock ───────────────────────────────────────────────
 
 const mockEntityDropdownOptions = ref<any[]>([]);
-vi.mock("@/composables/useGetDropdownOptions", () => ({
-  useGetDropdownOptions: vi.fn(() => ({
-    entityDropdownOptions: mockEntityDropdownOptions,
-    entitiesLoading: ref(false),
-    initialize: vi.fn().mockResolvedValue(undefined),
-    getAutocompleteOptions: vi.fn(),
-    getFormWithRelationFieldCheck: vi.fn(),
+vi.mock("@/composables/relations/useRelationQuery", () => ({
+  useRelationQuery: vi.fn(() => ({
+    options: mockEntityDropdownOptions,
+    loading: ref(false),
+    load: vi.fn().mockResolvedValue(undefined),
+    search: vi.fn(),
   })),
 }));
 
@@ -701,15 +700,14 @@ describe("AutocompleteRelationCell", () => {
   });
 
   it("shows a prefilled name while the options are still loading", async () => {
-    const { useGetDropdownOptions } = await import(
-      "@/composables/useGetDropdownOptions"
+    const { useRelationQuery } = await import(
+      "@/composables/relations/useRelationQuery"
     );
-    vi.mocked(useGetDropdownOptions).mockReturnValueOnce({
-      entityDropdownOptions: mockEntityDropdownOptions,
-      entitiesLoading: ref(true),
-      initialize: vi.fn(() => new Promise<void>(() => {})),
-      getAutocompleteOptions: vi.fn(),
-      getFormWithRelationFieldCheck: vi.fn(),
+    vi.mocked(useRelationQuery).mockReturnValueOnce({
+      options: mockEntityDropdownOptions,
+      loading: ref(true),
+      load: vi.fn(() => new Promise<void>(() => {})),
+      search: vi.fn(),
     } as any);
 
     const wrapper = shallowMount(AutocompleteRelationCell, {
@@ -1162,10 +1160,10 @@ describe("AutocompleteRelationCell — candidates", () => {
   } as InputField;
 
   const lastDropdownHelper = async () => {
-    const { useGetDropdownOptions } = await import(
-      "@/composables/useGetDropdownOptions"
+    const { useRelationQuery } = await import(
+      "@/composables/relations/useRelationQuery"
     );
-    return vi.mocked(useGetDropdownOptions).mock.results.at(-1)!.value;
+    return vi.mocked(useRelationQuery).mock.results.at(-1)!.value;
   };
 
   const mountCell = async (candidateIds?: string[]) => {
@@ -1193,7 +1191,7 @@ describe("AutocompleteRelationCell — candidates", () => {
     const wrapper = await mountCell(["PERS-1", "PERS-2"]);
     const helper = await lastDropdownHelper();
 
-    expect(helper.getAutocompleteOptions).toHaveBeenCalledWith("King, Stephen");
+    expect(helper.search).toHaveBeenCalledWith("King, Stephen");
     expect(
       (wrapper.findComponent(BaseInputAutocomplete).props("options") as any[]).map(
         (option) => option.value,
@@ -1238,7 +1236,7 @@ describe("AutocompleteRelationCell — candidates", () => {
       (autocomplete.props("options") as any[]).map((option) => option.value),
     ).toEqual(["PERS-1", "PERS-2"]);
     await new Promise((resolve) => setTimeout(resolve, 300));
-    expect(helper.getAutocompleteOptions).toHaveBeenLastCalledWith("King, Stephen");
+    expect(helper.search).toHaveBeenLastCalledWith("King, Stephen");
   });
 
   it("keeps searching the original label after the value is cleared", async () => {
@@ -1248,7 +1246,7 @@ describe("AutocompleteRelationCell — candidates", () => {
     await wrapper.findComponent(BaseInputAutocomplete).vm.$emit("search-change", "");
     await new Promise((resolve) => setTimeout(resolve, 300));
 
-    expect(helper.getAutocompleteOptions).toHaveBeenLastCalledWith("King, Stephen");
+    expect(helper.search).toHaveBeenLastCalledWith("King, Stephen");
     expect(wrapper.find('[data-testid="candidate-warning"]').exists()).toBe(true);
   });
 
@@ -1272,6 +1270,6 @@ describe("AutocompleteRelationCell — candidates", () => {
     const helper = await lastDropdownHelper();
 
     expect(wrapper.find('[data-testid="candidate-warning"]').exists()).toBe(false);
-    expect(helper.getAutocompleteOptions).not.toHaveBeenCalled();
+    expect(helper.search).not.toHaveBeenCalled();
   });
 });

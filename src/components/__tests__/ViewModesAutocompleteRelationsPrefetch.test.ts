@@ -3,46 +3,24 @@ import { shallowMount, flushPromises } from "@vue/test-utils";
 import { ref } from "vue";
 
 const mocks = vi.hoisted(() => ({
-  createdHelpers: [] as { name: string; helper: any }[],
   relatedOptions: [] as any[],
-  // How the registry hands out loading state: the creator gets a ref, later
-  // callers get the reactive registry entry, where it is a plain boolean.
-  loading: undefined as undefined | { as: "ref" | "plain"; value: boolean },
+  loading: false,
   formattersSettings: {} as Record<string, unknown>,
   replaceRelationsFromSameType: vi.fn(),
   navigate: vi.fn(),
 }));
 
 vi.mock("@/composables/useScopedEntityNavigation", () => ({
-  useScopedEntityNavigation: () => ({ isScoped: false, navigate: mocks.navigate }),
+  useScopedEntityNavigation: () => ({
+    isScoped: false,
+    navigate: mocks.navigate,
+  }),
 }));
 
 vi.mock("@/main", () => ({
   get formattersSettings() {
     return mocks.formattersSettings;
   },
-}));
-
-vi.mock("@/composables/useGetDropdownOptions", () => ({
-  useGetDropdownOptions: vi.fn((name: string) => {
-    const helper = {
-      initialize: vi.fn().mockResolvedValue(undefined),
-      getAutocompleteOptions: vi.fn().mockResolvedValue(undefined),
-      entityDropdownOptions: ref([]),
-      entitiesLoading: !mocks.loading
-        ? ref(false)
-        : mocks.loading.as === "ref"
-          ? ref(mocks.loading.value)
-          : mocks.loading.value,
-      getFormWithRelationFieldCheck: vi.fn(),
-    };
-    if (name.includes("fetchRelations"))
-      helper.initialize.mockImplementation(async () => {
-        helper.entityDropdownOptions.value = mocks.relatedOptions;
-      });
-    mocks.createdHelpers.push({ name, helper });
-    return helper;
-  }),
 }));
 
 vi.mock("@/composables/useEntitySingle", () => ({
@@ -55,6 +33,7 @@ vi.mock("@/composables/useEdit", () => ({
 
 vi.mock("@/composables/useFormHelper", () => ({
   useFormHelper: () => ({
+    getForm: vi.fn(),
     replaceRelationsFromSameType: mocks.replaceRelationsFromSameType,
     addRelations: vi.fn(),
     getRelationsBasedOnType: vi.fn(() => undefined),
@@ -93,9 +72,32 @@ vi.mock("vue-router", () => ({
 
 import ViewModesAutocompleteRelations from "../library/view-modes/ViewModesAutocompleteRelations.vue";
 
+const createQuery = () => ({
+  load: vi.fn().mockResolvedValue(undefined),
+  search: vi.fn().mockResolvedValue(undefined),
+  options: ref<any[]>([]),
+  count: ref(0),
+  loading: ref(mocks.loading),
+});
+let queries: Record<
+  "options" | "links" | "lookup",
+  ReturnType<typeof createQuery>
+>;
+const provideQueries = () => {
+  queries = {
+    options: createQuery(),
+    links: createQuery(),
+    lookup: createQuery(),
+  };
+  const { links } = queries;
+  links.load.mockImplementation(async () => {
+    links.options.value = mocks.relatedOptions;
+  });
+  return { RelationQueries: queries };
+};
+
 const getDefaultProps = () => ({
   modelValue: undefined,
-  advancedFilterInputForSearchingOptions: {},
   relationFilter: undefined,
   relationType: "refEpiDocTag",
   fromRelationType: "",
@@ -109,17 +111,11 @@ const getDefaultProps = () => ({
 const mountWith = (props: Record<string, unknown> = {}) =>
   shallowMount(ViewModesAutocompleteRelations, {
     props: { ...getDefaultProps(), ...props },
+    global: { provide: provideQueries() },
   });
-
-const helperInitializeCalls = (nameIncludes: string) =>
-  mocks.createdHelpers
-    .filter((entry) => entry.name.includes(nameIncludes))
-    .map((entry) => entry.helper.initialize.mock.calls.length)
-    .reduce((total, count) => total + count, 0);
 
 describe("ViewModesAutocompleteRelations prefetch on mount", () => {
   beforeEach(() => {
-    mocks.createdHelpers.length = 0;
     vi.clearAllMocks();
   });
 
@@ -127,14 +123,21 @@ describe("ViewModesAutocompleteRelations prefetch on mount", () => {
     mountWith({ mode: "create", autoSelectable: false });
     await flushPromises();
 
-    expect(helperInitializeCalls("fetchAll")).toBe(1);
+    expect(queries.options.load).toHaveBeenCalledTimes(1);
   });
 
-  it("does not prefetch in edit mode without autoSelectable, preserving lazy loading", async () => {
+  it("loads the options once when a field is edited", async () => {
     mountWith({ mode: "edit", autoSelectable: false });
     await flushPromises();
 
-    expect(helperInitializeCalls("fetchAll")).toBe(0);
+    expect(queries.options.load).toHaveBeenCalledTimes(1);
+  });
+
+  it("loads no options for a read-only field", async () => {
+    mountWith({ mode: "edit", isReadOnly: true, disabled: true });
+    await flushPromises();
+
+    expect(queries.options.load).not.toHaveBeenCalled();
   });
 
   it("still prefetches exactly once when autoSelectable is set (podiumnet autoselect path)", async () => {
@@ -145,13 +148,12 @@ describe("ViewModesAutocompleteRelations prefetch on mount", () => {
     });
     await flushPromises();
 
-    expect(helperInitializeCalls("fetchAll")).toBe(1);
+    expect(queries.options.load).toHaveBeenCalledTimes(1);
   });
 });
 
 describe("ViewModesAutocompleteRelations read-only fallback to related options", () => {
   beforeEach(() => {
-    mocks.createdHelpers.length = 0;
     mocks.relatedOptions = [];
     vi.clearAllMocks();
   });
@@ -170,6 +172,7 @@ describe("ViewModesAutocompleteRelations read-only fallback to related options",
         relationType: "refLanguages",
       },
       global: {
+        provide: provideQueries(),
         stubs: {
           BaseInputAutocomplete: {
             name: "BaseInputAutocomplete",
@@ -198,6 +201,7 @@ describe("ViewModesAutocompleteRelations read-only fallback to related options",
         relationType: "refLanguages",
       },
       global: {
+        provide: provideQueries(),
         stubs: {
           BaseInputAutocomplete: {
             name: "BaseInputAutocomplete",
@@ -218,7 +222,6 @@ describe("ViewModesAutocompleteRelations read-only fallback to related options",
 
 describe("ViewModesAutocompleteRelations in an inline editor", () => {
   beforeEach(() => {
-    mocks.createdHelpers.length = 0;
     mocks.relatedOptions = [];
     vi.clearAllMocks();
   });
@@ -244,35 +247,26 @@ describe("ViewModesAutocompleteRelations in an inline editor", () => {
 
 describe("ViewModesAutocompleteRelations loading state", () => {
   beforeEach(() => {
-    mocks.createdHelpers.length = 0;
     mocks.relatedOptions = [];
     vi.clearAllMocks();
   });
 
-  const loadingProp = async (as: "ref" | "plain", value: boolean) => {
-    mocks.loading = { as, value };
-    const wrapper = mountWith({ mode: "edit", editing: true });
-    await flushPromises();
-    mocks.loading = undefined;
-    return wrapper.find("base-input-autocomplete-stub").attributes("loading");
-  };
-
-  it("shows the dropdown's spinner while options load (state as a ref)", async () => {
-    expect(await loadingProp("ref", true)).toBe("true");
-  });
-
-  it("shows the dropdown's spinner while options load (state from the registry)", async () => {
-    expect(await loadingProp("plain", true)).toBe("true");
-  });
-
-  it("shows no spinner once loaded", async () => {
-    expect(await loadingProp("plain", false)).toBe("false");
-  });
+  it.each([true, false])(
+    "passes the loading state to the dropdown's spinner (%s)",
+    async (loading) => {
+      mocks.loading = loading;
+      const wrapper = mountWith({ mode: "edit", editing: true });
+      await flushPromises();
+      mocks.loading = false;
+      expect(
+        wrapper.find("base-input-autocomplete-stub").attributes("loading"),
+      ).toBe(String(loading));
+    },
+  );
 });
 
 describe("ViewModesAutocompleteRelations chips as links", () => {
   beforeEach(() => {
-    mocks.createdHelpers.length = 0;
     vi.clearAllMocks();
   });
 
@@ -320,10 +314,11 @@ describe("ViewModesAutocompleteRelations chips as links", () => {
 
 describe("ViewModesAutocompleteRelations — entities picked in the picker (Blader…)", () => {
   const picked = (wrapper: any) =>
-    wrapper.findComponent({ name: "BaseInputAutocomplete" }).props("modelValue");
+    wrapper
+      .findComponent({ name: "BaseInputAutocomplete" })
+      .props("modelValue");
 
   beforeEach(() => {
-    mocks.createdHelpers.length = 0;
     mocks.relatedOptions = [{ label: "Gent", value: "v-1" }];
     mocks.replaceRelationsFromSameType.mockClear();
   });
@@ -358,6 +353,7 @@ describe("ViewModesAutocompleteRelations — entities picked in the picker (Blad
       ],
       "refEpiDocTag",
       "form-1",
+      ["v-1"],
     );
   });
 

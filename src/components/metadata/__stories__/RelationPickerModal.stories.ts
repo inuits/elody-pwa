@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/vue3-vite";
-import { nextTick, onMounted, provide, ref } from "vue";
+import { nextTick, onMounted, provide } from "vue";
 import RelationPickerModal from "../RelationPickerModal.vue";
 import { useBaseModal } from "@/composables/useBaseModal";
 import { ModalStyle, TypeModals } from "@/generated-types/queries";
@@ -32,11 +32,14 @@ const registerResults = (results: unknown[]) =>
     },
   });
 
-const optionsConfig = {
+const relationConfig = {
   entityType: "company",
-  parent: ref("fetchAll"),
-  searchFilterInput: { type: "text", key: ["name"], value: "*" },
-  optionLabelKeys: ["name", "city"],
+  relationType: "refCompanies",
+  fromRelationType: "",
+  optionsFilters: [],
+  linksFilters: [],
+  searchFilter: { type: "text", key: ["name"], value: "*" },
+  labelKeys: ["name", "city"],
 };
 
 const modal = () => document.querySelector<HTMLElement>("dialog[open]");
@@ -46,18 +49,20 @@ const waitFor = async (find: () => HTMLElement | null | undefined) => {
   return find();
 };
 
-const render = (single: boolean, canCreate = false) => () => ({
-  components: { RelationPickerModal },
-  setup() {
-    provide("config", { features: {} });
-    onMounted(async () => {
-      await nextTick();
-      useBaseModal().openModal(TypeModals.RelationPicker, ModalStyle.Center);
-    });
-    return { optionsConfig, single, canCreate };
-  },
-  template: `<relation-picker-modal accepted-type="company" :options-config="optionsConfig" :single="single" :can-create="canCreate" />`,
-});
+const render =
+  (single: boolean, canCreate = false) =>
+  () => ({
+    components: { RelationPickerModal },
+    setup() {
+      provide("config", { features: {} });
+      onMounted(async () => {
+        await nextTick();
+        useBaseModal().openModal(TypeModals.RelationPicker, ModalStyle.Center);
+      });
+      return { relationConfig, single, canCreate };
+    },
+    template: `<relation-picker-modal accepted-type="company" :relation-config="relationConfig" form-id="PR-1" :single="single" :can-create="canCreate" />`,
+  });
 
 const meta: Meta<typeof RelationPickerModal> = {
   title: "Modals/RelationPicker",

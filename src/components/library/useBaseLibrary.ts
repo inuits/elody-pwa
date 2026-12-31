@@ -350,6 +350,7 @@ export const useBaseLibrary = (
         _route,
         manipulationQuery.value?.document,
       );
+      controller.signal.throwIfAborted();
       sentVariables = snapshotVariables(variables);
       requestInFlight = { controller, variables: sentVariables };
       const result = await apolloClient.query({

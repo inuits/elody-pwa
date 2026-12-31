@@ -1,8 +1,8 @@
 import { beforeEach, describe, it, expect, vi } from "vitest";
 import { shallowRef } from "vue";
-import { useGetDropdownOptionsState } from "../useGetDropdownOptionsState";
-import { EditStatus, type Entitytyping } from "@/generated-types/queries";
-import { type FormContext } from "vee-validate";
+import { resolveFormVariable, useRelationQuery } from "../useRelationQuery";
+import type { RelationConfig } from "../toRelationConfig";
+import { EditStatus } from "@/generated-types/queries";
 
 const mocks = vi.hoisted(() => {
   return {
@@ -10,7 +10,7 @@ const mocks = vi.hoisted(() => {
     calls: [] as string[],
     advancedFilters: [] as any[],
     entityType: undefined as string | undefined,
-    getEntities: vi.fn(),
+    getEntities: vi.fn().mockResolvedValue(undefined),
   };
 });
 
@@ -39,6 +39,8 @@ vi.mock("@/components/library/useBaseLibrary", () => ({
       mocks.advancedFilters = filters;
     }),
     setIsSearchLibrary: vi.fn(),
+    setLimit: vi.fn(),
+    totalEntityCount: { value: 0 },
     setsearchInputType: vi.fn(),
     setEntityType: vi.fn((entityType: string) => {
       mocks.entityType = entityType;
@@ -51,198 +53,64 @@ vi.mock("@/components/library/useBaseLibrary", () => ({
   }),
 }));
 
-describe("GetVariableValueForFilter", () => {
-  const { getVariableValueForFilter } = useGetDropdownOptionsState(
-    "entityTypeMock" as Entitytyping,
-    "parentMock",
-  );
-
-  it("returns the variable if the form is not found", () => {
-    const formId = "nonexistentFormId";
-    const variable = "$variableKey";
-
-    mocks.getForm.mockReturnValue(undefined);
-
-    const result = getVariableValueForFilter(formId, variable);
-    expect(result).toBe(variable);
-  });
-
-  it("returns the variable if relation values are not found", () => {
-    const formId = "existingFormId";
-    const variable = "$variableKey";
-
-    mocks.getForm.mockReturnValue({
-      values: { relationValues: {}, intialValues: {} },
-    } as FormContext<any>);
-
-    const result = getVariableValueForFilter(formId, variable);
-    expect(result).toBe(variable);
-  });
-
-  it("returns the key of the first relation if no new relations are found", () => {
-    const formId = "existingFormId";
-    const variable = "$variableKey";
-    const mockRelationKey = "relationKey1";
-
-    mocks.getForm.mockReturnValue({
-      values: {
-        relationValues: {
-          randomRelation: [{ key: "randomRelation" }],
-          [variable.replace("$", "")]: [{ key: mockRelationKey }],
-        },
-      },
-    } as FormContext<any>);
-
-    const result = getVariableValueForFilter(formId, variable);
-    expect(result).toBe(mockRelationKey);
-  });
-
-  it("returns the key of a new relation if a new relation exists", () => {
-    const formId = "existingFormId";
-    const variable = "$variableKey";
-    const mockNewRelationKey = "newRelationKey";
-
-    mocks.getForm.mockReturnValue({
-      values: {
-        relationValues: {
-          [variable.replace("$", "")]: [
-            { editStatus: EditStatus.Deleted, key: "deletedKey" },
-            { editStatus: EditStatus.New, key: mockNewRelationKey },
-          ],
-        },
-      },
-    } as FormContext<any>);
-
-    const result = getVariableValueForFilter(formId, variable);
-    expect(result).toBe(mockNewRelationKey);
-  });
-
-  it("returns the variable if only deleted relations are present", () => {
-    const formId = "existingFormId";
-    const variable = "$variableKey";
-
-    mocks.getForm.mockReturnValue({
-      values: {
-        relationValues: {
-          [variable.replace("$", "")]: [
-            { editStatus: EditStatus.Deleted, key: "deletedKey" },
-          ],
-        },
-      },
-    } as FormContext<any>);
-
-    const result = getVariableValueForFilter(formId, variable);
-    expect(result).toBe(variable);
-  });
-
-  it("returns the second one if you give 1 as returnIdAtIndex and all are unchanged", () => {
-    const formId = "existingFormId";
-    const variable = "$variableKey";
-
-    mocks.getForm.mockReturnValue({
-      values: {
-        relationValues: {
-          [variable.replace("$", "")]: [
-            { editStatus: EditStatus.Unchanged, key: "Unchanged1" },
-            { editStatus: EditStatus.Unchanged, key: "Unchanged2" },
-            { editStatus: EditStatus.Unchanged, key: "Unchanged3" },
-          ],
-        },
-      },
-    } as FormContext<any>);
-
-    const result = getVariableValueForFilter(formId, variable, 1);
-    expect(result).toBe("Unchanged2");
-  });
-
-  it("returns the new one if you give 1 as returnIdAtIndex there is a new one", () => {
-    const formId = "existingFormId";
-    const variable = "$variableKey";
-
-    mocks.getForm.mockReturnValue({
-      values: {
-        relationValues: {
-          [variable.replace("$", "")]: [
-            { editStatus: EditStatus.Unchanged, key: "Unchanged1" },
-            { editStatus: EditStatus.Unchanged, key: "Unchanged2" },
-            { editStatus: EditStatus.New, key: "newKey1" },
-          ],
-        },
-      },
-    } as FormContext<any>);
-
-    const result = getVariableValueForFilter(formId, variable, 1);
-    expect(result).toBe("newKey1");
-  });
+const config = (overrides: Partial<RelationConfig> = {}): RelationConfig => ({
+  entityType: "genre",
+  relationType: "refGenres",
+  fromRelationType: "",
+  optionsFilters: [],
+  linksFilters: [],
+  ...overrides,
 });
 
-describe("hasNewRelations", () => {
-  const { hasNewRelations } = useGetDropdownOptionsState(
-    "entityType" as Entitytyping,
-    "parent",
+describe("resolveFormVariable", () => {
+  const relation = (key: string, editStatus?: EditStatus) => ({
+    key,
+    editStatus,
+  });
+
+  it.each([undefined, null, "text", []])(
+    "keeps the variable when there are no relations (%s)",
+    (relations) => {
+      expect(resolveFormVariable(relations, "$ref")).toBe("$ref");
+    },
   );
 
-  it("returns true if a relation with editStatus New is present", () => {
-    const relations = [
-      { status: "fake_status" },
-      { editStatus: EditStatus.New },
-    ];
-
-    const result = hasNewRelations(relations);
-    expect(result).toBe(true);
+  it("gives the first relation", () => {
+    expect(resolveFormVariable([relation("a"), relation("b")], "$ref")).toBe(
+      "a",
+    );
   });
 
-  it("returns false if no relation has editStatus New", () => {
-    const relations = [
-      { status: "fake_status" },
-      { editStatus: EditStatus.Deleted },
-    ];
-
-    const result = hasNewRelations(relations);
-    expect(result).toBe(false);
+  it("gives the relation at the index", () => {
+    expect(resolveFormVariable([relation("a"), relation("b")], "$ref", 1)).toBe(
+      "b",
+    );
   });
 
-  it("returns false for an empty relations array", () => {
-    const relations: { editStatus?: string }[] = [];
-
-    const result = hasNewRelations(relations);
-    expect(result).toBe(false);
-  });
-});
-
-describe("findNewRelationValue", () => {
-  const { findNewRelationValue } = useGetDropdownOptionsState(
-    "entityType" as Entitytyping,
-    "parent",
-  );
-
-  it("returns the key of the first relation with editStatus New", () => {
-    const newKey = "newKey1";
-    const relations = [
-      { key: "oldKey" },
-      { editStatus: EditStatus.New, key: newKey },
-      { editStatus: EditStatus.New, key: "newKey2" },
-    ];
-
-    const result = findNewRelationValue(relations);
-    expect(result).toBe(newKey);
+  it("keeps the variable when there is no relation at the index", () => {
+    expect(resolveFormVariable([relation("a")], "$ref", 3)).toBe("$ref");
   });
 
-  it("returns null if no relation has editStatus New", () => {
-    const relations = [
-      { key: "key1" },
-      { editStatus: EditStatus.Deleted, key: "key2" },
-    ];
-
-    const result = findNewRelationValue(relations);
-    expect(result).toBeNull();
+  it("gives every key for index -1", () => {
+    expect(
+      resolveFormVariable([relation("a"), relation("b")], "$ref", -1),
+    ).toEqual(["a", "b"]);
   });
 
-  it("returns null for an empty relations array", () => {
-    const relations: { editStatus: string; key: string }[] = [];
+  it("prefers a new relation over the index", () => {
+    expect(
+      resolveFormVariable(
+        [relation("a"), relation("b"), relation("c", EditStatus.New)],
+        "$ref",
+        1,
+      ),
+    ).toBe("c");
+  });
 
-    const result = findNewRelationValue(relations);
-    expect(result).toBeNull();
+  it("ignores deleted relations", () => {
+    const deleted = relation("a", EditStatus.Deleted);
+    expect(resolveFormVariable([deleted, relation("b")], "$ref")).toBe("b");
+    expect(resolveFormVariable([deleted], "$ref")).toBe("$ref");
   });
 });
 
@@ -253,21 +121,17 @@ describe("optionsOrderByKey", () => {
 
   const createState = (optionsOrderByKey?: string) => {
     mocks.calls.length = 0;
-    return useGetDropdownOptionsState(
-      "organization" as Entitytyping,
-      shallowRef("fetchAll") as any,
-      "refCompanies",
-      "",
-      undefined,
-      optionsFilters,
-      undefined,
-      undefined,
-      optionsOrderByKey,
+    return useRelationQuery(
+      config({
+        entityType: "organization",
+        optionsFilters,
+        orderByKey: optionsOrderByKey,
+      }),
     );
   };
 
   it("sorts the options ascending by the configured key, after the entity type is set", async () => {
-    await createState("properties.name.value").initialize();
+    await createState("properties.name.value").load();
 
     // setEntityType resets searchValue, so the sort must be applied after it
     expect(mocks.calls).toEqual([
@@ -278,7 +142,7 @@ describe("optionsOrderByKey", () => {
   });
 
   it("also sorts the options fetched while searching", async () => {
-    await createState("properties.name.value").getAutocompleteOptions("ant");
+    await createState("properties.name.value").search("ant");
 
     expect(mocks.calls).toEqual([
       "setSortOrder:true",
@@ -287,7 +151,7 @@ describe("optionsOrderByKey", () => {
   });
 
   it("does not sort when no key is configured", async () => {
-    await createState(undefined).initialize();
+    await createState(undefined).load();
 
     expect(mocks.calls).toEqual(["setEntityType"]);
   });
@@ -295,23 +159,12 @@ describe("optionsOrderByKey", () => {
 
 describe("optionLabelKeys", () => {
   const createState = (optionLabelKeys?: string[]) =>
-    useGetDropdownOptionsState(
-      "genre" as Entitytyping,
-      shallowRef("fetchAll") as any,
-      "refGenres",
-      "",
-      undefined,
-      undefined,
-      undefined,
-      undefined,
-      undefined,
-      optionLabelKeys,
-    );
+    useRelationQuery(config({ labelKeys: optionLabelKeys }));
 
   const optionFor = (intialValues: Record<string, any>, keys?: string[]) => {
-    const { entityDropdownOptions } = createState(keys);
+    const { options } = createState(keys);
     entitiesRef.value = [{ id: "genre-1", intialValues }];
-    return entityDropdownOptions.value[0];
+    return options.value[0];
   };
 
   it("shows the first key as label and the others as secondary label", () => {
@@ -370,6 +223,18 @@ describe("optionLabelKeys", () => {
     expect(option.secondaryLabel).toBe("vormgenre, etiketgenre");
   });
 
+  it("removes the search highlight tags from the labels", () => {
+    const entity = {
+      title: "<mark>Canning</mark>, Victor",
+      audience_type: "<mark>jeugd</mark>",
+    };
+
+    const option = optionFor(entity, ["title", "audience_type"]);
+    expect(option.label).toBe("Canning, Victor");
+    expect(option.secondaryLabel).toBe("jeugd");
+    expect(optionFor(entity).label).toBe("Canning, Victor");
+  });
+
   it("falls back to the entity title when no keys are configured", () => {
     const option = optionFor({ title: "fantasy", audience_type: "jeugd" });
 
@@ -398,16 +263,15 @@ describe("selected options of a relation field", () => {
   }) as any;
 
   const initializeWith = async (optionsFilters: any[]) => {
-    await useGetDropdownOptionsState(
-      "nomen" as Entitytyping,
-      parent,
-      "ref_subjects",
-      "",
-      undefined,
-      optionsFilters as any,
-      "W-1",
-      relationFilter,
-    ).initialize();
+    await useRelationQuery(
+      config({
+        entityType: "nomen",
+        relationType: "ref_subjects",
+        linksFilters: optionsFilters,
+        relationFilter,
+      }),
+      { formId: "W-1", linksOf: parent },
+    ).load();
   };
 
   const textFilter = {
@@ -486,25 +350,29 @@ describe("labels the server sends in the separate labels query", () => {
     { id: "GN-1", type: "genre", intialValues: { name: "Comedy" } },
   ];
   const createState = (labels?: () => Promise<unknown[] | null>) =>
-    useGetDropdownOptionsState(
-      "genre" as Entitytyping,
-      shallowRef({ id: "PR-1" } as any),
-      "ref_genres",
-      "",
-      undefined,
-      [
-        { type: "selection", key: "type", value: ["genre"], match_exact: true },
-      ] as any,
-      "PR-1",
+    useRelationQuery(
+      config({
+        relationType: "ref_genres",
+        linksFilters: [
+          {
+            type: "selection",
+            key: "type",
+            value: ["genre"],
+            match_exact: true,
+          },
+        ] as any,
+        relationFilter: {
+          type: "selection",
+          key: ["podiumnet:1|identifiers"],
+          value: "$relationValues.ref_genres.key",
+          match_exact: true,
+        } as any,
+      }),
       {
-        type: "selection",
-        key: ["podiumnet:1|identifiers"],
-        value: "$relationValues.ref_genres.key",
-        match_exact: true,
-      } as any,
-      undefined,
-      undefined,
-      labels as any,
+        formId: "PR-1",
+        linksOf: shallowRef({ id: "PR-1" } as any),
+        prefetchedLinks: labels as any,
+      },
     );
 
   beforeEach(() => {
@@ -514,11 +382,11 @@ describe("labels the server sends in the separate labels query", () => {
 
   it("shows them without asking for them again", async () => {
     const state = createState(async () => selectedOptions);
-    await state.initialize();
+    await state.load();
     expect(mocks.getEntities).not.toHaveBeenCalled();
-    expect(
-      state.entityDropdownOptions.value.map((option) => option.label),
-    ).toEqual(["Comedy"]);
+    expect(state.options.value.map((option) => option.label)).toEqual([
+      "Comedy",
+    ]);
   });
 
   it("waits for labels that arrive after the field is shown", async () => {
@@ -526,14 +394,14 @@ describe("labels the server sends in the separate labels query", () => {
     const state = createState(
       () => new Promise((resolve) => (arrive = resolve)),
     );
-    const initialized = state.initialize();
+    const initialized = state.load();
     expect(mocks.getEntities).not.toHaveBeenCalled();
     arrive(selectedOptions);
     await initialized;
     expect(mocks.getEntities).not.toHaveBeenCalled();
-    expect(
-      state.entityDropdownOptions.value.map((option) => option.label),
-    ).toEqual(["Comedy"]);
+    expect(state.options.value.map((option) => option.label)).toEqual([
+      "Comedy",
+    ]);
   });
 
   it("is loading while it waits for the labels, so the field shows no empty value", async () => {
@@ -541,32 +409,32 @@ describe("labels the server sends in the separate labels query", () => {
     const state = createState(
       () => new Promise((resolve) => (arrive = resolve)),
     );
-    const initialized = state.initialize();
-    expect(state.entitiesLoading.value).toBe(true);
+    const initialized = state.load();
+    expect(state.loading.value).toBe(true);
     arrive(selectedOptions);
     await initialized;
-    expect(state.entitiesLoading.value).toBe(false);
+    expect(state.loading.value).toBe(false);
   });
 
   it("asks for them on a later load, when the relations may have changed", async () => {
     const state = createState(async () => selectedOptions);
-    await state.initialize();
-    await state.initialize();
+    await state.load();
+    await state.load();
     expect(mocks.getEntities).toHaveBeenCalledTimes(1);
   });
 
   it("asks for them when the labels query has none for the field", async () => {
-    await createState(async () => null).initialize();
+    await createState(async () => null).load();
     expect(mocks.getEntities).toHaveBeenCalledTimes(1);
   });
 
   it("asks for them when the labels query failed", async () => {
-    await createState(() => Promise.reject(new Error("down"))).initialize();
+    await createState(() => Promise.reject(new Error("down"))).load();
     expect(mocks.getEntities).toHaveBeenCalledTimes(1);
   });
 
   it("asks for them when there is no labels query", async () => {
-    await createState(undefined).initialize();
+    await createState(undefined).load();
     expect(mocks.getEntities).toHaveBeenCalledTimes(1);
   });
 });

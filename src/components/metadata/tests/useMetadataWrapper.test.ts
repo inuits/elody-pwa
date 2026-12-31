@@ -163,8 +163,7 @@ describe("useMetadataWrapper", () => {
     let capturedFieldLabel: Ref<string>;
     let capturedFieldKey: Ref<string>;
     let capturedFieldType: Ref<string>;
-    let capturedFiltersForRetrievingOptions: Ref<any>;
-    let capturedFiltersForRetrievingRelatedOptions: Ref<any>;
+    let capturedRelationConfig: Ref<any>;
 
     const relationComponent = defineComponent({
       setup() {
@@ -176,18 +175,14 @@ describe("useMetadataWrapper", () => {
         const { fieldValueProxy, fieldLabel, fieldKey, fieldType } =
           useMetadataWrapper(relationMetadataWrapperProps, () => undefined);
 
-        const {
-          filtersForRetrievingOptions,
-          filtersForRetrievingRelatedOptions,
-        } = useMetadataWrapperDropdownOptions(relationMetadataWrapperProps);
+        capturedRelationConfig = useMetadataWrapperDropdownOptions(
+          relationMetadataWrapperProps,
+        ).relationConfig;
 
         capturedFieldValueProxy = fieldValueProxy;
         capturedFieldLabel = fieldLabel;
         capturedFieldKey = fieldKey;
         capturedFieldType = fieldType;
-        capturedFiltersForRetrievingOptions = filtersForRetrievingOptions;
-        capturedFiltersForRetrievingRelatedOptions =
-          filtersForRetrievingRelatedOptions;
 
         return () => h("div");
       },
@@ -201,8 +196,8 @@ describe("useMetadataWrapper", () => {
     expect(capturedFieldLabel!.value).toBe("metadata.labels.target-audience");
     expect(capturedFieldKey!.value).toBe("intialValues.refTargetAudiences");
     expect(capturedFieldType!.value).toBe("dropdownMultiselectRelations");
-    expect(capturedFiltersForRetrievingOptions!.value).toBeTruthy();
-    expect(capturedFiltersForRetrievingRelatedOptions!.value).toBeTruthy();
+    expect(capturedRelationConfig!.value.optionsFilters).not.toEqual([]);
+    expect(capturedRelationConfig!.value.linksFilters).not.toEqual([]);
   });
 
   it("should expose the form error message via fieldErrorMessage when validation fails", async () => {
@@ -353,7 +348,10 @@ describe("useMetadataWrapper — multi-select empty string initialization", () =
         defineRule("no_xss", () => true);
 
         const { fieldValueProxy } = useMetadataWrapper(
-          makeMultiSelectProps(InputFieldTypes.DropdownMultiselectMetadata, "") as any,
+          makeMultiSelectProps(
+            InputFieldTypes.DropdownMultiselectMetadata,
+            "",
+          ) as any,
           () => undefined,
         );
         capturedFieldValueProxy = fieldValueProxy;
@@ -376,7 +374,10 @@ describe("useMetadataWrapper — multi-select empty string initialization", () =
         defineRule("no_xss", () => true);
 
         const { fieldValueProxy } = useMetadataWrapper(
-          makeMultiSelectProps(InputFieldTypes.DropdownMultiselectRelations, "") as any,
+          makeMultiSelectProps(
+            InputFieldTypes.DropdownMultiselectRelations,
+            "",
+          ) as any,
           () => undefined,
         );
         capturedFieldValueProxy = fieldValueProxy;
@@ -399,7 +400,9 @@ describe("useMetadataWrapper — multi-select empty string initialization", () =
         defineRule("no_xss", () => true);
 
         const { fieldValueProxy } = useMetadataWrapper(
-          makeMultiSelectProps(InputFieldTypes.DropdownMultiselectMetadata, ["venue_admin"]) as any,
+          makeMultiSelectProps(InputFieldTypes.DropdownMultiselectMetadata, [
+            "venue_admin",
+          ]) as any,
           () => undefined,
         );
         capturedFieldValueProxy = fieldValueProxy;
@@ -422,7 +425,10 @@ describe("useMetadataWrapper — multi-select empty string initialization", () =
         defineRule("no_xss", () => true);
 
         const { fieldValueProxy } = useMetadataWrapper(
-          makeMultiSelectProps(InputFieldTypes.DropdownSingleselectMetadata, "") as any,
+          makeMultiSelectProps(
+            InputFieldTypes.DropdownSingleselectMetadata,
+            "",
+          ) as any,
           () => undefined,
         );
         capturedFieldValueProxy = fieldValueProxy;

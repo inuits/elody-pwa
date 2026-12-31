@@ -6,9 +6,10 @@ import {
   type MetadataValuesInput,
   type PanelMetaData,
 } from "@/generated-types/queries";
+import { replaceLinks, toNewLink } from "@/composables/relations/relationLinks";
 import { findPanelMetadata } from "@/helpers";
 import { type FormContext, useForm } from "vee-validate";
-import { ref, inject, nextTick, getCurrentInstance, unref } from "vue";
+import { ref, inject, nextTick, getCurrentInstance } from "vue";
 import { useRoute } from "vue-router";
 import type { InBulkProcessableItem } from "@/composables/useBulkOperations";
 import { useInheritedRelations } from "./useInheritedRelations";
@@ -38,12 +39,12 @@ export type BulkEditPayload = {
 export type EntityValues = {
   intialValues?: IntialValues;
   relationValues?: { [key: string]: any };
-  relationMetadata?: IntialValues | {};
+  relationMetadata?: IntialValues | object;
   relatedEntityData?: {
-    metadata?: IntialValues | {};
-    relations?: IntialValues | {};
+    metadata?: IntialValues | object;
+    relations?: IntialValues | object;
   };
-  relationRootdata?: IntialValues | {};
+  relationRootdata?: IntialValues | object;
 };
 
 const useFormHelper = () => {
@@ -227,13 +228,7 @@ const useFormHelper = () => {
     }
     selectedItems.forEach((item) => {
       addTeaserMetadataToState(item.id, item.teaserMetadata);
-      relationsToSet.push({
-        key: item.id,
-        type: relationType,
-        editStatus: EditStatus.New,
-        metadata: item.metadata ? item.metadata : undefined,
-        value: item.value,
-      });
+      relationsToSet.push(toNewLink(item, relationType));
     });
 
     form.setFieldValue(`relationValues.${relationType}`, relationsToSet);
@@ -256,51 +251,30 @@ const useFormHelper = () => {
     selectedItems: InBulkProcessableItem[],
     relationType: string,
     formId: string | undefined = undefined,
+    removableIds: string[] | undefined = undefined,
   ) => {
     const form: FormContext<any> | undefined = formId
       ? getForm(formId)
       : getFormByRouteId().form;
     if (!form) return;
-    const relationIds: string[] = selectedItems.map(
-      (item: InBulkProcessableItem) => item.id,
-    );
-    // TODO: Find something better to unref this
     const relationValues = JSON.parse(
       JSON.stringify(form.values.relationValues),
     );
-
-    const existingRelations = relationValues[relationType];
-    const relationsToDelete: BaseRelationValuesInput[] = Array.isArray(
-      existingRelations,
+    const existingRelations: BaseRelationValuesInput[] = Array.isArray(
+      relationValues[relationType],
     )
-      ? existingRelations.filter(
-          (relation: BaseRelationValuesInput) =>
-            !relationIds.includes(relation.key),
-        )
+      ? relationValues[relationType]
       : [];
 
-    const relationsToSet: BaseRelationValuesInput[] = [];
-    selectedItems.forEach((item) => {
-      relationsToSet.push({
-        key: item.id,
-        type: relationType,
-        editStatus: EditStatus.New,
-        value: item.value,
-        metadata: item.metadata ? item.metadata : undefined,
-      });
-    });
-
-    if (relationsToDelete)
-      relationsToDelete.forEach((relation: BaseRelationValuesInput) => {
-        relationsToSet.push({
-          key: relation.key,
-          type: relation.type,
-          editStatus: EditStatus.Deleted,
-          value: relation.value,
-        });
-      });
-
-    form.setFieldValue(`relationValues.${relationType}`, relationsToSet);
+    form.setFieldValue(
+      `relationValues.${relationType}`,
+      replaceLinks(
+        existingRelations,
+        selectedItems,
+        relationType,
+        removableIds,
+      ),
+    );
   };
 
   const findRelation = (
@@ -442,7 +416,8 @@ const useFormHelper = () => {
         return [];
       }
 
-      const { inheritFrom, ...rest } = relation;
+      const rest = { ...relation };
+      delete rest.inheritFrom;
 
       return {
         ...rest,

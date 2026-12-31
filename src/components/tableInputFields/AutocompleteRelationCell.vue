@@ -47,15 +47,7 @@
 </template>
 
 <script lang="ts" setup>
-import {
-  computed,
-  onBeforeMount,
-  onBeforeUnmount,
-  onMounted,
-  ref,
-  toRef,
-  watch,
-} from "vue";
+import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import debounce from "lodash.debounce";
 import { useI18n } from "vue-i18n";
 import type { ApolloError } from "@apollo/client/core";
@@ -70,11 +62,11 @@ import {
 } from "@/generated-types/queries";
 import { Unicons } from "@/types";
 import { useBaseModal } from "@/composables/useBaseModal";
-import { useGetDropdownOptions } from "@/composables/useGetDropdownOptions";
-import { useManageEntities } from "@/composables/useManageEntities";
+import { toRelationConfig } from "@/composables/relations/toRelationConfig";
+import { useRelationQuery } from "@/composables/relations/useRelationQuery";
+import { useOptionCreation } from "@/composables/relations/useOptionCreation";
 import { apolloClient } from "@/main";
 import { getEntityTitle, looksLikeEntityId } from "@/helpers";
-import { createEntityFromOptionMetadata } from "@/composables/createEntityFromOptionMetadata";
 
 const props = defineProps<{
   modelValue: string | undefined;
@@ -92,10 +84,15 @@ const emit = defineEmits<{
   (e: "linked-entity-missing", value: boolean): void;
 }>();
 
-const allEntitiesHelper = ref<ReturnType<typeof useGetDropdownOptions>>();
+const query = useRelationQuery(toRelationConfig(props.inputField), {
+  formId: props.formId,
+});
 const selectedOptions = ref<DropdownOption[]>([]);
-const isCreatingEntity = ref(false);
-const { createEntity } = useManageEntities();
+const { isCreating, createOption } = useOptionCreation(() => ({
+  entityType: props.inputField.entityType,
+  labelKey: props.inputField.metadataKeyToCreateEntityFromOption,
+  extraMetadata: props.inputField.metadataToCreateEntityFromOption,
+}));
 
 const { openModal } = useBaseModal();
 const linkedEntity = ref<{ id: string; type: Entitytyping }>();
@@ -142,31 +139,23 @@ const openLinkedEntityInModal = () => {
 };
 
 const options = computed<DropdownOption[]>(() => {
-  const all = allEntitiesHelper.value?.entityDropdownOptions ?? [];
+  const all = query.options.value;
   if (!isChoosingCandidate.value || hasSearched.value) return all;
   return all.filter((option) =>
     props.candidateIds!.includes(option.value as string),
   );
 });
 
-const handleSearchChange = (query: string) => {
-  hasSearched.value = !!query;
-  if (!query && isChoosingCandidate.value && candidateSearchLabel.value) {
+const handleSearchChange = (searchValue: string) => {
+  hasSearched.value = !!searchValue;
+  if (!searchValue && isChoosingCandidate.value && candidateSearchLabel.value) {
     debouncedSearch(candidateSearchLabel.value);
     return;
   }
-  debouncedSearch(query);
+  debouncedSearch(searchValue);
 };
 
-const isLoading = computed(
-  () =>
-    allEntitiesHelper.value?.entitiesLoading.value || isCreatingEntity.value,
-);
-
-const stateKey = computed(
-  () =>
-    `${props.formId}-${props.inputField.relationType}-${props.cellKey ?? ""}-fetchAll`,
-);
+const isLoading = computed(() => query.loading.value || isCreating.value);
 
 const handleSelect = (
   options: DropdownOption[] | DropdownOption | undefined,
@@ -230,8 +219,8 @@ const resolveEntityLabel = async (key: string): Promise<string> => {
   }
 };
 
-const debouncedSearch = debounce((query: string) => {
-  allEntitiesHelper.value?.getAutocompleteOptions(query);
+const debouncedSearch = debounce((searchValue: string) => {
+  query.search(searchValue);
 }, 250);
 
 const handleCreateFromTag = async (option: DropdownOption) => {
@@ -241,55 +230,15 @@ const handleCreateFromTag = async (option: DropdownOption) => {
     emit("update:modelValue", option.label);
     return;
   }
-  isCreatingEntity.value = true;
-  try {
-    const newEntity = await createEntity({
-      entityType: props.inputField.entityType as any,
-      metadata: createEntityFromOptionMetadata(
-        props.inputField.metadataKeyToCreateEntityFromOption,
-        option.label,
-        props.inputField.metadataToCreateEntityFromOption,
-      ),
-    });
-    const newOption: DropdownOption = {
-      value: newEntity.uuid,
-      label: option.label,
-      icon: undefined,
-    };
-    selectedOptions.value = [newOption];
-    emit("update:modelValue", newEntity.uuid);
-  } finally {
-    isCreatingEntity.value = false;
-  }
+  handleSelect(await createOption(option.label));
 };
-
-onBeforeMount(() => {
-  allEntitiesHelper.value = useGetDropdownOptions(
-    stateKey.value,
-    "get",
-    props.inputField.entityType as any,
-    toRef("fetchAll"),
-    props.inputField.relationType ?? "",
-    "",
-    props.inputField.advancedFilterInputForSearchingOptions ?? undefined,
-    props.inputField.advancedFilterInputForRetrievingAllOptions?.length
-      ? (props.inputField.advancedFilterInputForRetrievingAllOptions as any)
-      : (props.inputField.advancedFilterInputForRetrievingOptions as any),
-    props.formId,
-    undefined,
-    undefined,
-    props.inputField.optionLabelKeys ?? undefined,
-  );
-});
 
 onMounted(async () => {
   syncSelectedFromModelValue();
-  if (!props.disabled) await allEntitiesHelper.value?.initialize();
+  if (!props.disabled) await query.load();
   if (!props.disabled && isChoosingCandidate.value) {
     candidateSearchLabel.value = currentKey.value as string;
-    await allEntitiesHelper.value?.getAutocompleteOptions(
-      candidateSearchLabel.value,
-    );
+    await query.search(candidateSearchLabel.value);
   }
   syncSelectedFromModelValue();
 });

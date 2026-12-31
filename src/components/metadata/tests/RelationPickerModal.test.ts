@@ -20,28 +20,30 @@ const options = ref<
 >([]);
 const count = ref<number>(0);
 const loading = ref<boolean>(false);
-const getAutocompleteOptions = vi.fn();
+const search = vi.fn();
 const stateArgs = vi.fn();
-vi.mock("@/composables/useGetDropdownOptionsState", () => ({
-  useGetDropdownOptionsState: (...args: unknown[]) => {
+vi.mock("@/composables/relations/useRelationQuery", () => ({
+  useRelationQuery: (...args: unknown[]) => {
     stateArgs(...args);
     return {
-      getAutocompleteOptions,
-      entityDropdownOptions: options,
-      entitiesCount: count,
-      entitiesLoading: loading,
+      search,
+      options,
+      count,
+      loading,
     };
   },
 }));
 
 import RelationPickerModal from "@/components/metadata/RelationPickerModal.vue";
 
-const optionsConfig = {
+const relationConfig = {
   entityType: "company",
-  searchFilterInput: { type: "text", key: ["name"], value: "*" },
-  advancedFilterInputForRetrievingOptions: [{ type: "type", value: "company" }],
-  formId: "PR-1",
-  optionLabelKeys: ["name", "city"],
+  relationType: "refCompanies",
+  fromRelationType: "",
+  optionsFilters: [{ type: "type", value: "company" }],
+  linksFilters: [],
+  searchFilter: { type: "text", key: ["name"], value: "*" },
+  labelKeys: ["name", "city"],
 };
 
 const mountModal = (props: Record<string, unknown> = {}) =>
@@ -49,7 +51,8 @@ const mountModal = (props: Record<string, unknown> = {}) =>
     attachTo: document.body,
     props: {
       acceptedType: "company",
-      optionsConfig,
+      relationConfig,
+      formId: "PR-1",
       single: false,
       ...props,
     },
@@ -88,7 +91,7 @@ describe("RelationPickerModal", () => {
     ];
     count.value = 2;
     loading.value = false;
-    getAutocompleteOptions.mockClear();
+    search.mockClear();
     stateArgs.mockClear();
   });
 
@@ -97,38 +100,27 @@ describe("RelationPickerModal", () => {
     document.body.innerHTML = "";
   });
 
-  it("searches with the inline autocomplete's options config", () => {
+  it("searches with the inline autocomplete's relation config", () => {
     mountModal();
-    expect(stateArgs).toHaveBeenCalledWith(
-      "company",
-      undefined,
-      undefined,
-      undefined,
-      optionsConfig.searchFilterInput,
-      optionsConfig.advancedFilterInputForRetrievingOptions,
-      "PR-1",
-      undefined,
-      undefined,
-      ["name", "city"],
-    );
+    expect(stateArgs).toHaveBeenCalledWith(relationConfig, { formId: "PR-1" });
   });
 
   it("loads the first results when it opens, with focus in the search pill", async () => {
     const wrapper = mountModal();
     expect(wrapper.find("input").exists()).toBe(false);
     await open();
-    expect(getAutocompleteOptions).toHaveBeenCalledWith("");
+    expect(search).toHaveBeenCalledWith("");
     expect(document.activeElement).toBe(wrapper.find("input").element);
   });
 
   it("searches as you type, debounced", async () => {
     const wrapper = mountModal();
     await open();
-    getAutocompleteOptions.mockClear();
+    search.mockClear();
     await wrapper.find("input").setValue("ghe");
-    expect(getAutocompleteOptions).not.toHaveBeenCalled();
+    expect(search).not.toHaveBeenCalled();
     vi.advanceTimersByTime(250);
-    expect(getAutocompleteOptions).toHaveBeenCalledWith("ghe");
+    expect(search).toHaveBeenCalledWith("ghe");
   });
 
   it("lists the results as options with their secondary line, and the count in the header", async () => {

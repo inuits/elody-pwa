@@ -5,9 +5,9 @@ vi.mock("@/main", () => ({
   typeUrlMapping: { mapping: {}, reverseMapping: {} },
 }));
 
-const useGetDropdownOptions = vi.fn();
-vi.mock("@/composables/useGetDropdownOptions", () => ({
-  useGetDropdownOptions: (...args: any[]) => useGetDropdownOptions(...args),
+const useRelationQuery = vi.fn();
+vi.mock("@/composables/relations/useRelationQuery", () => ({
+  useRelationQuery: (...args: any[]) => useRelationQuery(...args),
 }));
 
 const getParentId = vi.fn();
@@ -19,8 +19,6 @@ import { defineComponent, h } from "vue";
 import { defineRule, useForm } from "vee-validate";
 import { mount } from "@vue/test-utils";
 import { useMetadataWrapperDropdownOptions } from "@/components/metadata/useMetadataWrapperDropdownOptions";
-
-const FORM_ID_ARGUMENT_INDEX = 8;
 
 const makeProps = (resolveOptionsFilterOnModalParent?: boolean) => ({
   formId: "GetCreateCustomNotificationForm",
@@ -59,27 +57,30 @@ const initializeWith = (props: any) => {
       },
     }),
   );
-  return useGetDropdownOptions.mock.calls.map(
-    (call) => call[FORM_ID_ARGUMENT_INDEX],
-  );
+  return useRelationQuery.mock.calls.map(([, scope]) => scope.formId);
 };
 
 describe("useMetadataWrapperDropdownOptions", () => {
   beforeEach(() => {
-    useGetDropdownOptions.mockClear();
+    useRelationQuery.mockClear();
     getParentId.mockReset();
   });
 
   it("resolves the options filter on the modal's parent entity when the field asks for it", () => {
     getParentId.mockReturnValue("PR0001");
 
-    expect(initializeWith(makeProps(true))).toEqual(["PR0001", "PR0001"]);
+    expect(initializeWith(makeProps(true))).toEqual([
+      "PR0001",
+      "PR0001",
+      "PR0001",
+    ]);
   });
 
   it("falls back to the field's own form when there is no modal parent", () => {
     getParentId.mockReturnValue(undefined);
 
     expect(initializeWith(makeProps(true))).toEqual([
+      "GetCreateCustomNotificationForm",
       "GetCreateCustomNotificationForm",
       "GetCreateCustomNotificationForm",
     ]);
@@ -89,6 +90,7 @@ describe("useMetadataWrapperDropdownOptions", () => {
     getParentId.mockReturnValue("PR0001");
 
     expect(initializeWith(makeProps(undefined))).toEqual([
+      "GetCreateCustomNotificationForm",
       "GetCreateCustomNotificationForm",
       "GetCreateCustomNotificationForm",
     ]);

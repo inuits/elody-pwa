@@ -115,26 +115,22 @@
 </template>
 
 <script setup lang="ts">
-import { computed, nextTick, onBeforeUnmount, ref, unref, watch } from "vue";
+import { computed, nextTick, onBeforeUnmount, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import debounce from "lodash.debounce";
-import {
-  type DropdownOption,
-  type Entitytyping,
-  TypeModals,
-} from "@/generated-types/queries";
+import { type DropdownOption, TypeModals } from "@/generated-types/queries";
 import { Unicons } from "@/types";
 import BaseModal from "@/components/base/BaseModal.vue";
 import BaseButtonNew from "@/components/base/BaseButtonNew.vue";
 import BaseSearchPill from "@/components/base/BaseSearchPill.vue";
 import { useBaseModal } from "@/composables/useBaseModal";
-import { useGetDropdownOptionsState } from "@/composables/useGetDropdownOptionsState";
-import type { UseGetDropdownOptionsParams } from "@/composables/useGetDropdownOptions";
+import { useRelationQuery } from "@/composables/relations/useRelationQuery";
+import type { RelationConfig } from "@/composables/relations/toRelationConfig";
 
 const props = defineProps<{
   acceptedType: string;
-  // the inline autocomplete's "fetchAll" config: the picker searches the same way
-  optionsConfig: UseGetDropdownOptionsParams;
+  relationConfig: RelationConfig;
+  formId: string;
   single: boolean;
   canCreate?: boolean;
 }>();
@@ -149,23 +145,8 @@ const { closeModal, getModalInfo } = useBaseModal();
 
 // its own state, not the autocomplete's: typing here must not change the
 // inline dropdown's options
-const search = useGetDropdownOptionsState(
-  props.optionsConfig.entityType as Entitytyping,
-  props.optionsConfig.parent!,
-  props.optionsConfig.relationType,
-  props.optionsConfig.fromRelationType,
-  props.optionsConfig.searchFilterInput,
-  props.optionsConfig.advancedFilterInputForRetrievingOptions as any,
-  props.optionsConfig.formId,
-  props.optionsConfig.relationFilter,
-  props.optionsConfig.optionsOrderByKey,
-  props.optionsConfig.optionLabelKeys,
-);
-const results = computed<DropdownOption[]>(() =>
-  unref(search.entityDropdownOptions),
-);
-const count = computed<number>(() => unref(search.entitiesCount));
-const loading = computed<boolean>(() => unref(search.entitiesLoading));
+const search = useRelationQuery(props.relationConfig, { formId: props.formId });
+const { options: results, count, loading } = search;
 
 const isOpen = computed<boolean>(
   () => getModalInfo(TypeModals.RelationPicker).open,
@@ -181,10 +162,7 @@ const query = ref<string>("");
 const selected = ref<DropdownOption[]>([]);
 const body = ref<HTMLElement>();
 
-const debouncedSearch = debounce(
-  (value: string) => search.getAutocompleteOptions(value),
-  250,
-);
+const debouncedSearch = debounce((value: string) => search.search(value), 250);
 watch(query, (value) => debouncedSearch(value));
 onBeforeUnmount(() => debouncedSearch.cancel());
 
@@ -193,7 +171,7 @@ watch(isOpen, async (open) => {
   query.value = "";
   selected.value = [];
   debouncedSearch.cancel();
-  search.getAutocompleteOptions("");
+  search.search("");
   await nextTick();
   body.value?.querySelector("input")?.focus();
 });

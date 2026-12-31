@@ -47,9 +47,7 @@
       >
       <BaseVirtualKeyboard
         v-if="(isEdit || isEditingInPlace) && virtualKeyboardLayouts"
-        :input="
-          isEditingInPlace ? String(latestDraft ?? '') : keyboardInput
-        "
+        :input="isEditingInPlace ? String(latestDraft ?? '') : keyboardInput"
         :layouts="virtualKeyboardLayouts"
         :keyboard-class="safeKeyboardClass"
         @on-change="
@@ -168,15 +166,6 @@
           :advanced-filter-input-for-retrieving-options="
             metadata.inputField.advancedFilterInputForRetrievingOptions
           "
-          :advanced-filter-input-for-retrieving-related-options="
-            metadata.inputField.advancedFilterInputForRetrievingRelatedOptions
-          "
-          :advanced-filter-input-for-retrieving-all-options="
-            metadata.inputField.advancedFilterInputForRetrievingAllOptions
-          "
-          :advanced-filter-input-for-searching-options="
-            metadata.inputField.advancedFilterInputForSearchingOptions
-          "
           :is-metadata-field="metadata.inputField.isMetadataField"
           :relation-filter="metadata.inputField.relationFilter"
           :auto-selectable="metadata.inputField.autoSelectable"
@@ -184,6 +173,9 @@
           :can-create-option="metadata.inputField.canCreateEntityFromOption"
           :metadata-key-to-create-entity-from-option="
             metadata.inputField.metadataKeyToCreateEntityFromOption
+          "
+          :metadata-to-create-entity-from-option="
+            metadata.inputField.metadataToCreateEntityFromOption
           "
           :depends-on="metadata.inputField.dependsOn"
           :metadata-on-relation-config="
@@ -202,7 +194,8 @@
           </button>
           <RelationPickerModal
             :accepted-type="pickerEntityType"
-            :options-config="fetchAllOptionsConfig"
+            :relation-config="relationConfig"
+            :form-id="optionsFormId"
             :single="
               fieldType === InputFieldTypes.DropdownSingleselectRelations
             "
@@ -329,15 +322,6 @@
                   :advanced-filter-input-for-retrieving-options="
                     metadata.inputField.advancedFilterInputForRetrievingOptions
                   "
-                  :advanced-filter-input-for-retrieving-related-options="
-                    filtersForRetrievingRelatedOptions
-                  "
-                  :advanced-filter-input-for-retrieving-all-options="
-                    filtersForRetrievingOptions
-                  "
-                  :advanced-filter-input-for-searching-options="
-                    metadata.inputField.advancedFilterInputForSearchingOptions
-                  "
                   :relation-filter="metadata.inputField.relationFilter"
                   :is-metadata-field="metadata.inputField?.isMetadataField"
                   :relation-type="metadata.inputField?.relationType"
@@ -384,7 +368,9 @@
                   @error="imageLoadError = true"
                 />
                 <ImageViewer
-                  v-else-if="metadata.unit === Unit.IiifImage && fieldValueProxy"
+                  v-else-if="
+                    metadata.unit === Unit.IiifImage && fieldValueProxy
+                  "
                   class="py-2"
                   :url="mediafileImageUrl(fieldValueProxy)"
                   :media-is-link="stringIsUrl(fieldValueProxy)"
@@ -502,8 +488,6 @@ import {
   type PanelRelationRootData,
   type Entitytyping,
   type BaseEntity,
-  EditStatus,
-  ValidationFields,
   ValidationRules,
   ModalStyle,
   TypeModals,
@@ -560,14 +544,11 @@ import ListItemEditableValue from "@/components/ListItemEditableValue.vue";
 import {
   asListIfNeeded,
   buildMetadataInput,
-  buildRelationsInput,
   saveScope,
   toMetadataValue,
-  validateRelations,
   validateScope,
-  type RelationValue,
 } from "@/composables/useScopedSave";
-import { useFormHelper } from "@/composables/useFormHelper";
+import { useRelationSave } from "@/composables/relations/useRelationSave";
 import {
   hasValidationRule,
   useFieldValidation,
@@ -650,9 +631,8 @@ const copyFromParentButton = computed(() => {
 const {
   initializeDropdownStates,
   metadataKeyToGetOptions,
-  filtersForRetrievingOptions,
-  filtersForRetrievingRelatedOptions,
-  fetchAllOptionsConfig,
+  relationConfig,
+  optionsFormId,
 } = useMetadataWrapperDropdownOptions(props, parentEntity);
 const { isValidationRulePresentOnField } = useVeeValidate();
 
@@ -927,130 +907,40 @@ const closeEditor = () => {
   inPlaceScope.release();
 };
 // --- Relations -------------------------------------------------------------
-const { getForm } = useFormHelper();
 const { getValidationRules } = useFieldValidation(
   () => props.metadata.inputField?.validation,
 );
-const relationsPath = computed(
-  () => `${ValidationFields.RelationValues}.${relationTypeOfField.value}`,
-);
-const formRelations = (): unknown[] => {
-  const relations = getForm(props.formId)?.values?.relationValues?.[
-    relationTypeOfField.value ?? ""
-  ];
-  return Array.isArray(relations) ? relations : [];
-};
-const relationsBeforeEditing = ref<unknown[]>([]);
-const metadataOnRelationKey = computed<string | undefined>(() => {
-  const config = props.metadata.inputField?.metadataOnRelationFieldConfig;
-  return config?.enabled ? config.key : undefined;
-});
-// The relations as they would be stored: removed ones dropped, and the
-// metadata-on-relation value present (empty when unset) on relations that
-// already existed, so clearing it counts as a change.
-const toScopeRelations = (
-  relations: unknown[],
-  existingKeys: Set<string>,
-): RelationValue[] =>
-  relations
-    // A table row with no entity chosen yet is not a relation.
-    .filter(
-      (relation: any) =>
-        relation?.key && relation.editStatus !== EditStatus.Deleted,
-    )
-    .map((relation: any) => {
-      const metadata = (relation.metadata ?? [])
-        .filter(Boolean)
-        .map((entry: any) => ({ key: entry.key, value: entry.value }));
-      const key = metadataOnRelationKey.value;
-      if (
-        key &&
-        existingKeys.has(relation.key) &&
-        !metadata.some((entry: any) => entry.key === key)
-      )
-        metadata.push({ key, value: "" });
-      return {
-        key: relation.key,
-        type: relation.type ?? relationTypeOfField.value,
-        ...(relation.value !== undefined ? { value: relation.value } : {}),
-        metadata,
-      } as RelationValue;
-    });
-const relationScopeInput = computed(() => {
-  const existingKeys = new Set(
-    relationsBeforeEditing.value.map((relation: any) => relation?.key),
-  );
-  return buildRelationsInput(
-    toScopeRelations(relationsBeforeEditing.value, existingKeys),
-    toScopeRelations(formRelations(), existingKeys),
-  );
+const relationSave = useRelationSave({
+  formId: () => props.formId,
+  relationType: () => relationTypeOfField.value,
+  linkMetadataKey: () => {
+    const config = props.metadata.inputField?.metadataOnRelationFieldConfig;
+    return config?.enabled ? config.key : undefined;
+  },
+  tableFields: () =>
+    isRelationTable.value
+      ? ((props.metadata.inputField as any)?.subFields ?? [])
+      : undefined,
+  rules: () => getValidationRules(true, isFieldRequired.value),
+  label: () => fieldLabel.value,
+  entity: entityFormData,
 });
 const relationDirty = computed<boolean>(
   () =>
     isEditingInPlace.value &&
     savesAsRelations.value &&
-    relationScopeInput.value.relations.length > 0,
+    relationSave.isDirty.value,
 );
-const restoreRelations = (relations: unknown[]) =>
-  getForm(props.formId)?.resetField(relationsPath.value, {
-    value: JSON.parse(JSON.stringify(relations)),
-  });
-// The table's cells validate as their own fields (a row needs its entity,
-// a required function...).
-const tableCellPaths = (): string[] => {
-  const subFields: any[] = (props.metadata.inputField as any)?.subFields ?? [];
-  const metadataKeys = subFields
-    .filter((subField) => subField.inputField?.isMetadataField === true)
-    .map((subField) => subField.key);
-  return formRelations().flatMap((_, row) =>
-    subFields
-      .filter((subField) => !subField.hidden)
-      .map((subField) =>
-        subField.inputField?.isMetadataField
-          ? `${relationsPath.value}[${row}].metadata[${metadataKeys.indexOf(subField.key)}].value`
-          : `${relationsPath.value}[${row}].key`,
-      ),
-  );
-};
 const saveRelationsInline = async () => {
-  const form = getForm(props.formId);
-  if (isRelationTable.value && form) {
-    const cells = await validateScope(
-      (path) => form.validateField(path as any),
-      tableCellPaths(),
-    );
-    if (!cells.valid) {
-      inlineError.value = Object.values(cells.errors)[0]?.[0];
-      return;
-    }
-  }
-  const { valid, errors } = await validateRelations({
-    relations: formRelations() as any[],
-    rules: getValidationRules(true, isFieldRequired.value),
-    label: fieldLabel.value,
-    formValues: form?.values ?? {},
-  });
+  const { valid, error } = await relationSave.validate();
   if (!valid) {
-    inlineError.value = errors[0];
+    inlineError.value = error;
     return;
   }
   inlineSaving.value = true;
   inlineError.value = undefined;
   try {
-    const formInput = relationScopeInput.value;
-    const saved = await saveScope({
-      entityId: entityFormData?.id || props.formId,
-      collection: entityFormData?.collection ?? Collection.Entities,
-      formInput,
-    });
-    const stored = (saved as any)?.relationValues?.[
-      relationTypeOfField.value ?? ""
-    ];
-    restoreRelations(
-      Array.isArray(stored)
-        ? stored
-        : toScopeRelations(formRelations(), new Set()),
-    );
+    const saved = await relationSave.save();
     if (saved) entityFormData?.onSaved?.(saved);
     savedAnnouncement.value = inPlaceScope.messages.saved();
     savedCheck.flash();
@@ -1102,8 +992,7 @@ const startEditing = async (event?: Event) => {
     },
   });
   if (!opened) return;
-  if (savesAsRelations.value)
-    relationsBeforeEditing.value = JSON.parse(JSON.stringify(formRelations()));
+  if (savesAsRelations.value) relationSave.start();
   valueBeforeEditing.value = fieldValueProxy.value;
   latestDraft.value = fieldValueProxy.value;
   savedAnnouncement.value = "";
@@ -1123,7 +1012,7 @@ const toggleValue = singleFlight(async () => {
   inPlaceScope.release();
 });
 const cancelInline = () => {
-  if (savesAsRelations.value) restoreRelations(relationsBeforeEditing.value);
+  if (savesAsRelations.value) relationSave.cancel();
   else fieldValueProxy.value = valueBeforeEditing.value;
   closeEditor();
   focusFieldValue();

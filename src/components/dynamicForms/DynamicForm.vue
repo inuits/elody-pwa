@@ -42,7 +42,7 @@
       </div>
       <div
         v-for="(field, index) in getSortedFieldArray"
-        :key="`${dynamicFormQuery}_field_${index}`"
+        :key="`${dynamicFormQuery}_field_${index}_${field.key}`"
         class="pb-2 empty:hidden"
         :class="{
           'sticky bottom-0 pt-2 border-t border-border-subtle bg-background-light':
@@ -105,7 +105,7 @@
           :is-edit="true"
           form-flow="create"
           :show-errors="showErrors"
-          :key="`${dynamicFormQuery}_field_${index}`"
+          :key="`${dynamicFormQuery}_field_${index}_${field.key}`"
           :is-used-in-modal="true"
           :class="{
             '[&_[data-cy=metadata-input]]:opacity-40 [&_[data-cy=metadata-input]]:pointer-events-none':

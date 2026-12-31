@@ -1,7 +1,5 @@
-import type {
-  BaseRelationValuesInput,
-  DropdownOption,
-} from "@/generated-types/queries";
+import type { BaseRelationValuesInput } from "@/generated-types/queries";
+import type { PrefilledOption } from "@/composables/relations/useAutoSelect";
 import type { InBulkProcessableItem } from "@/composables/useBulkOperations";
 
 type MetadataOnRelationConfig = {
@@ -10,28 +8,25 @@ type MetadataOnRelationConfig = {
 };
 
 export const mapDropdownOptionsToBulkProcessableItem = (
-  dropdownOptions: DropdownOption[],
+  dropdownOptions: PrefilledOption[],
   metadataOnRelationConfig?: MetadataOnRelationConfig,
   tagInputValues?: Map<string | number, string>,
 ): InBulkProcessableItem[] => {
-  return dropdownOptions.map((dropdownOption) => {
-    const item: InBulkProcessableItem = {
-      id: dropdownOption.value,
-      value: dropdownOption.label,
-    };
+  return dropdownOptions.map(({ value: id, label, metadata: prefilled }) => {
+    const item: InBulkProcessableItem = { id, value: label };
+    let metadata = prefilled ?? [];
 
     if (metadataOnRelationConfig?.enabled && metadataOnRelationConfig.key) {
-      const tagValue = tagInputValues?.get(dropdownOption.value);
-      if (tagValue !== undefined && tagValue !== "") {
-        item.metadata = [
-          {
-            key: metadataOnRelationConfig.key,
-            value: tagValue,
-          },
+      const { key } = metadataOnRelationConfig;
+      const value = tagInputValues?.get(id);
+      if (value !== undefined)
+        metadata = [
+          ...metadata.filter((entry) => entry?.key !== key),
+          { key, value },
         ];
-      }
     }
 
+    if (metadata.length > 0) item.metadata = metadata as typeof item.metadata;
     return item;
   });
 };
